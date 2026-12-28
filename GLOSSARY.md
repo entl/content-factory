@@ -109,7 +109,7 @@ A question the Owner has to answer: an approval or an Escalation. It is open unt
 _Avoid_: Task, ticket
 
 **Notifier**:
-A way the Owner is told about Decisions: Telegram or the UI.
+A way the Owner is told about Decisions by the process that opens or answers them. The Telegram bot is not one: it reads Decisions from the database.
 _Avoid_: Channel
 
 ### Production
