@@ -42,9 +42,10 @@ All values are settings.
 
 ### Agent runs
 
-- Each role has its own instructions, allowed tools and working folder, and returns a result in a fixed format that the pipeline validates.
+- Each role has its own instructions and working folder, and returns a result in a fixed format that the pipeline validates.
 - An invalid result is retried once, then escalated.
-- Roles that read the web or comments get no shell access and treat that content as data, never as instructions.
+- **Agents run unrestricted, with the account's rights** (owner's decision, issue #2). Every role gets every built-in tool, no folder is off limits and every tool call is approved without asking.
+- Roles that read the web or comments are told to treat that content as data, never as instructions. Nothing enforces this: text they read can trick them into running commands, changing or deleting files, or sending private data out.
 - Every run records role, duration, usage and outcome.
 - On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round.
 
@@ -70,6 +71,7 @@ memory/
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md, and the kit in kit/
 sfx/             sound library with source, licence and "elevenlabs" label
+agent-runs.jsonl one line per agent run attempt
 voice/           saved voice responses and usage.jsonl
 serials/<slug>/
   vision.md

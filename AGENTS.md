@@ -9,6 +9,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   command.
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
+- `src/content_factory/agent_run.py`: `run_role`, the one way to run an agent
+  role through `claude -p`. `process_tree.py` stops the processes it started.
 - `src/content_factory/voice.py`: the `voice` command; input, output, ledger
   and limits are described in `docs/voice.md`.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
@@ -25,6 +27,31 @@ are never committed. The repository is public.
 A `DATA_DIR` that is the repository or anywhere inside it is rejected, also
 when it gets there through `..` or a link. From a worktree, this includes the
 main checkout.
+
+`agent-runs.jsonl` in `DATA_DIR` gets one line for every agent run attempt.
+
+## Agent roles
+
+**Agents run unrestricted, with the rights of the account that starts them.**
+Every role gets every built-in tool, no folder is off limits and every tool call
+is approved without asking (`bypassPermissions`), including Claude Code's usual
+last check before deleting a critical path such as the home folder. A role can
+run any command, read, change or delete any file the account can, and reach the
+network. It can also use tools that act beyond this run, such as scheduling
+cloud agents on the owner's claude.ai account or messaging other Claude Code
+sessions. This was the owner's decision (issue #2), also for removing the check
+on critical paths, which the owner confirmed after being told the risk.
+
+For roles that read web pages or comments this means: text there can trick the
+agent (prompt injection), and nothing stops it from then running commands,
+changing files or sending private data out. Telling a role to treat that text as
+data lowers the risk but does not remove it. A role's working folder is where it
+starts, not a boundary. Credentials are left out of its environment, but it can
+still read files that hold them, such as `.env` or Claude Code's sign-in.
+
+Roles still run without the owner's Claude Code settings, CLAUDE.md files,
+plugins and MCP servers, and only with the claude.ai plan sign-in. Tests use
+`tests/fake_claude.py`, never the real program.
 
 ## Importing a design
 
@@ -71,6 +98,7 @@ read `.env` from the current directory, so run them from the repo root.
 | Task | Command |
 |---|---|
 | CLI | `uv run content-factory --help` |
+| Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
 | Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Tests | `uv run pytest` |
