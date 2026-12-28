@@ -667,3 +667,39 @@ def test_the_same_idea_finds_the_same_serial() -> None:
     assert slug.startswith("the-last-bus-ever-")
     assert slug != serial_slug("The last bus")
     assert serial_slug("мост " * 40).startswith("idea-")
+
+
+def test_a_render_program_that_cannot_start_uses_no_round(
+    world: World, run: Run
+) -> None:
+    command = world.design / "render.json"
+    good = command.read_text()
+    command.write_text('{"command": ["no-such-program-anywhere"]}')
+
+    assert run() == 1
+
+    report = world.report()
+    assert "no-such-program-anywhere" in report["reason"]
+    assert (report["renders"]["count"], report["fix_rounds"]) == (0, 0)
+    command.write_text(good)
+    assert run() == 0
+    assert world.events.count("animation") == 1
+
+
+def test_what_a_killed_render_left_is_removed(world: World, run: Run) -> None:
+    world.interrupt_at = ("post", 1)
+    with pytest.raises(KeyboardInterrupt):
+        run()
+    # As a process that was killed while rendering would leave it.
+    state = world.state() | {"stage": "render", "rendering": "render-killed"}
+    (world.episode / "run" / "state.json").write_text(json.dumps(state))
+    partial = world.episode / "out" / "render-killed.mp4"
+    partial.parent.mkdir(exist_ok=True)
+    partial.write_bytes(b"partial")
+    (world.episode / "post.md").write_text("post")
+
+    assert run() == 0
+
+    assert not partial.exists()
+    renders = world.report()["renders"]
+    assert (renders["count"], renders["failed"]) == (2, 1)
