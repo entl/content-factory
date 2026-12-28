@@ -13,6 +13,19 @@ A Python 3.12 project managed with `uv`. The product is specified in
   role through `claude -p`. `process_tree.py` stops the processes it started.
 - `src/content_factory/voice.py`: the `voice` command; input, output, ledger
   and limits are described in `docs/voice.md`.
+- `src/content_factory/measure_episode.py`: wires the `measure-episode` command,
+  described in [docs/measure-episode.md](docs/measure-episode.md).
+- `src/content_factory/production/`: the production line. `steps.py` (one class
+  per agent step), `runner.py` (order, rounds, saving, the question), `state.py`
+  and `run_report.py` know nothing of the command line. `ports.py` is what they
+  need from outside; `claude_agent.py`, `voice_shop.py`, `render_command.py`,
+  `video_checker.py`, `run_store.py`, `report_files.py`, `preflight.py` and
+  `console.py` provide it. `episode.py` names the files; `roles.py` sets each
+  role's model and time limit.
+- `src/content_factory/roles/`: the instructions of the five roles: `director.md`,
+  `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`.
+- `environment.py`, `files.py` and `locking.py`: the filtered environment,
+  atomic writes and the file lock.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
   `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
   and writes are described in `docs/episode-files.md`.
@@ -32,7 +45,8 @@ A `DATA_DIR` that is the repository or anywhere inside it is rejected, also
 when it gets there through `..` or a link. From a worktree, this includes the
 main checkout.
 
-`agent-runs.jsonl` in `DATA_DIR` gets one line for every agent run attempt.
+`agent-runs.jsonl` in `DATA_DIR` gets one line for every agent run attempt. Its
+`run` field names the production run the attempt belongs to, or is `null`.
 
 ## Agent roles
 
@@ -68,12 +82,14 @@ protection against deletion.
   role with a shell, which it can trick in turn.
 
 Telling a role to treat what it reads as data lowers the risk but does not remove
-it. A role's working folder is where it starts, not a boundary. Credentials are
-left out of its environment, but it can still read files that hold them.
+it. A role's working folder is where it starts, not a boundary.
 
 Roles still run without the owner's Claude Code settings, CLAUDE.md files,
-plugins and MCP servers, and only with the claude.ai plan sign-in. Tests use
-`tests/fake_claude.py`, never the real program.
+plugins and MCP servers, and only with the claude.ai plan sign-in. Variables
+that look like credentials are removed from an agent's environment, and from
+the render command's, on a best-effort basis: they are recognised by their names
+and values, so one can slip through. Tests use `tests/fake_claude.py`, never the
+real program.
 
 ## Importing a design
 
@@ -159,6 +175,7 @@ never skipped.
 | Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
 | Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
+| Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
 | Bring the database up to date | `uv run content-factory migrate` |
 | Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |
@@ -172,6 +189,32 @@ never skipped.
 | Type check helper | `uv run python scripts/typecheck.py` |
 | Test helper | `uv run python scripts/test.py` |
 | Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
+
+## The real run
+
+In this order. Run every command from the repo root.
+
+1. In `.env`, set `DATA_DIR`, `ELEVENLABS_API_KEY`, `ELEVENLABS_MONTHLY_CREDITS`
+   and `VOICE_MAX_CREDITS_PER_TAKE`. Write the content policy to
+   `DATA_DIR/policy/content.md`.
+2. Adapt the `v6` design in `DATA_DIR/designs/v6`: its kit must read
+   `public/words.json` as [docs/voice.md](docs/voice.md) describes it. Install
+   the kit's packages and write `render.json`
+   ([docs/measure-episode.md](docs/measure-episode.md#renderjson)). On Windows a
+   bare `bash` can start WSL, so name the full path of the intended program.
+3. `uv run content-factory check-agent`
+4. Make the small first voice request described under "Not yet confirmed by a
+   real request" in [docs/voice.md](docs/voice.md).
+5. Try the render command by hand on a copy of an existing `v6` episode, with the
+   placeholders filled in. It must create `out/<name>.mp4` with sound.
+6. `uv run content-factory measure-episode "<idea>"`. Read the vision and the
+   script before typing `yes`. It buys only when run in an interactive
+   terminal; on Windows, not in Git Bash's own window.
+7. After a pause, a `no`, or a failure whose cause you removed, run the same
+   command again. For an unresolved voice row, run the `voice ... --resend`
+   command it prints first. To start over, move or delete the serial folder.
+8. The report is `DATA_DIR/serials/<slug>/episodes/ep-01/run/report.txt` (and
+   `report.json`); the command prints its path.
 
 ## Dev server
 

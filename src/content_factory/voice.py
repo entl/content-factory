@@ -2,13 +2,17 @@
 
 import hashlib
 import json
-import os
 import re
+from collections.abc import Iterator
+from collections.abc import Set as AbstractSet
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from content_factory import elevenlabs
 from content_factory.errors import VoiceError
+from content_factory.files import write_atomically, write_temporary
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.lines import Row, read_lines
 from content_factory.settings import (
@@ -31,15 +35,6 @@ def _key(row: Row) -> str:
     # A JSON list keeps the three values apart whatever they hold.
     identity = json.dumps([row.text, row.voice_id, elevenlabs.MODEL])
     return hashlib.sha256(identity.encode()).hexdigest()
-
-
-def _temporary(path: Path, data: bytes) -> Path:
-    temporary = path.with_name(f"{path.name}.tmp")
-    with open(temporary, "wb") as file:
-        file.write(data)
-        file.flush()
-        os.fsync(file.fileno())
-    return temporary
 
 
 class _Take:
@@ -72,15 +67,27 @@ class _Take:
     def _saved(self, key: str) -> Path:
         return self.folder / f"{key}.json"
 
+    def missing(self) -> list[str]:
+        """The keys of the rows with no usable saved response."""
+        return [key for key in self.rows if key not in self.speech]
+
+    def unresolved(self) -> list[str]:
+        """The missing rows that may already have been paid for."""
+        return [key for key in self.missing() if self.ledger.may_be_paid(key)]
+
+    def credits_to_buy(self) -> int:
+        return sum(len(self.rows[key].text) for key in self.missing())
+
+    def total_credits(self) -> int:
+        """The whole take: recorded costs of saved rows, estimates for the rest."""
+        total = self.credits_to_buy()
+        for key in self.speech:
+            recorded = self.ledger.bought_credits(key)
+            total += len(self.rows[key].text) if recorded is None else recorded
+        return total
+
     def _check_credits(self) -> None:
-        total = to_buy = 0
-        for key, row in self.rows.items():
-            if key in self.speech:
-                recorded = self.ledger.bought_credits(key)
-                total += len(row.text) if recorded is None else recorded
-            else:
-                total += len(row.text)
-                to_buy += len(row.text)
+        total, to_buy = self.total_credits(), self.credits_to_buy()
         if total > self.max_credits:
             raise VoiceError(
                 f"the take needs {total} credits, more than "
@@ -96,15 +103,14 @@ class _Take:
 
     def buy(self, api_key: str, resend: bool) -> None:
         """Request every row that has no usable saved response."""
-        missing = [key for key in self.rows if key not in self.speech]
-        unresolved = [key for key in missing if self.ledger.may_be_paid(key)]
+        unresolved = self.unresolved()
         if unresolved and not resend:
             names = ", ".join(f"rows[{self.rows[key].line}]" for key in unresolved)
             raise VoiceError(
                 f"unresolved: {names} may already have been paid for, but no usable "
                 "response is saved. Run again with --resend to send again"
             )
-        for key in missing:
+        for key in self.missing():
             self._check_credits()
             self._buy_row(api_key, key, self.rows[key])
 
@@ -141,8 +147,7 @@ class _Take:
                 "credits may have been spent. It is sent again only with --resend"
             )
 
-        saved = self._saved(key)
-        _temporary(saved, reply.body).replace(saved)
+        write_atomically(self._saved(key), reply.body)
         speech = elevenlabs.read_speech(reply.body)
         if speech is None:
             raise VoiceError(
@@ -214,21 +219,27 @@ def _outputs(rows: list[Row], speech: dict[str, elevenlabs.Speech]) -> dict[str,
 def _write(folder: Path, files: dict[str, bytes]) -> None:
     folder.mkdir(exist_ok=True)
     # All written before any is replaced, so a full disk changes nothing.
-    written = [
-        (_temporary(folder / name, data), folder / name) for name, data in files.items()
-    ]
-    for temporary, path in written:
-        temporary.replace(path)
+    written: list[tuple[Path, Path]] = []
+    try:
+        for name, data in files.items():
+            written.append((write_temporary(folder / name, data), folder / name))
+        for temporary, path in written:
+            temporary.replace(path)
+    finally:
+        for temporary, _ in written:
+            temporary.unlink(missing_ok=True)
 
 
-def voice(serial: str, episode: str, resend: bool) -> Result:
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", serial):
-        raise VoiceError(
-            "serial must be lowercase letters, digits and hyphens, "
-            "starting with a letter or digit"
-        )
-    if not re.fullmatch(r"ep-[0-9]{2,}", episode):
-        raise VoiceError("episode must be ep- and two or more digits, such as ep-01")
+@dataclass(frozen=True)
+class VoiceSettings:
+    data_dir: Path
+    api_key: str
+    monthly_credits: int
+    max_credits_per_take: int
+
+
+def load_voice_settings() -> VoiceSettings:
+    """The settings a take needs, checked as far as is possible for free."""
     settings = load_settings(
         DATA_DIR,
         ELEVENLABS_API_KEY,
@@ -241,22 +252,107 @@ def voice(serial: str, episode: str, resend: bool) -> Result:
         raise VoiceError(
             "ELEVENLABS_API_KEY must be printable ASCII characters without spaces"
         )
+    return VoiceSettings(
+        settings[DATA_DIR],
+        api_key,
+        settings[ELEVENLABS_MONTHLY_CREDITS],
+        settings[VOICE_MAX_CREDITS_PER_TAKE],
+    )
 
-    data_dir = settings[DATA_DIR]
-    episode_dir = data_dir / "serials" / serial / "episodes" / episode
-    rows = read_lines(episode_dir / "lines.json")
 
+def _episode_dir(data_dir: Path, serial: str, episode: str) -> Path:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", serial):
+        raise VoiceError(
+            "serial must be lowercase letters, digits and hyphens, "
+            "starting with a letter or digit"
+        )
+    if not re.fullmatch(r"ep-[0-9]{2,}", episode):
+        raise VoiceError("episode must be ep- and two or more digits, such as ep-01")
+    return data_dir / "serials" / serial / "episodes" / episode
+
+
+@contextmanager
+def _locked_take(settings: VoiceSettings, rows: list[Row]) -> Iterator[_Take]:
+    folder = settings.data_dir / LEDGER_FOLDER
+    folder.mkdir(exist_ok=True)
+    with lock(folder):
+        yield _Take(
+            folder, rows, settings.max_credits_per_take, settings.monthly_credits
+        )
+
+
+@dataclass(frozen=True)
+class Quote:
+    """What a take would buy now."""
+
+    rows: frozenset[str]  # the keys of every spoken row
+    to_buy: frozenset[str]
+    credits: int  # the estimate for `to_buy`
+    take_credits: int  # the whole take, saved rows included
+    unresolved: tuple[int, ...]  # the lines of rows that may have been paid for
+    max_credits_per_take: int
+    monthly_credits: int
+
+
+def quote_voice(serial: str, episode: str) -> Quote:
+    """Say what `voice` would buy, without paying anything."""
+    settings = load_voice_settings()
+    rows = read_lines(_episode_dir(settings.data_dir, serial, episode) / "lines.json")
+    with _locked_take(settings, rows) as take:
+        return Quote(
+            rows=frozenset(take.rows),
+            to_buy=frozenset(take.missing()),
+            credits=take.credits_to_buy(),
+            take_credits=take.total_credits(),
+            unresolved=tuple(take.rows[key].line for key in take.unresolved()),
+            max_credits_per_take=take.max_credits,
+            monthly_credits=take.monthly,
+        )
+
+
+@dataclass(frozen=True)
+class Spent:
+    credits: int
+    estimated: int  # the part of `credits` that no reported cost confirms
+
+
+def spent_credits(
+    data_dir: Path, lines: Path, rows: AbstractSet[str], since: datetime
+) -> Spent:
+    """Credits of requests since `since` for `rows` and for the rows in `lines`."""
+    try:
+        rows = set(rows) | {_key(row) for row in read_lines(lines) if row.spoken}
+    except VoiceError:
+        pass  # no usable lines.json yet: only the rows already known count
     folder = data_dir / LEDGER_FOLDER
     folder.mkdir(exist_ok=True)
     with lock(folder):
-        take = _Take(
-            folder,
-            rows,
-            settings[VOICE_MAX_CREDITS_PER_TAKE],
-            settings[ELEVENLABS_MONTHLY_CREDITS],
-        )
+        requests = Ledger(folder / LEDGER_FILE).requests_since(rows, since)
+    return Spent(
+        sum(request.counted for request in requests),
+        sum(request.counted for request in requests if request.estimated),
+    )
+
+
+def voice(
+    serial: str, episode: str, resend: bool, approved: AbstractSet[str] | None = None
+) -> Result:
+    """Buy the missing rows and write the episode's voice files.
+
+    With `approved`, nothing is bought unless every row to buy is one of those
+    keys from a `Quote`.
+    """
+    settings = load_voice_settings()
+    episode_dir = _episode_dir(settings.data_dir, serial, episode)
+    rows = read_lines(episode_dir / "lines.json")
+
+    with _locked_take(settings, rows) as take:
+        if approved is not None and not set(take.missing()) <= approved:
+            raise VoiceError(
+                "lines.json changed after the estimate was shown; nothing was bought"
+            )
         try:
-            take.buy(api_key, resend)
+            take.buy(settings.api_key, resend)
             _write(episode_dir / "public", _outputs(rows, take.speech))
         except (VoiceError, OSError) as error:
             spent = take.credits + take.in_flight

@@ -10,11 +10,10 @@ later import can tell the owner's edits from untouched copies.
 
 import hashlib
 import json
-import os
-import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from content_factory.files import write_atomically
 from content_factory.settings import is_within
 
 # Folders with these names hold installed or generated files.
@@ -116,19 +115,8 @@ def _read_record(path: Path) -> dict[str, str]:
     return record
 
 
-def _write(path: Path, content: bytes) -> None:
-    """Replace `path` in one step, so it is never left half-written."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{uuid.uuid4().hex}.tmp")
-    try:
-        temporary.write_bytes(content)
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
 def _write_record(path: Path, record: dict[str, str]) -> None:
-    _write(path, json.dumps(record, indent=2, sort_keys=True).encode())
+    write_atomically(path, json.dumps(record, indent=2, sort_keys=True).encode())
 
 
 def import_design(source: Path, data_dir: Path, design: str, force: bool) -> Report:
@@ -219,7 +207,7 @@ def import_design(source: Path, data_dir: Path, design: str, force: bool) -> Rep
             sound_writes.append(name)
 
     for name in design_writes:
-        _write(design_dir / name, design_files[name])
+        write_atomically(design_dir / name, design_files[name])
         if name == "DESIGN.md":
             report.instructions += 1
         else:
@@ -227,7 +215,7 @@ def import_design(source: Path, data_dir: Path, design: str, force: bool) -> Rep
     _write_record(design_dir / RECORD, new_record)
     if library.is_dir():
         for name in sound_writes:
-            _write(sound_dir / name, sounds[name])
+            write_atomically(sound_dir / name, sounds[name])
             report.sounds += 1
         _write_record(sound_dir / RECORD, sound_record)
     return report

@@ -25,7 +25,7 @@ from jsonschema.exceptions import SchemaError, best_match
 from jsonschema.validators import validator_for
 
 from content_factory import process_tree
-from content_factory.settings import VARIABLES
+from content_factory.environment import filtered_environment
 
 CLAUDE: tuple[str, ...] = ("claude",)
 RECORDS_FILE = "agent-runs.jsonl"
@@ -73,9 +73,6 @@ class OtherError:
 
 Outcome = Success | InvalidResult | Timeout | PlanLimit | NotSignedIn | OtherError
 
-_REMOVED = {"AWS_BEARER_TOKEN_BEDROCK", "CLAUDECODE"}
-_REMOVED_PREFIXES = ("ANTHROPIC_", "CLAUDE_")
-_KEPT = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH"}
 _SET = {
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
@@ -87,16 +84,6 @@ _SET = {
 # and nothing that acts beyond the run. A list of what is allowed, so that tools
 # Claude Code adds later stay out.
 _WEB_ROLE_TOOLS = ("WebSearch", "WebFetch", "Read", "Grep", "Glob")
-
-# What CLAUDE_CODE_SUBPROCESS_ENV_SCRUB would hide from the role's commands. It
-# cannot be set, as it turns bypassPermissions off.
-_CREDENTIAL_NAME = re.compile(
-    r"TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY"
-    r"|CONNECTION_STRING|_KEY$|_PASS$|_PWD$",
-    re.IGNORECASE,
-)
-# A token, or a URL that carries a password.
-_CREDENTIAL_VALUE = re.compile(r"sk-ant-|://[^/\s@]*:[^/\s@]+@")
 
 _SIGN_IN_ERRORS = (
     "Not logged in",
@@ -142,14 +129,16 @@ def run_role(
     reads_web: bool,
     data_dir: Path,
     program: Sequence[str] | None = None,
+    run: str | None = None,
 ) -> Outcome:
     """Run a role, and once more if its result is invalid.
 
     `reads_web` must be true for a role that reads web pages or viewer comments,
     including text collected or pasted by someone else. `time_limit` is in seconds
-    and applies to each attempt. `program` is the command that stands for `claude`.
-    Raises ValueError for invalid arguments and OSError when the run cannot be
-    recorded; neither starts a process.
+    and applies to each attempt. `program` is the command that stands for `claude`,
+    and `run` names the production run the records belong to. Raises ValueError for
+    invalid arguments and OSError when the run cannot be recorded; neither starts a
+    process.
     """
     if not role.strip():
         raise ValueError("the role name is empty")
@@ -174,14 +163,14 @@ def run_role(
         reads_web=reads_web,
         program=tuple(CLAUDE if program is None else program),
     )
-    outcome = _recorded_attempt(request, data_dir, role, 1)
+    outcome = _recorded_attempt(request, data_dir, role, 1, run)
     if isinstance(outcome, InvalidResult):
-        outcome = _recorded_attempt(request, data_dir, role, 2)
+        outcome = _recorded_attempt(request, data_dir, role, 2, run)
     return outcome
 
 
 def _recorded_attempt(
-    request: _Request, data_dir: Path, role: str, number: int
+    request: _Request, data_dir: Path, role: str, number: int, run: str | None
 ) -> Outcome:
     # Opened first: nothing runs that cannot be recorded.
     with (data_dir / RECORDS_FILE).open("a", encoding="utf-8", newline="\n") as file:
@@ -194,6 +183,7 @@ def _recorded_attempt(
         finally:
             record = {
                 "started_at": started_at.isoformat(),
+                "run": run,
                 "role": role,
                 "attempt": number,
                 "model": request.model,
@@ -218,7 +208,7 @@ def _attempt(request: _Request, deadline: float) -> _Attempt:
             )
         )
     program = [executable, *request.program[1:]]
-    environment = _environment()
+    environment = filtered_environment() | _SET
     try:
         with tempfile.TemporaryDirectory(prefix="content-factory-agent-") as temporary:
             folder = Path(temporary)
@@ -241,23 +231,6 @@ def _resolve(name: str) -> str | None:
             if found is not None:
                 return found
     return None
-
-
-def _environment() -> dict[str, str]:
-    removed = _REMOVED | {variable.name for variable in VARIABLES}
-    environment = {}
-    for name, value in os.environ.items():
-        upper = name.upper()
-        if upper not in _KEPT:
-            if upper in removed or upper.startswith(_REMOVED_PREFIXES):
-                continue
-            # Proxies stay, as the run may need them to reach the network.
-            if not upper.endswith("_PROXY") and (
-                _CREDENTIAL_NAME.search(name) or _CREDENTIAL_VALUE.search(value)
-            ):
-                continue
-        environment[name] = value
-    return environment | _SET
 
 
 def _check_sign_in(

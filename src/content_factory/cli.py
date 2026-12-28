@@ -14,6 +14,11 @@ from content_factory.data_dir import create_layout
 from content_factory.errors import StorageError, VoiceError
 from content_factory.import_design import ImportRefused, import_design
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
+from content_factory.measure_episode import measure_episode
+from content_factory.production.console import Console
+from content_factory.production.keyboard import TerminalKeyboard
+from content_factory.production.preflight import NotReady
+from content_factory.production.run_store import RunRefused
 from content_factory.settings import (
     AI_VIDEOS_DIR,
     DATA_DIR,
@@ -32,6 +37,12 @@ def _design_id(value: str) -> str:
         raise argparse.ArgumentTypeError(
             "use letters, digits, - and _, starting with a letter or digit"
         )
+    return value
+
+
+def _idea(value: str) -> str:
+    if not value.strip():
+        raise argparse.ArgumentTypeError("the idea is blank")
     return value
 
 
@@ -86,6 +97,11 @@ def _voice(args: argparse.Namespace) -> int:
     print(f"Credits used: {result.credits}")
     print(f"Rows reused: {result.reused}")
     return 0
+
+
+def _measure_episode(args: argparse.Namespace) -> int:
+    owner = Console(TerminalKeyboard())
+    return 0 if measure_episode(args.idea, owner, run_role, check_video) else 1
 
 
 def _import_design(args: argparse.Namespace) -> int:
@@ -170,6 +186,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     check = commands.add_parser("check-video", help="check a rendered episode")
     check.add_argument("episode", type=Path, metavar="episode-folder")
     check.set_defaults(run=_check_video)
+    measure = commands.add_parser(
+        "measure-episode",
+        help="make one episode from an idea and report what it used",
+    )
+    measure.add_argument("idea", type=_idea, help="one line saying what it is about")
+    measure.set_defaults(run=_measure_episode)
     migrate_command = commands.add_parser(
         "migrate", help="bring the database at DATABASE_URL up to date"
     )
@@ -185,6 +207,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         CheckError,
         ImportRefused,
+        NotReady,
+        RunRefused,
         SettingsError,
         StorageError,
         VoiceError,
