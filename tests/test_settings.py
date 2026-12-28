@@ -8,6 +8,7 @@ from content_factory.settings import SettingsError, load_settings
 
 SECRETS = (
     config.DATABASE_URL,
+    config.POSTGRES_PASSWORD,
     config.ELEVENLABS_API_KEY,
     config.TELEGRAM_BOT_TOKEN,
     config.POSTIZ_API_KEY,

@@ -29,6 +29,10 @@ A Python 3.12 project managed with `uv`. The product is specified in
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
   `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
   and writes are described in `docs/episode-files.md`.
+- `src/content_factory/storage/`: pipeline state in Postgres. `records.py` (what
+  goes in and out), `repositories.py` (the interfaces), `postgres.py` (the
+  store, the only way to reach the database), `migrator.py` and `migrations/`.
+  `usage_import.py` copies the voice ledger into it.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
 
@@ -110,6 +114,42 @@ From a fresh checkout, on Windows (PowerShell) or Linux:
 `init` creates the folders in `DATA_DIR` and needs no other setting. Commands
 read `.env` from the current directory, so run them from the repo root.
 
+## Database
+
+Pipeline state is in Postgres 17, run by `compose.yaml`. It listens on
+127.0.0.1:5433 only, and keeps running after a restart of the PC once Docker
+runs. To set it up, with Docker (and its compose plugin) running:
+
+1. In `.env`, set `POSTGRES_PASSWORD` to a password of letters and digits, and
+   `DATABASE_URL` to
+   `postgresql://content_factory:PASSWORD@127.0.0.1:5433/content_factory` with
+   the same password.
+2. `docker compose up -d --wait`
+3. `uv run content-factory migrate`
+4. `uv run content-factory import-voice-usage`
+
+The data is in a Docker volume. **`docker compose down -v` deletes it**;
+`docker compose down` keeps it. Postgres takes the password only when it creates
+the volume, so changing `POSTGRES_PASSWORD` later does not change it.
+
+### Migrations
+
+To change the schema, add the next numbered file to
+`src/content_factory/storage/migrations/` (`0002_<name>.sql`). Never edit a
+merged one: a database that applied it does not apply it again. `migrate` runs
+all pending files in one transaction, so they hold no `BEGIN` or `COMMIT`.
+
+### Test database
+
+The tests need neither Docker nor your database, and never read
+`DATABASE_URL`. `uv sync` installs a real Postgres with the
+`pixeltable-pgserver` dev dependency. The first test that needs it starts it
+(about 10 seconds) with its data in a pytest temp folder, and each test gets a
+new database. It listens on 127.0.0.1 without a password, and is stopped at the
+end, also when the test run is killed. Each test process has its own server
+(`tests/postgres_server.py`). If it cannot start, those tests fail; they are
+never skipped.
+
 ## Commands
 
 | Task | Command |
@@ -119,6 +159,8 @@ read `.env` from the current directory, so run them from the repo root.
 | Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
+| Bring the database up to date | `uv run content-factory migrate` |
+| Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |
 | Format check | `uv run ruff format --check` |

@@ -9,13 +9,17 @@ import uuid
 from collections.abc import Iterator
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 from content_factory.elevenlabs import BOUGHT, NOT_SENT, REJECTED, UNKNOWN
 from content_factory.errors import VoiceError
 from content_factory.locking import Locked, file_lock
+
+# Where the ledger is in DATA_DIR.
+LEDGER_FOLDER = "voice"
+LEDGER_FILE = "usage.jsonl"
 
 
 @contextmanager
@@ -120,6 +124,10 @@ class Ledger:
         self._requests[number].outcome = outcome
         self._requests[number].credits = credits
         self._requests[number].estimated = estimated
+
+    def requests(self) -> dict[str, Request]:
+        """Copies of all requests, by ID."""
+        return {number: replace(request) for number, request in self._requests.items()}
 
     def month_credits(self) -> int:
         """Credits of the requests sent in the current calendar month, UTC."""

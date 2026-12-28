@@ -13,7 +13,7 @@ from pathlib import Path
 from content_factory import elevenlabs
 from content_factory.errors import VoiceError
 from content_factory.files import write_atomically, write_temporary
-from content_factory.ledger import Ledger, lock
+from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.lines import Row, read_lines
 from content_factory.settings import (
     DATA_DIR,
@@ -46,7 +46,7 @@ class _Take:
         self.folder = folder
         self.max_credits = max_credits
         self.monthly = monthly
-        self.ledger = Ledger(folder / "usage.jsonl")
+        self.ledger = Ledger(folder / LEDGER_FILE)
         # Each distinct spoken row, in order of first use.
         self.rows: dict[str, Row] = {}
         for row in rows:
@@ -273,7 +273,7 @@ def _episode_dir(data_dir: Path, serial: str, episode: str) -> Path:
 
 @contextmanager
 def _locked_take(settings: VoiceSettings, rows: list[Row]) -> Iterator[_Take]:
-    folder = settings.data_dir / "voice"
+    folder = settings.data_dir / LEDGER_FOLDER
     folder.mkdir(exist_ok=True)
     with lock(folder):
         yield _Take(
@@ -324,10 +324,10 @@ def spent_credits(
         rows = set(rows) | {_key(row) for row in read_lines(lines) if row.spoken}
     except VoiceError:
         pass  # no usable lines.json yet: only the rows already known count
-    folder = data_dir / "voice"
+    folder = data_dir / LEDGER_FOLDER
     folder.mkdir(exist_ok=True)
     with lock(folder):
-        requests = Ledger(folder / "usage.jsonl").requests_since(rows, since)
+        requests = Ledger(folder / LEDGER_FILE).requests_since(rows, since)
     return Spent(
         sum(request.counted for request in requests),
         sum(request.counted for request in requests if request.estimated),

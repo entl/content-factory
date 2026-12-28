@@ -135,6 +135,14 @@ line. Repair that line by hand; deleting the ledger would forget what was spent.
 
 Only one `voice` run at a time may use a `DATA_DIR`.
 
+### Copy into the database
+
+`uv run content-factory import-voice-usage` copies the ledger's requests into the
+database's usage records and leaves the file as it is. It needs `DATABASE_URL`
+and `DATA_DIR`, and can be run again at any time: it adds new requests and fills
+in outcomes recorded since. `voice` needs no database and still counts the month's
+credits from the ledger only.
+
 ## Not yet confirmed by a real request
 
 No request has been made to ElevenLabs. Its documentation shows `eleven_v4` on

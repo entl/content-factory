@@ -101,5 +101,27 @@ The role that combines voice, sound effects and visuals into the finished Episod
 The role that turns Ideas into Visions and approves each Script and each finished Episode.
 
 **Escalation**:
-A request for human input. While one is open on an Episode, no later Episode of that Serial is produced.
+A Decision raised because the factory cannot go on by itself. While one is open on an Episode, no later Episode of that Serial is produced.
 _Avoid_: Interrupt, block
+
+**Decision**:
+A question the Owner has to answer: an approval or an Escalation. It is open until the first answer: approve, reject or request changes.
+_Avoid_: Task, ticket
+
+### Production
+
+**Channel**:
+The outlet that Serials are made for. Everything the pipeline records belongs to one.
+_Avoid_: Account, tenant
+
+**Step run**:
+One round of one step of the production line, with its status.
+_Avoid_: Job, stage
+
+**Agent run**:
+One attempt of a role through Claude Code, with what it used and how it ended.
+_Avoid_: Session, call
+
+**Publication**:
+The record of one Episode on one platform, from the draft sent to the confirmed post.
+_Avoid_: Post, upload

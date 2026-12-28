@@ -435,6 +435,7 @@ def test_environment(call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> 
         "AWS_SECRET_ACCESS_KEY",
         "AWS_ACCESS_KEY_ID",
         "DB_PASSWORD",
+        "POSTGRES_PASSWORD",
         "MYSQL_PWD",
         "GOOGLE_APPLICATION_CREDENTIALS",
         *(variable.name for variable in VARIABLES),
