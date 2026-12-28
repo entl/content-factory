@@ -72,6 +72,8 @@ def write_source_apart(root: Path, part: str, part_at: Path) -> None:
     refuses to rename a folder while any program has a file in it open, and a
     virus scanner opens files that were just written.
     """
+    # The folder that holds `part` is there even when nothing else is in it.
+    (root / part).parent.mkdir(parents=True, exist_ok=True)
     for name, text in SOURCE_FILES.items():
         path = PurePosixPath(name)
         if path.is_relative_to(part):
