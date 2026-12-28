@@ -1,0 +1,33 @@
+[project]
+name = "content-factory"
+version = "0.1.0"
+description = "Turns trends into animated serials"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "python-dotenv>=1.2.5",
+]
+
+[project.scripts]
+content-factory = "content_factory.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+include = ["src/**/*.py", "tests/**/*.py"]
+extend-exclude = [".worktrees", "factory"]
+
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
