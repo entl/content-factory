@@ -17,5 +17,9 @@ class InstructionsError(Exception):
     """A request for changes does not say what to change."""
 
 
+class TelegramBotError(Exception):
+    """The bot cannot run. The message is one line with no secret."""
+
+
 class SerialLimitError(Exception):
     """No further serial may start now. The message says why."""

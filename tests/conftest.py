@@ -5,12 +5,14 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
+from fake_telegram import FakeTelegram, World
 from fakes import Fake
 from postgres_server import TestDatabases, running_databases
 
 from content_factory import agent_run
 from content_factory.settings import VARIABLES, Secret
 from content_factory.storage.postgres import migrate
+from content_factory.telegram import https_client
 
 
 @pytest.fixture(autouse=True)
@@ -58,3 +60,17 @@ def database(empty_database: Secret) -> Secret:
     """The address of a new, migrated database."""
     migrate(empty_database)
     return empty_database
+
+
+@pytest.fixture
+def telegram(monkeypatch: pytest.MonkeyPatch) -> FakeTelegram:
+    server = FakeTelegram()
+    monkeypatch.setattr(https_client, "HTTPSConnection", server)
+    return server
+
+
+@pytest.fixture
+def world(database: Secret, tmp_path: Path, telegram: FakeTelegram) -> World:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    return World(database, data_dir, telegram)
