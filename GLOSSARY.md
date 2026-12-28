@@ -37,6 +37,14 @@ _Avoid_: Recording, voiceover
 **Bible**:
 The record of what must stay consistent across one Serial's Episodes.
 
+**Shot**:
+One timed stretch of an Episode's picture, listed in the Script's shot table.
+_Avoid_: Scene, cut
+
+**Caption cue**:
+A stretch of caption text shown on screen from one time to another.
+_Avoid_: Subtitle, caption line
+
 ### Visuals
 
 **Design**:
