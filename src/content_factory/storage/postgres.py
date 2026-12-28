@@ -20,6 +20,7 @@ from content_factory.storage.records import (
     AgentRun,
     Answer,
     AnswerResult,
+    BotChat,
     Decision,
     Episode,
     EpisodeStatus,
@@ -29,12 +30,14 @@ from content_factory.storage.records import (
     NewPublication,
     NewSerial,
     NewStepRun,
+    NewTelegramMessage,
     NewUsage,
     Publication,
     Serial,
     SerialStatus,
     StepResult,
     StepRun,
+    TelegramMessage,
     Usage,
     UsageOutcome,
 )
@@ -162,6 +165,11 @@ class _Serials(_Table):
             Serial, "SELECT * FROM serials WHERE slug = %(slug)s", {"slug": slug}
         )
 
+    def get_by_id(self, serial_id: int) -> Serial | None:
+        return self._first(
+            Serial, "SELECT * FROM serials WHERE id = %(id)s", {"id": serial_id}
+        )
+
     def list_all(self) -> list[Serial]:
         return self._fetch(Serial, "SELECT * FROM serials ORDER BY id", {})
 
@@ -200,6 +208,11 @@ class _Episodes(_Table):
             "SELECT * FROM episodes "
             "WHERE serial_id = %(serial_id)s AND number = %(number)s",
             {"serial_id": serial_id, "number": number},
+        )
+
+    def get_by_id(self, episode_id: int) -> Episode | None:
+        return self._first(
+            Episode, "SELECT * FROM episodes WHERE id = %(id)s", {"id": episode_id}
         )
 
     def list_for_serial(self, serial_id: int) -> list[Episode]:
@@ -449,6 +462,13 @@ class _Publications(_Table):
             f"there is no publication {publication_id}",
         )
 
+    def get(self, publication_id: int) -> Publication | None:
+        return self._first(
+            Publication,
+            "SELECT * FROM publications WHERE id = %(id)s",
+            {"id": publication_id},
+        )
+
     def get_for_episode(self, episode_id: int) -> list[Publication]:
         return self._fetch(
             Publication,
@@ -464,6 +484,72 @@ class _Publications(_Table):
         )
 
 
+@dataclass(frozen=True)
+class _PublicationId:
+    publication_id: int
+
+
+class _TelegramMessages(_Table):
+    def record(self, message: NewTelegramMessage) -> TelegramMessage:
+        return self._one(
+            TelegramMessage,
+            "INSERT INTO telegram_messages (bot_id, chat_id, message_id, "
+            "decision_id, publication_id, has_buttons) "
+            "VALUES (%(bot_id)s, %(chat_id)s, %(message_id)s, %(decision_id)s, "
+            "%(publication_id)s, %(has_buttons)s) RETURNING *",
+            vars(message),
+        )
+
+    def find(self, chat: BotChat, message_id: int) -> TelegramMessage | None:
+        return self._first(
+            TelegramMessage,
+            "SELECT * FROM telegram_messages WHERE bot_id = %(bot_id)s "
+            "AND chat_id = %(chat_id)s AND message_id = %(message_id)s",
+            vars(chat) | {"message_id": message_id},
+        )
+
+    def list_decisions_to_send(self, chat: BotChat, age: timedelta) -> list[Decision]:
+        return self._fetch(
+            Decision,
+            "SELECT * FROM decisions d WHERE d.answer IS NULL AND NOT EXISTS ("
+            "SELECT 1 FROM telegram_messages m WHERE m.decision_id = d.id "
+            "AND m.bot_id = %(bot_id)s AND m.chat_id = %(chat_id)s "
+            "AND m.has_buttons AND m.sent_at > statement_timestamp() - %(age)s) "
+            "ORDER BY d.id",
+            vars(chat) | {"age": age},
+        )
+
+    def publications_with_buttons(self, chat: BotChat) -> set[int]:
+        rows = self._fetch(
+            _PublicationId,
+            "SELECT publication_id FROM telegram_messages "
+            "WHERE bot_id = %(bot_id)s AND chat_id = %(chat_id)s "
+            "AND has_buttons AND publication_id IS NOT NULL",
+            vars(chat),
+        )
+        return {row.publication_id for row in rows}
+
+    def list_outdated(self, chat: BotChat) -> list[TelegramMessage]:
+        return self._fetch(
+            TelegramMessage,
+            "SELECT m.* FROM telegram_messages m "
+            "LEFT JOIN decisions d ON d.id = m.decision_id "
+            "LEFT JOIN publications p ON p.id = m.publication_id "
+            "WHERE m.bot_id = %(bot_id)s AND m.chat_id = %(chat_id)s "
+            "AND m.has_buttons AND m.settled_at IS NULL "
+            "AND (d.answer IS NOT NULL OR p.published_at IS NOT NULL) "
+            "ORDER BY m.id",
+            vars(chat),
+        )
+
+    def mark_settled(self, telegram_message_id: int) -> None:
+        self._run(
+            "UPDATE telegram_messages SET settled_at = statement_timestamp() "
+            "WHERE id = %(id)s",
+            {"id": telegram_message_id},
+        )
+
+
 class _PostgresStore:
     def __init__(self, connection: _Connection) -> None:
         self.serials = _Serials(connection)
@@ -473,6 +559,7 @@ class _PostgresStore:
         self.decisions = _Decisions(connection)
         self.usage = _Usage(connection)
         self.publications = _Publications(connection)
+        self.telegram_messages = _TelegramMessages(connection)
 
 
 @contextmanager

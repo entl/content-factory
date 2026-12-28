@@ -176,3 +176,30 @@ class Publication(NewPublication):
     id: int
     draft_sent_at: datetime
     published_at: datetime | None
+
+
+@dataclass(frozen=True)
+class BotChat:
+    """One bot's chat. Message ids mean something only within it."""
+
+    bot_id: str
+    chat_id: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewTelegramMessage:
+    """A sent message about a decision or a publication, exactly one of them."""
+
+    bot_id: str
+    chat_id: int
+    message_id: int
+    has_buttons: bool
+    decision_id: int | None = None
+    publication_id: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class TelegramMessage(NewTelegramMessage):
+    id: int
+    sent_at: datetime
+    settled_at: datetime | None
