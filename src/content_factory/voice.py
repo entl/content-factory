@@ -205,7 +205,7 @@ def _outputs(rows: list[Row], speech: dict[str, elevenlabs.Speech]) -> dict[str,
         return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
 
     return {
-        "vo.mp3": bytes(audio),
+        "voice.mp3": bytes(audio),
         "words.json": encode(words),
         "lines_timed.json": encode(timed),
     }

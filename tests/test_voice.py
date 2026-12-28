@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from content_factory import elevenlabs
+from content_factory import elevenlabs, episode_files
 from content_factory.cli import main
 
 SAMPLE = Path(__file__).parent / "fixtures" / "lines.json"
@@ -245,7 +245,7 @@ def test_sample_produces_the_three_files(
     capsys.readouterr()
     assert run() == 0
 
-    assert sorted(outputs(data_dir)) == ["lines_timed.json", "vo.mp3", "words.json"]
+    assert sorted(outputs(data_dir)) == ["lines_timed.json", "voice.mp3", "words.json"]
     second = 40 * SECONDS_PER_FRAME
     narrator = {"line": 1, "speaker": "Narrator"}
     mira = {"line": 3, "speaker": "Mira"}
@@ -285,6 +285,20 @@ def test_sample_produces_the_three_files(
     assert str(episode(data_dir) / "public") in out
     assert "Credits used: 24" in out
     assert "Rows reused: 0" in out
+
+
+def test_words_are_what_check_video_reads(data_dir: Path, fake: Fake) -> None:
+    write_lines(data_dir, take(vo("[sighs] Wait \u2014 what?"), vo("Now.", "Mira")))
+    assert run() == 0
+
+    words = episode_files.load_words(episode(data_dir))
+    assert [(word.word, word.line, word.speaker) for word in words] == [
+        ("Wait", 0, "Narrator"),
+        ("\u2014", 0, "Narrator"),
+        ("what?", 0, "Narrator"),
+        ("Now.", 1, "Mira"),
+    ]
+    assert episode_files.find_input(episode(data_dir), episode_files.VOICE)
 
 
 def test_non_ascii_text_stays_readable(data_dir: Path, fake: Fake) -> None:
@@ -377,7 +391,7 @@ def test_offsets_come_from_frames_and_extra_data_is_dropped(
     ]
     assert run() == 0
 
-    audio = (episode(data_dir) / "public" / "vo.mp3").read_bytes()
+    audio = (episode(data_dir) / "public" / "voice.mp3").read_bytes()
     assert audio == frame(1) * 100 + frame(2) * 50 + frame(3) * 7
     starts = [word["start"] for word in output(data_dir, "words.json")]
     assert starts == [
@@ -861,6 +875,7 @@ def broken_alignment(**changes: object) -> bytes:
         broken_alignment(character_end_times_seconds=[0, 0, 0, float("inf")]),
         broken_alignment(character_end_times_seconds=[0, 0, 0, "1"]),
         broken_alignment(character_end_times_seconds=[0, 0, 0, 10**400]),
+        broken_alignment(character_start_times_seconds=[1, 1, 1, 1]),
         response_body("aaaa", audio=b""),
         response_body("aaaa", audio=b"not audio at all"),
         response_body("aaaa", audio=info_frame()),

@@ -55,13 +55,14 @@ appears in `words.json` as written.
 
 The files go to the episode's `public/`. They are written only when every
 spoken row is available, so a failed run leaves earlier files as they were.
-Times are seconds from the start of `vo.mp3`, rounded to 3 decimals.
+Times are seconds from the start of `voice.mp3`, rounded to 3 decimals.
 
-**`vo.mp3`**: all spoken rows in order, joined frame by frame without
+**`voice.mp3`**: all spoken rows in order, joined frame by frame without
 re-encoding and with no added silence. Every row must have the same sample rate
 and channel mode.
 
-**`words.json`**: the words in spoken order. A word is a run of characters
+**`words.json`**: the words in spoken order, as `check-video` reads them
+([episode-files.md](episode-files.md)). A word is a run of characters
 without whitespace, punctuation included. `line` is the row's index in `rows`,
 counted from 0.
 
@@ -88,11 +89,11 @@ A `cue` is the `end` of the nearest spoken row before it, or 0 if there is none.
 Each spoken row is one request, sent one at a time with the model
 `eleven_v4` to `/v1/text-to-speech/{voice_id}/with-timestamps`. Only `text` and
 `model_id` are sent, so each voice's stored settings apply (Eleven v4 has
-Stability and Similarity, and no Style or Speed). Every successful response is saved as received in
-`DATA_DIR/voice/<key>.json`, where the key is a SHA-256 of the text, voice ID
-and model. A row with a usable saved response is never bought again, in any
-episode. When every row is saved, the command makes no request, checks no
-limit and rebuilds the three files.
+Stability and Similarity, and no Style or Speed). Every successful response is
+saved as received in `DATA_DIR/voice/<key>.json`, where the key is a SHA-256 of
+the text, voice ID and model. A row with a usable saved response is never bought
+again, in any episode. When every row is saved, the command makes no request,
+checks no limit and rebuilds the three files.
 
 Nothing is retried automatically. The first failed request stops the run.
 
@@ -143,7 +144,7 @@ character. Make the first take one short row with a tag and a low
 `VOICE_MAX_CREDITS_PER_TAKE`, then check that:
 
 - the request is accepted (a refused one is not charged);
-- `vo.mp3` plays, and the tag is neither spoken nor in `words.json`;
+- `voice.mp3` plays, and the tag is neither spoken nor in `words.json`;
 - the word times match the audio;
 - the last line of `usage.jsonl` has no `"estimated": true`, and its `credits`
   match what ElevenLabs shows.

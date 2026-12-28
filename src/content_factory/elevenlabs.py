@@ -152,6 +152,8 @@ def _words(alignment: object) -> tuple[Word, ...]:
         words.append(Word(text, first, last))
     if not words:
         raise ValueError("no word")
+    if any(word.end < word.start for word in words):
+        raise ValueError("a word that ends before it starts")
     for word in words:
         word.text.encode()  # a lone surrogate cannot be written out
     return tuple(words)
