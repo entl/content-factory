@@ -10,6 +10,7 @@ A Python 3.12 project managed with `uv`. The product is specified in
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
 - `tests/`: the pytest tests.
+- `scripts/`: development helpers for lint, format, type check and tests.
 
 ## Data folder
 
@@ -39,6 +40,13 @@ read `.env` from the current directory, so run them from the repo root.
 | Lint | `uv run ruff check` |
 | Format check | `uv run ruff format --check` |
 | Type check | `uv run mypy` |
+| Lint helper | `uv run python scripts/lint.py` |
+| Lint and apply safe fixes | `uv run python scripts/lint.py --fix` |
+| Format (rewrites files) | `uv run python scripts/format.py` |
+| Format check helper | `uv run python scripts/format.py --check` |
+| Type check helper | `uv run python scripts/typecheck.py` |
+| Test helper | `uv run python scripts/test.py` |
+| Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
 
 ## Dev server
 
