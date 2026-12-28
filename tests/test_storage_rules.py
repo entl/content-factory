@@ -1,5 +1,6 @@
 """What the database itself refuses, seen through the repositories."""
 
+import uuid
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -7,11 +8,12 @@ from typing import cast, get_args
 
 import psycopg
 import pytest
+from postgres_server import TestDatabases
 
 from content_factory.errors import StorageError
 from content_factory.settings import Secret
 from content_factory.storage import records
-from content_factory.storage.postgres import open_store
+from content_factory.storage.postgres import migrate, open_store
 from content_factory.storage.records import (
     Answer,
     NewAgentRun,
@@ -35,9 +37,14 @@ AGENT_RUN = NewAgentRun(
 DECISION = NewDecision(kind="approval", subject="s", reason="r")
 
 
-@pytest.fixture
-def filled(database: Secret) -> Secret:
-    """Serial 1 with a published episode 1, serial 2, step run 1 and decision 1."""
+@pytest.fixture(scope="module")
+def filled(databases: TestDatabases) -> Secret:
+    """Serial 1 with a published episode 1, serial 2, step run 1 and decision 1.
+
+    Every test that uses it expects its change to be refused, so they can share it.
+    """
+    database = databases.create(f"refused_{uuid.uuid4().hex}")
+    migrate(database)
     with open_store(database) as store:
         first = store.serials.add(NewSerial(slug="fox", status="vision"))
         store.serials.add(NewSerial(slug="owl", status="vision"))

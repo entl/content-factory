@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -7,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from shared_media import SharedMedia
 
 from content_factory.cli import main
 from content_factory.episode_files import Caption, Word
@@ -77,16 +79,15 @@ Clip = Callable[..., Path]
 
 
 @pytest.fixture(scope="session")
-def media(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def media(tmp_path_factory: pytest.TempPathFactory) -> SharedMedia:
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         pytest.fail("These tests need ffmpeg and ffprobe on PATH; see AGENTS.md.")
-    return tmp_path_factory.mktemp("media")
+    return SharedMedia(tmp_path_factory.mktemp("media"))
 
 
 @pytest.fixture(scope="session")
-def video(media: Path) -> Clip:
-    """Make a clip once per session; the defaults make a good one."""
-    made: dict[tuple[str, ...], Path] = {}
+def video(media: SharedMedia) -> Clip:
+    """Make a clip once per run; the defaults make a good one."""
 
     def make(
         size: str = "1080x1920",
@@ -98,8 +99,8 @@ def video(media: Path) -> Clip:
         amplitude: str = AMPLITUDE,
     ) -> Path:
         key = (size, rate, seconds, filters, vcodec, str(acodec), amplitude)
-        if key not in made:
-            path = media / f"clip{len(made)}.mp4"
+
+        def render(path: Path) -> None:
             audio = []
             if acodec is not None:
                 tone = f"aevalsrc='({amplitude})*sin(2*PI*997*t)':s=48000:d={seconds}"
@@ -111,19 +112,20 @@ def video(media: Path) -> Clip:
                 *["-vf", f"{filters},trim=duration={seconds}"],
                 *["-c:v", vcodec, *fast, "-pix_fmt", "yuv420p", str(path)],
             )
-            made[key] = path
-        return made[key]
+
+        digest = hashlib.sha256(repr(key).encode()).hexdigest()
+        return media.file(f"clip-{digest[:16]}.mp4", render)
 
     return make
 
 
 @pytest.fixture(scope="session")
-def voice(media: Path) -> Clip:
+def voice(media: SharedMedia) -> Clip:
     def make(seconds: int = 3) -> Path:
-        path = media / f"voice{seconds}.mp3"
-        if not path.exists():
+        def render(path: Path) -> None:
             ffmpeg("-f", "lavfi", "-i", f"sine=d={seconds}", str(path))
-        return path
+
+        return media.file(f"voice{seconds}.mp3", render)
 
     return make
 

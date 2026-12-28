@@ -29,6 +29,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["kit_folder(name): where the made-up design keeps its kit"]
 
 [tool.ruff]
 include = ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]
