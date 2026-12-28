@@ -17,6 +17,10 @@ A Python 3.12 project managed with `uv`. The product is specified in
 Generated content and the private content policy live only in `DATA_DIR` and
 are never committed. The repository is public.
 
+A `DATA_DIR` that is the repository or anywhere inside it is rejected, also
+when it gets there through `..` or a link. From a worktree, this includes the
+main checkout.
+
 ## Setup
 
 From a fresh checkout, on Windows (PowerShell) or Linux:
