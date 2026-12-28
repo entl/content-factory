@@ -53,6 +53,13 @@ limits and the paths of `vision.md`, `script.md` and `lines.json`, and asks. Onl
 a typed `yes` buys. Anything else, or no input, buys nothing. The answer is not
 saved: every run that would buy asks again. A `yes` covers only the rows shown.
 
+Only what is typed after the question appears counts: earlier input is discarded.
+When standard input is not an interactive terminal (piped, redirected, or a
+scheduled task), nothing is bought, the command says why and exits 1, and the
+same command in a terminal continues the run. No option bypasses this. On Windows
+use PowerShell, Command Prompt or Windows Terminal: Git Bash's own window does
+not count as a terminal.
+
 A row that may have been paid for, but has no saved response, stops the run
 before the question. Run the printed `content-factory voice <slug> ep-01
 --resend`, which may charge it again, then run `measure-episode` again.

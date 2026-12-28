@@ -191,7 +191,8 @@ In this order. Run every command from the repo root.
 5. Try the render command by hand on a copy of an existing `v6` episode, with the
    placeholders filled in. It must create `out/<name>.mp4` with sound.
 6. `uv run content-factory measure-episode "<idea>"`. Read the vision and the
-   script before typing `yes`.
+   script before typing `yes`. It buys only when run in an interactive
+   terminal; on Windows, not in Git Bash's own window.
 7. After a pause, a `no`, or a failure whose cause you removed, run the same
    command again. For an unresolved voice row, run the `voice ... --resend`
    command it prints first. To start over, move or delete the serial folder.

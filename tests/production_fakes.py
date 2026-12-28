@@ -19,6 +19,7 @@ from content_factory import cli, elevenlabs, voice
 from content_factory.agent_run import RECORDS_FILE, Outcome, Success
 from content_factory.production.console import Console
 from content_factory.production.episode import serial_slug
+from content_factory.production.keyboard import TerminalKeyboard
 
 IDEA = "A lighthouse keeper who is afraid of the dark"
 SPOKEN = ["The lamp went out.", "Nobody came."]
@@ -77,6 +78,8 @@ class World:
     sounds: list[dict[str, Any]] = field(default_factory=lambda: SOUNDS)
     skipped: set[str] = field(default_factory=set)  # files the roles do not write
     tasks: list[str] = field(default_factory=list)
+    interactive: bool = True  # whether standard input is a terminal
+    typed_ahead: str = ""  # typed before the question appears
 
     @property
     def serial(self) -> Path:
@@ -199,6 +202,20 @@ class World:
         return passed
 
 
+class TypedInput(TerminalKeyboard):
+    """Standard input as if from a terminal; lines are still read the real way."""
+
+    def __init__(self, world: World) -> None:
+        self._world = world
+
+    def is_interactive(self) -> bool:
+        return self._world.interactive
+
+    def discard_pending(self) -> None:
+        if not sys.stdin.closed:  # one test hands the question a closed stream
+            sys.stdin.read(len(self._world.typed_ahead))
+
+
 class Run:
     """One invocation at a time of `measure-episode` on a world."""
 
@@ -207,7 +224,8 @@ class Run:
         self._monkeypatch = monkeypatch
 
     def __call__(self, answer: str = "yes\n") -> int:
-        self._monkeypatch.setattr(sys, "stdin", io.StringIO(answer))
+        typed = io.StringIO(self.world.typed_ahead + answer)
+        self._monkeypatch.setattr(sys, "stdin", typed)
         return cli.main(["measure-episode", IDEA])
 
     def renders(self) -> list[str]:
@@ -237,6 +255,7 @@ def make_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(elevenlabs, "HTTPSConnection", stand_in)
     monkeypatch.setattr(cli, "run_role", world.run_role)
     monkeypatch.setattr(cli, "check_video", world.check_video)
+    monkeypatch.setattr(cli, "TerminalKeyboard", lambda: TypedInput(world))
 
     write_outputs = voice._write
 

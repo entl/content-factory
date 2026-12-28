@@ -15,7 +15,7 @@ class StepFailed(Exception):
 
 
 class Declined(Exception):
-    """The owner did not agree to a purchase."""
+    """The owner did not agree to a purchase. The message says why not."""
 
 
 class PlanReached(Exception):
@@ -65,7 +65,9 @@ class VoiceShop(Protocol):
 class Owner(Protocol):
     def tell(self, message: str) -> None: ...
 
-    def confirm(self, question: str) -> bool: ...
+    def confirm(self, question: str) -> bool:
+        """Raises Declined, saying why, when the owner cannot be asked."""
+        ...
 
 
 @dataclass(frozen=True)

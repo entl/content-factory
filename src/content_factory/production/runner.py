@@ -57,8 +57,8 @@ class Runner:
                 self.store.save(state)
         except PlanReached as error:
             state.pause(str(error), error.resets_at, error.reset_text)
-        except Declined:
-            state.end(Outcome.DECLINED, "the voice purchase was not confirmed")
+        except Declined as error:
+            state.end(Outcome.DECLINED, str(error))
         except (StepFailed, VoiceError, OSError) as error:
             state.end(Outcome.FAILED, str(error))
         self.store.save(state)
@@ -104,7 +104,7 @@ class Runner:
                 f"Lines: {self.paths.lines}"
             )
             if not self.owner.confirm("Buy the voice? Type yes to continue: "):
-                raise Declined
+                raise Declined("the voice purchase was not confirmed")
         self.voice.buy(quote.to_buy)
         state.move_to(Stage.SFX)
 

@@ -16,6 +16,7 @@ from content_factory.import_design import ImportRefused, import_design
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.measure_episode import measure_episode
 from content_factory.production.console import Console
+from content_factory.production.keyboard import TerminalKeyboard
 from content_factory.production.preflight import NotReady
 from content_factory.production.run_store import RunRefused
 from content_factory.settings import (
@@ -98,7 +99,8 @@ def _voice(args: argparse.Namespace) -> int:
 
 
 def _measure_episode(args: argparse.Namespace) -> int:
-    return 0 if measure_episode(args.idea, Console(), run_role, check_video) else 1
+    owner = Console(TerminalKeyboard())
+    return 0 if measure_episode(args.idea, owner, run_role, check_video) else 1
 
 
 def _import_design(args: argparse.Namespace) -> int:

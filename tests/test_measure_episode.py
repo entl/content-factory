@@ -253,6 +253,45 @@ def test_closed_input_buys_nothing(
     assert world.elevenlabs.connections == 0
 
 
+@pytest.mark.parametrize(("answer", "code"), [("", 1), ("no\n", 1), ("yes\n", 0)])
+def test_only_what_is_typed_after_the_question_counts(
+    world: World, run: Run, answer: str, code: int
+) -> None:
+    world.typed_ahead = "yes\n"
+
+    assert run(answer=answer) == code
+
+    assert world.elevenlabs.texts == (SPOKEN if code == 0 else [])
+
+
+def test_nothing_is_bought_without_a_terminal(
+    world: World, run: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.interactive = False
+
+    assert run() == 1
+
+    assert world.elevenlabs.connections == 0
+    out = capsys.readouterr().out
+    assert "Nothing was bought: standard input is not an interactive terminal" in out
+    assert "Type yes" not in out
+    assert world.report()["outcome"] == "declined"
+
+    world.interactive = True
+    assert run() == 0
+    assert world.events.count("script") == 1
+    assert world.elevenlabs.texts == SPOKEN
+
+
+def test_saved_rows_need_no_terminal(world: World, run: Run) -> None:
+    world.interrupt_at = ("voice_outputs", 1)
+    with pytest.raises(KeyboardInterrupt):
+        run()
+    world.interactive = False
+
+    assert run() == 0
+
+
 def test_a_change_while_asking_buys_nothing(
     world: World,
     run: Run,

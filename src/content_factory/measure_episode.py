@@ -85,7 +85,10 @@ def _ending(state: RunState, paths: EpisodePaths) -> str:
                 "Run the same command again to continue."
             )
         case Outcome.DECLINED:
-            return "Nothing was bought. Run the same command again to continue."
+            return (
+                f"Nothing was bought: {state.reason}. "
+                "Run the same command again to continue."
+            )
         case _:
             return f"Failed at {state.stage}: {state.reason}"
 
