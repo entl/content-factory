@@ -16,6 +16,7 @@ FOLDERS = {
     "designs",
     "sfx",
     "serials",
+    "voice",
 }
 
 
@@ -45,7 +46,7 @@ def test_creates_exactly_the_layout(
     assert all(path.is_dir() for path in data_dir.rglob("*"))
     out = capsys.readouterr().out
     assert str(data_dir) in out
-    assert "Folders created: 12" in out
+    assert "Folders created: 13" in out
 
 
 def test_creates_missing_parents(

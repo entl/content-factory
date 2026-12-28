@@ -6,14 +6,23 @@ import sys
 from collections.abc import Sequence
 
 from content_factory.data_dir import create_layout
+from content_factory.errors import VoiceError
 from content_factory.settings import DATA_DIR, SettingsError, load_settings
+from content_factory.voice import voice
 
 
-def _init() -> None:
+def _init(args: argparse.Namespace) -> None:
     data_dir = load_settings(DATA_DIR)[DATA_DIR]
     created = create_layout(data_dir)
     print(f"Data folder: {data_dir}")
     print(f"Folders created: {len(created)}" if created else "Nothing to create.")
+
+
+def _voice(args: argparse.Namespace) -> None:
+    result = voice(args.serial, args.episode, args.resend)
+    print(f"Output folder: {result.folder}")
+    print(f"Credits used: {result.credits}")
+    print(f"Rows reused: {result.reused}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -25,11 +34,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(required=True, metavar="command")
     init = commands.add_parser("init", help="create the folders in DATA_DIR")
     init.set_defaults(run=_init)
+    voice_command = commands.add_parser(
+        "voice", help="make an episode's voice track and word timings"
+    )
+    voice_command.add_argument("serial", help="the serial's folder name")
+    voice_command.add_argument("episode", help="the episode's folder name: ep-NN")
+    voice_command.add_argument(
+        "--resend",
+        action="store_true",
+        help="send rows again that may already have been paid for",
+    )
+    voice_command.set_defaults(run=_voice)
     args = parser.parse_args(argv)
 
     try:
-        args.run()
-    except SettingsError as error:
+        args.run(args)
+    except (SettingsError, VoiceError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except OSError as error:
