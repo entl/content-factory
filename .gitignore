@@ -1,2 +1,6 @@
 /factory/jobs/
 /.worktrees/
+/data/
+.env
+.env.*
+!.env.example

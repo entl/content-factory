@@ -1,0 +1,93 @@
+# Content Factory
+
+An autonomous factory that turns trends into short animated serials for TikTok and other platforms.
+
+## Language
+
+### Story
+
+**Idea**:
+A high-level inspiration for a serial, without specific details. It may reference a Design but never contains one.
+_Avoid_: Brief, pitch, concept
+
+**Inbox**:
+The queue of Ideas waiting for the Director.
+_Avoid_: Backlog
+
+**Vision**:
+The Director's expansion of one Idea into the whole serial: story, main characters, high-level twists and number of episodes. It contains no script.
+_Avoid_: Outline, treatment, plan
+
+**Script**:
+The detailed, producible text of one Episode, written from the Vision.
+_Avoid_: Scenario, screenplay
+
+**Serial**:
+A story of 3 to 5 Episodes that uses exactly one Design.
+_Avoid_: Series, season, show
+
+**Episode**:
+One video of a Serial, and the unit that is produced, approved and published.
+_Avoid_: Part, clip
+
+**Bible**:
+The record of what must stay consistent across one Serial's Episodes.
+
+### Visuals
+
+**Design**:
+A reusable, story-independent visual language, made of a specification and the kit that draws it.
+_Avoid_: Style, look, theme
+
+**Design brief**:
+A description, with references, of a Design that does not exist yet.
+
+**Serial assets**:
+The characters, places and props made for one Serial from its Design and reused across its Episodes.
+_Avoid_: Design assets, episode design
+
+### Shared memory
+
+**Trend**:
+An observed topic, visual, story, sound, hook or format that is drawing attention now, with its evidence and a stage: rising, peak or fading.
+_Avoid_: Hype, hot topic
+
+**Suggestion**:
+A proposed improvement, with evidence from published Episodes, that the owner has not accepted yet.
+_Avoid_: Feedback, recommendation
+
+**Lesson**:
+A Suggestion the owner accepted, which every role then follows.
+_Avoid_: Rule, best practice
+
+### Roles
+
+**Owner**:
+The one human who runs the factory, answers Escalations and publishes the drafts.
+_Avoid_: User, admin
+
+**Researcher**:
+The role that keeps Trends current and writes Ideas and Design briefs.
+
+**Feedback analyst**:
+The role that studies published Episodes and their viewers and writes Suggestions.
+_Avoid_: Feedback agent
+
+**Script writer**:
+The role that writes each Episode's Script from the Vision.
+
+**Sound producer**:
+The role that makes an Episode's voice and sound effects.
+
+**Animator**:
+The role that makes Serial assets and animates Episodes in the Serial's Design.
+
+**Post-producer**:
+The role that combines voice, sound effects and visuals into the finished Episode and writes its description and hashtags.
+
+**Director**:
+The role that turns Ideas into Visions and approves each Script and each finished Episode.
+
+**Escalation**:
+A request for human input. While one is open on an Episode, no later Episode of that Serial is produced.
+_Avoid_: Interrupt, block

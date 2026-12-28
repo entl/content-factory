@@ -1,0 +1,251 @@
+# Content Factory: specification
+
+Status: approved by the owner, 2026-12-28.
+Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Decisions with their reasons are in [adr/](adr/).
+
+This repository is public. Limits, keys and paths are environment variables, listed in [.env.example](../.env.example). The content policy, all generated content, design kits and sounds live in the data folder (`DATA_DIR`), which is never committed.
+
+## 1. Goal
+
+Turn trends into animated serials of 3 to 5 episodes, with as little owner involvement as possible.
+
+- One TikTok account, in English. Records carry a channel ID so more can be added.
+- Target: one published video a day.
+- Runs on the owner's Windows PC, for the owner only.
+
+**Out of scope for now:** generated video or image models, several channels, paid trend data, use by other people, publishing to TikTok without the owner's tap.
+
+## 2. Limits
+
+All values are settings.
+
+| Resource | Setting | Consequence |
+|---|---|---|
+| Claude | Owner's own plan, through `claude -p` | All roles share it. Work waits when it runs out |
+| ElevenLabs | `ELEVENLABS_MONTHLY_CREDITS`, `VOICE_MAX_CREDITS_PER_TAKE` | Scripts are sized to fit; escalate when the month runs out |
+| Paid SFX | `SFX_MAX_CREDITS_PER_EPISODE` | Beyond that, escalate |
+| TikTok drafts | About 5 pending per 24 hours | Do not send more while drafts are unpublished |
+| Trend data | Free sources only | Weak TikTok-specific signals at first |
+
+## 3. Architecture
+
+| Part | Choice |
+|---|---|
+| Backend | Python, FastAPI |
+| Pipeline | LangGraph state machine, state saved in Postgres after every step |
+| Agents | One `claude -p` run per role and step |
+| Rendering | Separate worker, one render at a time |
+| UI | React, live updates, reachable only on the PC |
+| Owner messages | Telegram bot, polling, so no public address is needed |
+| Posting | Existing Postiz setup, called through its API |
+| Media address | Cloudflare tunnel exposing only Postiz |
+
+### Agent runs
+
+- Each role has its own instructions, allowed tools and working folder, and returns a result in a fixed format that the pipeline validates.
+- An invalid result is retried once, then escalated.
+- Roles that read the web or comments get no shell access and treat that content as data, never as instructions.
+- Every run records role, duration, usage and outcome.
+- On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round.
+
+### Priority when work competes
+
+1. Episode in progress
+2. Next episode of that serial
+3. New visions
+4. Feedback
+5. Research beyond the scheduled analysis (see section 8)
+
+## 4. Storage
+
+Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds run status, approvals, escalations, usage, publication records and metrics.
+
+```
+policy/          content policy
+memory/
+  trends/        active entries; archive/ for faded ones
+  ideas/         the inbox
+  suggestions/   waiting for the owner
+  lessons/       accepted suggestions
+  playbook/      writing and retention rules, adapted from ai-videos
+designs/<id>/    DESIGN.md and the kit
+sfx/             sound library with source, licence and "elevenlabs" label
+serials/<slug>/
+  vision.md
+  bible.md
+  assets/        serial assets, reused across episodes
+  episodes/ep-NN/
+    script.md  public/  src/  out/  post.md
+```
+
+- Only the final render and its sources are kept. Other renders and intermediate files are deleted 7 days after publication.
+- Memory, designs, serial text and the database are backed up daily.
+
+## 5. Production line
+
+| # | Step | Role | Leaves the step when |
+|---|---|---|---|
+| 1 | Idea | Researcher or owner | Written to the inbox |
+| 2 | Safety check | Safety checker | Passed, or the owner allows it |
+| 3 | Vision | Director | **Owner approves** |
+| 4 | Script | Script writer | Director approves; at most 3 rounds |
+| 5 | Voice | Sound producer | Voice and word timings exist; at most 1 retake |
+| 6a | SFX | Sound producer | Every cue has a sound |
+| 6b | Animation | Animator | Silent render passes automatic checks |
+| 7 | Post-production | Post-producer | Final video, description and hashtags exist |
+| 8 | Final review | Director | Director approves; at most 2 fix rounds |
+| 9 | Publishing | Pipeline | Owner publishes the TikTok draft |
+
+Steps 4 to 9 run per episode. Steps 6a and 6b run in parallel. The next episode starts at step 4 once the previous one passes step 8.
+
+### Idea
+
+Holds the inspiration, why it is timely, links to trends and a reference to a design or design brief. It contains no plot details. Personally identifying details are changed before it is saved.
+
+### Safety check
+
+Runs on every idea, including the owner's, against the content policy in `DATA_DIR/policy/content.md`. A failed check goes to the owner. The director applies the same policy to scripts and final videos.
+
+### Vision
+
+- Premise in one line, whole story and ending
+- Target viewer and emotion
+- Main characters and world rules
+- High-level twists
+- Number of episodes, with each one's purpose and closing cliffhanger
+- Design and narrator voice
+- Content limits
+- Publish-by date
+
+It contains no script. Approval creates the serial's bible.
+
+### Script
+
+Follows the playbook, the design's story pattern, accepted lessons and the bible. It includes a shot table, spoken lines, SFX cues, on-screen text and an estimated credit cost. The default length keeps a take within `VOICE_MAX_CREDITS_PER_TAKE`.
+
+### Voice, SFX and animation
+
+- Voice comes first, because animation is timed from its word timestamps.
+- SFX sources, in order: own library, code-made, Mixkit or Freesound CC0, ElevenLabs. Every ElevenLabs sound is labelled and saved for reuse.
+- Episode 1 starts with the serial assets. Later episodes reuse them.
+- Animation is code only and uses the serial's one design.
+
+### Automatic checks before final review
+
+- 1080x1920, 30 fps, and length matches the script
+- Captions present throughout, in sync and inside the safe zone
+- Loudness about -14 LUFS, with no clipping or cut-off speech
+- No frozen or blank shots, using the motion meter from ai-videos
+
+The director then compares sampled frames with the shot table.
+
+### Publishing
+
+- At most one episode a day, at a set hour, in order.
+- Serials do not overlap unless one is paused, in which case the other may use the day.
+- Postiz reports a draft as published once it is uploaded. The factory therefore marks an episode "draft sent", and the owner confirms publication with a Telegram or UI button.
+- Labels and disclosures follow the content policy.
+- YouTube Shorts follows TikTok.
+
+## 6. Decisions and escalations
+
+The owner always approves visions, new designs and suggestions. The director escalates broken animation, voice or SFX faults, strong doubts and exhausted rounds.
+
+- Every decision can be made in **Telegram or the UI**. The first answer counts, and the other then shows it as decided.
+- Telegram messages show the reason and the material: text, stills or a preview under 50 MB. They offer Approve, Reject and Request changes. A text reply becomes instructions to the agent.
+- The bot ignores everyone but the owner's Telegram account.
+- Telegram keeps undelivered answers for 24 hours. The factory asks again if a decision is still open after that.
+- An open escalation pauses that episode and all later ones in its serial. Approved earlier episodes still publish.
+- Another serial may start meanwhile. At most two are open, and the paused one regains priority when answered.
+
+### Faded trends
+
+If a serial has a published episode, it is finished, and the director may shorten it. If not, it is dropped.
+
+## 7. Designs
+
+- v4, v5 and v6 are copied from the earlier ai-videos project into `DATA_DIR/designs` and adapted, because their instructions stop for approval. The original folder is not changed.
+- A new design starts from a design brief and runs as a separate job: specification, kit, demo stills, comparison with references, **owner approval**.
+- A serial cannot start production until its design is ready.
+
+## 8. Research and feedback
+
+### Trends
+
+Records topics, visuals, stories, hooks, sounds, formats and lengths, caption styles, comment sentiment, posting times and how crowded the trend is. Each entry has evidence, a last-seen date and a stage.
+
+- Every analysis updates the stages. Roles see only rising and peak entries.
+- Faded entries are archived so returning trends can be recognised.
+- Sources: web search, news, Google Trends, Reddit and YouTube. Each sits behind an adapter so paid sources can be added.
+
+Research runs in the background, on a scheduler inside the backend and separate from production:
+
+| Job | When | How |
+|---|---|---|
+| Collection | Every day | Plain Python code saves new data and growth figures. Uses no Claude |
+| Analysis | Every 3 days | The researcher runs through `claude -p`, reads the data collected since the last analysis, searches the web, updates trends and writes ideas when it sees an opportunity |
+
+- After the PC was off, each overdue job runs once.
+- The scheduled analysis runs even when the plan is low, with a fixed size limit, so production cannot starve it.
+
+### Feedback
+
+- Runs when the owner uploads data, not on a timer.
+- Input: TikTok Studio CSV files for each video, uploaded in the UI, and comments the owner pastes in.
+- Output: suggestions with evidence. **Accepted** ones become lessons that every role follows.
+
+## 9. UI
+
+- **Board:** serials, episodes, current step, live agent activity, waiting reason
+- **Decisions:** everything open, with preview, comment and buttons
+- **Inbox:** ideas, including the owner's own
+- **Library:** visions, bibles, scripts, videos, designs, sounds
+- **Memory:** trends, suggestions, lessons
+- **Publishing:** calendar and draft status
+- **Usage:** Claude plan, ElevenLabs credits, disk
+- **Uploads:** CSV files and comments
+
+## 10. Build order
+
+### Milestone 0: measure one episode
+
+One real episode through `claude -p` with a v6 script, voice, animation and render, using minimal scripts and no UI. Record plan usage, credits, render time and quality.
+
+**Decision after it:** whether one video a day fits the owner's plan. If not, the owner chooses fewer videos, a larger plan or paid API use. Later milestones do not start before this.
+
+### Milestone 1: production line
+
+Pipeline, all production roles, Telegram decisions, Postiz drafts, and a UI with board, decisions, inbox and usage.
+
+**Done when** an idea typed into the inbox becomes a 3-episode serial in TikTok drafts, with no owner action beyond the vision approval and genuine escalations, and the run survives a PC restart midway.
+
+### Milestone 2: research
+
+Trends, idea writing, design briefs and the design job.
+
+**Done when** the inbox fills itself for a week, and faded trends stop producing ideas.
+
+### Milestone 3: feedback
+
+CSV upload, suggestions, lessons and YouTube Shorts.
+
+**Done when** an accepted suggestion visibly changes a later script.
+
+## 11. Needed from the owner
+
+- An ElevenLabs API key. ai-videos used a connector, and an unattended service needs its own key.
+- A Telegram bot token
+- A domain name for the Cloudflare tunnel
+- Docker Desktop running, with TikTok connected in Postiz
+- Claude Code signed in on the PC
+
+## 12. Risks
+
+| Risk | Response |
+|---|---|
+| The Claude plan is too small for daily animation work | Milestone 0 measures it first |
+| Unattended quality falls short: two first episodes in ai-videos took 8 and 9 versions with owner feedback | Automatic checks, limited rounds, then escalation |
+| ElevenLabs credits run out | Cost estimate per script, one retake, sound reuse |
+| A platform restricts a video | The content policy is reviewed whenever platform rules or designs change |
+| Free sources miss TikTok trends | Adapters allow paid data later |
+| PC asleep at publishing time | Send when it wakes; Telegram shows the delay |
