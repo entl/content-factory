@@ -4,7 +4,6 @@ test.py and check.py run pytest, so running them against this repo would run
 this file from inside itself.
 """
 
-import os
 import shutil
 import subprocess
 import sys
@@ -49,8 +48,6 @@ def run(project: Path, helper: str, *args: str) -> subprocess.CompletedProcess[s
     return subprocess.run(
         [sys.executable, str(project / "scripts" / f"{helper}.py"), *args],
         cwd=project.parent,
-        # The copied settings ask for workers; the one-test projects need none.
-        env=os.environ | {"PYTEST_ADDOPTS": "-n 0"},
         check=False,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

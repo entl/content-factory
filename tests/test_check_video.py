@@ -79,17 +79,10 @@ Clip = Callable[..., Path]
 
 
 @pytest.fixture(scope="session")
-def media(
-    tmp_path_factory: pytest.TempPathFactory, pytestconfig: pytest.Config
-) -> SharedMedia:
+def media(tmp_path_factory: pytest.TempPathFactory) -> SharedMedia:
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         pytest.fail("These tests need ffmpeg and ffprobe on PATH; see AGENTS.md.")
-    folder = tmp_path_factory.getbasetemp()
-    # A worker's temporary folder lies in the folder of its run. Without workers
-    # it is the run's own, and the parent is shared with other runs.
-    if hasattr(pytestconfig, "workerinput"):
-        folder = folder.parent
-    return SharedMedia(folder / "media")
+    return SharedMedia(tmp_path_factory.mktemp("media"))
 
 
 @pytest.fixture(scope="session")
