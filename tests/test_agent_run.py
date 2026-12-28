@@ -564,3 +564,47 @@ def test_tokens_are_redacted(
     assert "sk-ant-test123" not in repr(outcome)
     assert "[redacted]" in repr(outcome)
     assert "sk-ant-test123" not in (folders[1] / "agent-runs.jsonl").read_text()
+
+
+@pytest.mark.parametrize("after", [0, 440, 455, 489, 600])
+def test_long_stderr_keeps_its_end_and_no_part_of_a_token(
+    call: Any, fake: Fake, after: int
+) -> None:
+    stderr = "x" * 600 + " sk-ant-" + "SECRET" * 10 + " " + "y" * after + " the end"
+    fake.set({"exit": 1, "stderr": stderr})
+    outcome = call()
+    assert isinstance(outcome, OtherError)
+    assert outcome.message.endswith("the end")
+    assert "SECRET" not in outcome.message
+
+
+def test_reset_text_holds_no_part_of_a_token(call: Any, fake: Fake) -> None:
+    text = "You've hit your usage limit sk-ant-a-resets-SECRET"
+    fake.set(run(limit(text), exit=1))
+    outcome = call()
+    assert isinstance(outcome, PlanLimit)
+    assert "SECRET" not in repr(outcome)
+
+
+@pytest.mark.parametrize(
+    ("messages", "outcome"),
+    [
+        ([event("rejected")], PlanLimit),
+        ([], NotSignedIn),
+    ],
+)
+def test_limit_and_sign_in_come_before_exhausted_retries(
+    call: Any,
+    fake: Fake,
+    messages: list[dict[str, Any]],
+    outcome: type[Outcome],
+) -> None:
+    final = result(
+        subtype="error_max_structured_output_retries",
+        is_error=True,
+        structured_output=None,
+        api_error_status=None if messages else 401,
+    )
+    fake.set(run(init("StructuredOutput"), *messages, final, exit=1))
+    assert isinstance(call(), outcome)
+    assert len(fake.runs()) == 1

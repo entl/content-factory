@@ -367,8 +367,11 @@ def _judge(
     errors: str,
 ) -> Outcome:
     if not final:
-        detail = errors.strip()[-_MESSAGE_LENGTH:]
-        return _other(f"claude exited with code {code} without a result. {detail}")
+        start = f"claude exited with code {code} without a result. "
+        # Redacted first: a cut through a token would hide it from the pattern.
+        # The end of stderr is kept, as that is where the error is.
+        detail = _redact(errors).strip()[-(_MESSAGE_LENGTH - len(start)) :]
+        return _other(start + detail)
 
     subtype = final.get("subtype")
     exhausted = subtype == "error_max_structured_output_retries"
@@ -384,7 +387,7 @@ def _judge(
     if accepted and structured is not None and invalid is None:
         return Success(structured)
 
-    if failed and not exhausted:
+    if failed:
         texts = _error_texts(final)
         text = "\n".join(texts)
         rejected = _rejected_limits(messages)
@@ -394,7 +397,8 @@ def _judge(
             each.startswith(_SIGN_IN_ERRORS) for each in texts
         ):
             return NotSignedIn(_message(text or "Claude Code is not signed in"))
-        return _other(f"claude reported an error: {text or f'subtype {subtype}'}")
+        if not exhausted:
+            return _other(f"claude reported an error: {text or f'subtype {subtype}'}")
 
     if tools_problem is not None:
         return _other(tools_problem)
@@ -464,7 +468,7 @@ def _plan_limit(text: str, rejected: list[dict[str, Any]]) -> PlanLimit:
     if isinstance(seconds, int | float) and not isinstance(seconds, bool):
         with contextlib.suppress(OverflowError, ValueError, OSError):
             resets_at = datetime.fromtimestamp(seconds, UTC) if seconds > 0 else None
-    found = _RESET_TEXT.search(text)
+    found = _RESET_TEXT.search(_redact(text))
     return PlanLimit(
         _message(text or "the Claude plan limit is reached"),
         resets_at,
@@ -474,7 +478,11 @@ def _plan_limit(text: str, rejected: list[dict[str, Any]]) -> PlanLimit:
 
 def _message(text: str) -> str:
     """Short, and without anything that looks like a token."""
-    return _TOKEN.sub("[redacted]", text).strip()[:_MESSAGE_LENGTH]
+    return _redact(text).strip()[:_MESSAGE_LENGTH]
+
+
+def _redact(text: str) -> str:
+    return _TOKEN.sub("[redacted]", text)
 
 
 def _other(text: str) -> OtherError:
