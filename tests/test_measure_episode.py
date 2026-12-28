@@ -13,7 +13,7 @@ import pytest
 from production_fakes import IDEA, LINES, SOUNDS, SPOKEN, Run, World, make_world
 from test_voice import Answer
 
-from content_factory import cli, process_tree
+from content_factory import cli, measure_episode, process_tree
 from content_factory.agent_run import (
     InvalidResult,
     NotSignedIn,
@@ -118,6 +118,27 @@ def test_a_finished_run_does_nothing_more(
     assert (world.events, world.elevenlabs.texts) == (events, sent)
     out = capsys.readouterr().out
     assert "Approved" in out and "report.txt" in out
+
+
+def test_a_rerun_of_a_finished_run_replaces_a_stale_report(
+    world: World, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.broken["sfx"] = Timeout("too slow")
+    assert run() == 1
+
+    def locked_by_another_program(*_: object) -> Path:
+        raise PermissionError(13, "Access is denied", "report.txt")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(measure_episode, "write_report", locked_by_another_program)
+        assert run() == 1
+    assert world.report()["outcome"] == "failed"
+
+    assert run() == 0
+
+    assert world.report()["outcome"] == "approved"
+    text = (world.episode / "run" / "report.txt").read_text()
+    assert "Outcome: approved" in text
 
 
 # One script revision and one fix round, so that every kind of step repeats.
@@ -440,8 +461,9 @@ def _sound(**changes: Any) -> list[dict[str, Any]]:
         (_sound(file="public/sfx/none.wav"), "none.wav"),
         (_sound(file="../../vision.md"), "vision.md"),
         (_sound(file=str(Path(__file__))), "not a sound file"),
+        (_sound(file="public/\0.wav"), "not a sound file"),
     ],
-    ids=["uncovered", "source", "missing", "outside", "absolute"],
+    ids=["uncovered", "source", "missing", "outside", "absolute", "null byte"],
 )
 def test_incomplete_sounds_are_refused(
     world: World, run: Run, sounds: list[dict[str, Any]], reason: str

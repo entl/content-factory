@@ -210,11 +210,18 @@ class SfxStep:
         for sound in sounds:
             if sound["source"] not in SOUND_SOURCES:
                 raise StepFailed(f"a sound has the source {sound['source']!r}")
-            file = (episode / sound["file"]).resolve()
-            if not (file.is_relative_to(episode) and file.is_file()):
+            if not _is_file_inside(episode, sound["file"]):
                 raise StepFailed(
                     f"not a sound file in the episode folder: {sound['file']!r}"
                 )
+
+
+def _is_file_inside(folder: Path, name: str) -> bool:
+    try:
+        file = (folder / name).resolve()
+    except ValueError:  # a null byte
+        return False
+    return file.is_relative_to(folder) and file.is_file()
 
 
 class AnimationStep:
