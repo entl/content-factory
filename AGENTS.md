@@ -9,6 +9,9 @@ A Python 3.12 project managed with `uv`. The product is specified in
   command.
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
+- `src/content_factory/video_check.py`: the checks behind `check-video`, with
+  `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
+  and writes are described in `docs/episode-files.md`.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
 
@@ -48,11 +51,15 @@ The imported content is private: never commit it or use it as test data.
 From a fresh checkout, on Windows (PowerShell) or Linux:
 
 1. Install `uv`: https://docs.astral.sh/uv/getting-started/installation/
-2. `uv sync` (installs Python 3.12 if needed, and all dependencies)
-3. `cp .env.example .env`
-4. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
+2. Install ffmpeg, with ffprobe, and put both on `PATH`. The `check-video`
+   command and the tests need them. Windows: `winget install Gyan.FFmpeg`, then
+   open a new terminal. Linux: your distribution's package, for example
+   `sudo apt install ffmpeg`.
+3. `uv sync` (installs Python 3.12 if needed, and all dependencies)
+4. `cp .env.example .env`
+5. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
    a Windows path unquoted: `DATA_DIR=D:\content data`
-5. `uv run content-factory init`
+6. `uv run content-factory init`
 
 `init` creates the folders in `DATA_DIR` and needs no other setting. Commands
 read `.env` from the current directory, so run them from the repo root.
@@ -62,6 +69,7 @@ read `.env` from the current directory, so run them from the repo root.
 | Task | Command |
 |---|---|
 | CLI | `uv run content-factory --help` |
+| Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |
 | Format check | `uv run ruff format --check` |

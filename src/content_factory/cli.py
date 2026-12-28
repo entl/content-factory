@@ -5,6 +5,7 @@ import io
 import re
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from content_factory.data_dir import create_layout
 from content_factory.import_design import ImportRefused, import_design
@@ -14,6 +15,7 @@ from content_factory.settings import (
     SettingsError,
     load_settings,
 )
+from content_factory.video_check import CheckError, check_video
 
 
 def _design_id(value: str) -> str:
@@ -24,14 +26,19 @@ def _design_id(value: str) -> str:
     return value
 
 
-def _init(args: argparse.Namespace) -> None:
+def _init(args: argparse.Namespace) -> int:
     data_dir = load_settings(DATA_DIR)[DATA_DIR]
     created = create_layout(data_dir)
     print(f"Data folder: {data_dir}")
     print(f"Folders created: {len(created)}" if created else "Nothing to create.")
+    return 0
 
 
-def _import_design(args: argparse.Namespace) -> None:
+def _check_video(args: argparse.Namespace) -> int:
+    return 0 if check_video(args.episode) else 1
+
+
+def _import_design(args: argparse.Namespace) -> int:
     settings = load_settings(DATA_DIR, AI_VIDEOS_DIR)
     report = import_design(
         settings[AI_VIDEOS_DIR], settings[DATA_DIR], args.id, args.force
@@ -48,6 +55,7 @@ def _import_design(args: argparse.Namespace) -> None:
             print(f"{label}:")
             for path in paths:
                 print(f"  {path}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -67,14 +75,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--force", action="store_true", help="overwrite a design changed after import"
     )
     importer.set_defaults(run=_import_design)
+    check = commands.add_parser("check-video", help="check a rendered episode")
+    check.add_argument("episode", type=Path, metavar="episode-folder")
+    check.set_defaults(run=_check_video)
     args = parser.parse_args(argv)
 
     try:
-        args.run(args)
-    except (SettingsError, ImportRefused) as error:
+        return int(args.run(args))
+    except (CheckError, ImportRefused, SettingsError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except OSError as error:
         print(f"error: {error.strerror}: {error.filename}", file=sys.stderr)
         return 1
-    return 0
