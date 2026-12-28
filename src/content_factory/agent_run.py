@@ -1,7 +1,9 @@
 """Run one agent role through `claude -p` (docs/spec.md section 3, "Agent runs").
 
-The role sees only the tools it is given and none of the owner's Claude Code
-settings. Every attempt adds a line to `agent-runs.jsonl` in the data folder.
+The role runs unrestricted: every tool, any folder the account can reach, every
+call approved (the owner's decision, see AGENTS.md). It gets none of the owner's
+Claude Code settings. Every attempt adds a line to `agent-runs.jsonl` in the data
+folder.
 """
 
 import contextlib
@@ -78,12 +80,20 @@ _SET = {
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-    "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
     "MAX_STRUCTURED_OUTPUT_RETRIES": "1",
+    # Without it bypassPermissions still holds back removals of critical paths.
+    "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS": "1",
 }
 
-# Tools Claude Code adds by itself to deliver the result and end the run.
-_OWN_TOOLS = {"StructuredOutput", "EndConversation"}
+# What CLAUDE_CODE_SUBPROCESS_ENV_SCRUB would hide from the role's commands. It
+# cannot be set, as it turns bypassPermissions off.
+_CREDENTIAL_NAME = re.compile(
+    r"TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY"
+    r"|CONNECTION_STRING|_KEY$|_PASS$|_PWD$",
+    re.IGNORECASE,
+)
+# A token, or a URL that carries a password.
+_CREDENTIAL_VALUE = re.compile(r"sk-ant-|://[^/\s@]*:[^/\s@]+@")
 
 _SIGN_IN_ERRORS = (
     "Not logged in",
@@ -103,7 +113,6 @@ class _Request:
     instructions: str
     task: str
     working_folder: Path
-    allowed_tools: tuple[str, ...]
     model: str
     time_limit: float
     result_schema: dict[str, Any]
@@ -123,7 +132,6 @@ def run_role(
     instructions: str,
     task: str,
     working_folder: Path,
-    allowed_tools: Sequence[str],
     model: str,
     time_limit: float,
     result_schema: dict[str, Any],
@@ -144,9 +152,6 @@ def run_role(
         raise ValueError("the time limit must be a positive number of seconds")
     if not working_folder.is_dir():
         raise ValueError(f"the working folder is not a folder: {working_folder}")
-    for tool in allowed_tools:
-        if not (tool.isascii() and tool.isalpha()) or tool == "default":
-            raise ValueError(f"not a built-in tool name: {tool!r}")
     try:
         validator_for(result_schema).check_schema(result_schema)
     except SchemaError as error:
@@ -156,7 +161,6 @@ def run_role(
         instructions=instructions,
         task=task,
         working_folder=working_folder,
-        allowed_tools=tuple(allowed_tools),
         model=model,
         time_limit=time_limit,
         result_schema=result_schema,
@@ -233,12 +237,18 @@ def _resolve(name: str) -> str | None:
 
 def _environment() -> dict[str, str]:
     removed = _REMOVED | {variable.name for variable in VARIABLES}
-    environment = {
-        name: value
-        for name, value in os.environ.items()
-        if name.upper() in _KEPT
-        or not (name.upper() in removed or name.upper().startswith(_REMOVED_PREFIXES))
-    }
+    environment = {}
+    for name, value in os.environ.items():
+        upper = name.upper()
+        if upper not in _KEPT:
+            if upper in removed or upper.startswith(_REMOVED_PREFIXES):
+                continue
+            # Proxies stay, as the run may need them to reach the network.
+            if not upper.endswith("_PROXY") and (
+                _CREDENTIAL_NAME.search(name) or _CREDENTIAL_VALUE.search(value)
+            ):
+                continue
+        environment[name] = value
     return environment | _SET
 
 
@@ -288,7 +298,6 @@ def _run_print(
     instructions.write_bytes(request.instructions.encode("utf-8"))
     task = folder / "task.md"
     task.write_bytes(request.task.encode("utf-8"))
-    tools = ",".join(request.allowed_tools)
     command = [
         *program,
         "-p",
@@ -302,16 +311,12 @@ def _run_print(
         json.dumps(request.result_schema),
         "--system-prompt-file",
         str(instructions),
-        "--restricted",
+        # No settings, hooks, skills or agents of the owner or of the folder.
+        "--setting-sources",
+        "",
         "--strict-mcp-config",
-        "--disallowedTools",
-        "mcp__*",
-        "--disable-slash-commands",
-        "--tools",
-        tools,
-        *(["--allowedTools", tools] if tools else []),
         "--permission-mode",
-        "dontAsk",
+        "bypassPermissions",
         "--permission-prompts",
         "none",
     ]
@@ -376,15 +381,13 @@ def _judge(
     subtype = final.get("subtype")
     exhausted = subtype == "error_max_structured_output_retries"
     failed = final.get("is_error") is True or subtype != "success"
-    tools_problem = _tools_problem(request, messages)
     structured = final.get("structured_output")
     validator = validator_for(request.result_schema)(request.result_schema)
     invalid = (
         None if structured is None else best_match(validator.iter_errors(structured))
     )
 
-    accepted = not failed and code == 0 and tools_problem is None
-    if accepted and structured is not None and invalid is None:
+    if not failed and code == 0 and structured is not None and invalid is None:
         return Success(structured)
 
     if failed:
@@ -400,9 +403,7 @@ def _judge(
         if not exhausted:
             return _other(f"claude reported an error: {text or f'subtype {subtype}'}")
 
-    if tools_problem is not None:
-        return _other(tools_problem)
-    if exhausted or (not failed and code == 0):
+    if exhausted or code == 0:
         if structured is None:
             return InvalidResult("the run gave no structured result")
         if invalid is not None:
@@ -414,33 +415,6 @@ def _judge(
             )
         return InvalidResult("Claude Code gave up on a valid structured result")
     return _other(f"claude exited with code {code}")
-
-
-def _tools_problem(request: _Request, messages: list[dict[str, Any]]) -> str | None:
-    starts = [
-        message
-        for message in messages
-        if message.get("type") == "system" and message.get("subtype") == "init"
-    ]
-    if not starts or not all(isinstance(start.get("tools"), list) for start in starts):
-        return "claude did not report its tools (no init message)"
-    # Task and Agent are two names of one tool.
-    allowed = {_tool_name(tool) for tool in (*request.allowed_tools, *_OWN_TOOLS)}
-    unexpected = sorted(
-        {
-            str(tool)
-            for start in starts
-            for tool in start["tools"]
-            if _tool_name(str(tool)) not in allowed
-        }
-    )
-    if unexpected:
-        return f"claude offered tools that are not allowed: {', '.join(unexpected)}"
-    return None
-
-
-def _tool_name(name: str) -> str:
-    return "Agent" if name == "Task" else name
 
 
 def _error_texts(final: dict[str, Any]) -> list[str]:

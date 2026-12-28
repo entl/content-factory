@@ -13,7 +13,6 @@ from fakes import (
     USAGE,
     Fake,
     answer,
-    init,
     result,
     run,
 )
@@ -64,7 +63,6 @@ def call(fake: Fake, folders: tuple[Path, Path]) -> Any:
             "instructions": "Secret instructions, naïve ✓",
             "task": "The task text: Ünïcode 漢字 ✓\nsecond line",
             "working_folder": folders[0],
-            "allowed_tools": [],
             "model": "haiku",
             "time_limit": 60,
             "result_schema": SCHEMA,
@@ -193,7 +191,7 @@ def test_plan_limit(
     resets_at: datetime | None,
     reset_text: str | None,
 ) -> None:
-    fake.set(run(init("StructuredOutput"), *messages, exit=1))
+    fake.set(run(*messages, exit=1))
     outcome = call()
     assert isinstance(outcome, PlanLimit)
     assert outcome.resets_at == resets_at
@@ -229,7 +227,7 @@ def test_not_signed_in_from_the_run(
     call: Any, fake: Fake, fields: dict[str, Any]
 ) -> None:
     error = {"is_error": True, "structured_output": None} | fields
-    fake.set(run(init("StructuredOutput"), result(**error), exit=1))
+    fake.set(run(result(**error), exit=1))
     assert isinstance(call(), NotSignedIn)
     assert len(fake.runs()) == 1
 
@@ -312,11 +310,10 @@ def test_interrupt_stops_processes(
         {"exit": 3, "stderr": "boom"},
         {"stdout": "this is not JSON\n[1]\n"},
         run(
-            init("StructuredOutput"),
             limit("API Error: 429 Too many requests", api_error_status=429),
             exit=1,
         ),
-        run(init("StructuredOutput"), event("allowed"), limit("429"), exit=1),
+        run(event("allowed"), limit("429"), exit=1),
         answer() | {"exit": 2},
     ],
     ids=["no result", "unreadable", "429", "429 allowed", "exit code"],
@@ -369,11 +366,10 @@ def test_wording_in_a_normal_result(call: Any, fake: Fake, text: str) -> None:
     assert call() == Success({"reply": text})
 
 
-@pytest.mark.parametrize("tools", [[], ["Read", "Grep"]])
 def test_command_line_and_input(
-    call: Any, fake: Fake, folders: tuple[Path, Path], tools: list[str]
+    call: Any, fake: Fake, folders: tuple[Path, Path]
 ) -> None:
-    assert isinstance(call(allowed_tools=tools), Success)
+    assert isinstance(call(), Success)
 
     status, printed = fake.calls()
     assert status["arguments"] == ["auth", "status"]
@@ -386,28 +382,25 @@ def test_command_line_and_input(
         "-p",
         "--verbose",
         "--no-session-persistence",
-        "--restricted",
         "--strict-mcp-config",
-        "--disable-slash-commands",
     ):
         assert flag in arguments
     assert value("--output-format") == "stream-json"
     assert value("--model") == "haiku"
     assert json.loads(value("--json-schema")) == SCHEMA
-    assert value("--disallowedTools") == "mcp__*"
-    assert value("--tools") == ",".join(tools)
-    if tools:
-        assert value("--allowedTools") == "Read,Grep"
-    else:
-        assert "--allowedTools" not in arguments
-    assert value("--permission-mode") == "dontAsk"
+    assert value("--setting-sources") == ""
+    assert value("--permission-mode") == "bypassPermissions"
     assert value("--permission-prompts") == "none"
+    # Nothing limits the tools or folders.
     for absent in (
+        "--restricted",
+        "--tools",
+        "--allowedTools",
+        "--disallowedTools",
+        "--disable-slash-commands",
         "--mcp-config",
         "--fallback-model",
         "--bare",
-        "--dangerously-skip-permissions",
-        "--allow-dangerously-skip-permissions",
     ):
         assert absent not in arguments
     for text in ("Secret instructions", "The task text"):
@@ -430,10 +423,28 @@ def test_environment(call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> 
         "CLAUDE_CODE_OAUTH_TOKEN",
         "AWS_BEARER_TOKEN_BEDROCK",
         "CLAUDECODE",
+        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB",
+        "GITHUB_TOKEN",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_ACCESS_KEY_ID",
+        "DB_PASSWORD",
+        "MYSQL_PWD",
+        "GOOGLE_APPLICATION_CREDENTIALS",
         *(variable.name for variable in VARIABLES),
     ]
     for name in removed:
         monkeypatch.setenv(name, "from-the-parent")
+    # Credentials recognized by their value, and what only looks like one.
+    monkeypatch.setenv("INDEX_URL", "https://user:pass@example.com/simple")
+    monkeypatch.setenv("SOMETHING", "sk-ant-test123")
+    kept = {
+        "HTTPS_PROXY": "http://user:pass@proxy:8080",
+        "PLAIN_URL": "https://example.com:8080/a@b",
+        "OLDPWD": "folder",
+        "KEYBOARD": "us",
+    }
+    for name, value in kept.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "config")
     monkeypatch.setenv("CLAUDE_CODE_GIT_BASH_PATH", "bash")
 
@@ -443,38 +454,15 @@ def test_environment(call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> 
     for each in fake.calls():
         environment = each["environment"]
         assert not set(removed) & set(environment)
+        assert not {"INDEX_URL", "SOMETHING"} & set(environment)
+        assert kept.items() <= environment.items()
         assert environment["CLAUDE_CONFIG_DIR"] == "config"
         assert environment["CLAUDE_CODE_GIT_BASH_PATH"] == "bash"
         assert environment["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
         assert environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
         assert environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"
-        assert environment["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
+        assert environment["CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"] == "1"
         assert environment["MAX_STRUCTURED_OUTPUT_RETRIES"] == "1"
-
-
-@pytest.mark.parametrize(
-    ("messages", "named"),
-    [
-        ([init("StructuredOutput", "Bash"), result()], "Bash"),
-        ([init("mcp__x__y"), result()], "mcp__x__y"),
-        ([result()], "init"),
-        ([init("Bash"), result(structured_output=None)], "Bash"),
-    ],
-)
-def test_unexpected_tools(
-    call: Any, fake: Fake, messages: list[dict[str, Any]], named: str
-) -> None:
-    fake.set(run(*messages))
-    outcome = call(allowed_tools=["Read"])
-    assert isinstance(outcome, OtherError)
-    assert named in outcome.message
-    assert len(fake.runs()) == 1
-
-
-def test_expected_tools(call: Any, fake: Fake) -> None:
-    tools = init("Task", "Read", "StructuredOutput", "EndConversation")
-    fake.set(run(tools, result()))
-    assert isinstance(call(allowed_tools=["Agent", "Read", "Grep"]), Success)
 
 
 @pytest.mark.parametrize(
@@ -490,10 +478,6 @@ def test_expected_tools(call: Any, fake: Fake) -> None:
         {"working_folder": Path("not there")},
         {"working_folder": Path(__file__)},
         {"result_schema": {"type": "nothing"}},
-        *(
-            {"allowed_tools": ["Read", name]}
-            for name in ("", "default", "Bash(git *)", "mcp__x__y", "Read,Bash", "*")
-        ),
     ],
 )
 def test_caller_mistakes(
@@ -540,7 +524,7 @@ def test_record_fields(
 def test_usage_not_reported(call: Any, fake: Fake, folders: tuple[Path, Path]) -> None:
     final = result()
     del final["usage"], final["modelUsage"]
-    fake.set(run(init("StructuredOutput"), final))
+    fake.set(run(final))
     call()
     (record,) = records(folders)
     assert record["usage"] is None
@@ -605,6 +589,6 @@ def test_limit_and_sign_in_come_before_exhausted_retries(
         structured_output=None,
         api_error_status=None if messages else 401,
     )
-    fake.set(run(init("StructuredOutput"), *messages, final, exit=1))
+    fake.set(run(*messages, final, exit=1))
     assert isinstance(call(), outcome)
     assert len(fake.runs()) == 1

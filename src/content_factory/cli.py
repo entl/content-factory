@@ -45,7 +45,6 @@ def _check_agent(args: argparse.Namespace) -> int:
             instructions="You check that the content factory can run an agent role.",
             task="Set `reply` to the word ok.",
             working_folder=Path(folder),
-            allowed_tools=(),
             model="haiku",
             time_limit=120,
             result_schema={

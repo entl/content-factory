@@ -30,10 +30,25 @@ main checkout.
 
 ## Agent roles
 
-Roles run without the owner's Claude Code settings, CLAUDE.md files, plugins and
-MCP servers, and only with the claude.ai plan sign-in. A role's working folder
-must not contain `.env`. Tests use `tests/fake_claude.py`, never the real
-program.
+**Agents run unrestricted, with the rights of the account that starts them.**
+Every role gets every built-in tool, no folder is off limits and every tool call
+is approved without asking (`bypassPermissions`), including Claude Code's usual
+last check before deleting a critical path such as the home folder. A role can
+run any command, read, change or delete any file the account can, and reach the
+network. It can also use tools that act beyond this run, such as scheduling
+cloud agents on the owner's claude.ai account or messaging other Claude Code
+sessions. This was the owner's decision (issue #2).
+
+For roles that read web pages or comments this means: text there can trick the
+agent (prompt injection), and nothing stops it from then running commands,
+changing files or sending private data out. Telling a role to treat that text as
+data lowers the risk but does not remove it. A role's working folder is where it
+starts, not a boundary. Credentials are left out of its environment, but it can
+still read files that hold them, such as `.env` or Claude Code's sign-in.
+
+Roles still run without the owner's Claude Code settings, CLAUDE.md files,
+plugins and MCP servers, and only with the claude.ai plan sign-in. Tests use
+`tests/fake_claude.py`, never the real program.
 
 ## Importing a design
 

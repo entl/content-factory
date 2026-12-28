@@ -10,10 +10,6 @@ USAGE = {"input_tokens": 3, "output_tokens": 5}
 MODEL_USAGE = {"claude-haiku": {"inputTokens": 3}}
 
 
-def init(*tools: str) -> dict[str, Any]:
-    return {"type": "system", "subtype": "init", "tools": list(tools)}
-
-
 def result(**fields: Any) -> dict[str, Any]:
     """A final message; by default a valid answer to `{"reply": <string>}`."""
     return {
@@ -33,7 +29,7 @@ def run(*messages: dict[str, Any], **behaviour: Any) -> dict[str, Any]:
 
 
 def answer(**fields: Any) -> dict[str, Any]:
-    return run(init("StructuredOutput"), result(**fields))
+    return run(result(**fields))
 
 
 class Fake:

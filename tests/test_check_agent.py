@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from fakes import Fake, answer, init, result, run
+from fakes import Fake, answer, result, run
 
 from content_factory import agent_run
 from content_factory.cli import main
@@ -32,7 +32,6 @@ def test_success(
     (printed,) = fake.runs()
     arguments = printed["arguments"]
     assert arguments[arguments.index("--model") + 1] == "haiku"
-    assert arguments[arguments.index("--tools") + 1] == ""
     assert not Path(printed["cwd"]).exists()
 
 
@@ -63,7 +62,7 @@ def test_failure(
     messages: list[dict[str, object]],
     error: str,
 ) -> None:
-    fake.set(run(init(), *messages, exit=1))
+    fake.set(run(*messages, exit=1))
     assert main(["check-agent"]) == 1
     captured = capsys.readouterr()
     assert error in captured.err
