@@ -1,7 +1,7 @@
 """`content-factory import-design`, with a made-up ai-videos folder."""
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 from test_data_dir_location import link_folder
@@ -51,12 +51,34 @@ def snapshot(root: Path) -> dict[str, tuple[bytes | None, int]]:
 
 
 @pytest.fixture
-def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def source_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The configured source folder, before anything is written to it."""
     root = tmp_path / "source"
-    for name, text in SOURCE_FILES.items():
-        write(root, name, text)
     monkeypatch.setenv("AI_VIDEOS_DIR", str(root))
     return root
+
+
+@pytest.fixture
+def source(source_root: Path) -> Path:
+    for name, text in SOURCE_FILES.items():
+        write(source_root, name, text)
+    return source_root
+
+
+def write_source_apart(root: Path, part: str, part_at: Path) -> None:
+    """Write the source with `part`, a file or folder of it, at `part_at`.
+
+    Writing it there from the start avoids renaming it afterwards: Windows
+    refuses to rename a folder while any program has a file in it open, and a
+    virus scanner opens files that were just written.
+    """
+    for name, text in SOURCE_FILES.items():
+        path = PurePosixPath(name)
+        if path.is_relative_to(part):
+            target = part_at / path.relative_to(part)
+        else:
+            target = root / path
+        write(target.parent, target.name, text)
 
 
 @pytest.fixture
@@ -176,11 +198,11 @@ def test_missing_part(
     removed: str,
     name: str,
     present: str,
-    source: Path,
+    source_root: Path,
     data: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    (source / removed).rename(source / "moved-away")
+    write_source_apart(source_root, removed, source_root / "moved-away")
     assert run() == 0
     assert f"Missing:\n  {name}\n" in capsys.readouterr().out
     assert (data / present).is_file()
@@ -221,15 +243,15 @@ def test_links_in_the_source(
 @pytest.mark.parametrize("linked", ["_shared/v1", "_shared", ".claude", "styles/v1"])
 def test_linked_source(
     linked: str,
-    source: Path,
+    source_root: Path,
     data: Path,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     real = tmp_path / "real"
-    (source / linked).rename(real)
-    link_folder(source / linked, real)
-    assert "link" in assert_refused(tmp_path, capsys)
+    write_source_apart(source_root, linked, real)
+    link_folder(source_root / linked, real)
+    assert "the source is a link" in assert_refused(tmp_path, capsys)
 
 
 @pytest.mark.parametrize(
