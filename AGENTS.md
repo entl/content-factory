@@ -113,6 +113,12 @@ read `.env` from the current directory, so run them from the repo root.
 | Test helper | `uv run python scripts/test.py` |
 | Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
 
+Tests run in parallel by default, in at most 4 workers, set by `addopts` under
+`[tool.pytest.ini_options]` in `pyproject.toml`. To run one test without
+workers:
+
+`uv run pytest -n 0 tests/test_init.py::test_help_lists_init`
+
 ## Dev server
 
 There is no dev server yet. When one exists, document how to start it on a
