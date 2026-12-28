@@ -1,9 +1,9 @@
 """Run one agent role through `claude -p` (docs/spec.md section 3, "Agent runs").
 
-The role runs unrestricted: every tool, any folder the account can reach, every
-call approved (the owner's decision, see AGENTS.md). It gets none of the owner's
-Claude Code settings. Every attempt adds a line to `agent-runs.jsonl` in the data
-folder.
+Every call is approved without asking. A role that reads the web or comments gets
+only the tools in `_WEB_ROLE_TOOLS`, any other role gets every tool (see "Agent
+roles" in AGENTS.md). Neither gets the owner's Claude Code settings. Every attempt
+adds a line to `agent-runs.jsonl` in the data folder.
 """
 
 import contextlib
@@ -81,9 +81,12 @@ _SET = {
     "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     "MAX_STRUCTURED_OUTPUT_RETRIES": "1",
-    # Without it bypassPermissions still holds back removals of critical paths.
-    "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS": "1",
 }
+
+# All that exists in a run that reads text from strangers: no shell, no writing,
+# and nothing that acts beyond the run. A list of what is allowed, so that tools
+# Claude Code adds later stay out.
+_WEB_ROLE_TOOLS = ("WebSearch", "WebFetch", "Read", "Grep", "Glob")
 
 # What CLAUDE_CODE_SUBPROCESS_ENV_SCRUB would hide from the role's commands. It
 # cannot be set, as it turns bypassPermissions off.
@@ -116,6 +119,7 @@ class _Request:
     model: str
     time_limit: float
     result_schema: dict[str, Any]
+    reads_web: bool
     program: tuple[str, ...]
 
 
@@ -135,12 +139,14 @@ def run_role(
     model: str,
     time_limit: float,
     result_schema: dict[str, Any],
+    reads_web: bool,
     data_dir: Path,
     program: Sequence[str] | None = None,
 ) -> Outcome:
     """Run a role, and once more if its result is invalid.
 
-    `time_limit` is in seconds and applies to each attempt. `program` is the
+    `reads_web` must be true for a role that reads web pages or viewer comments,
+    including text collected or pasted by someone else. `time_limit` is in seconds and applies to each attempt. `program` is the
     command that stands for `claude`. Raises ValueError for invalid arguments
     and OSError when the run cannot be recorded; neither starts a process.
     """
@@ -164,6 +170,7 @@ def run_role(
         model=model,
         time_limit=time_limit,
         result_schema=result_schema,
+        reads_web=reads_web,
         program=tuple(CLAUDE if program is None else program),
     )
     outcome = _recorded_attempt(request, data_dir, role, 1)
@@ -320,6 +327,8 @@ def _run_print(
         "--permission-prompts",
         "none",
     ]
+    if request.reads_web:
+        command += ["--tools", ",".join(_WEB_ROLE_TOOLS)]
     # Files, not pipes: a child that keeps a pipe open cannot delay the return.
     with (
         task.open("rb") as stdin,

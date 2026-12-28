@@ -66,6 +66,7 @@ def call(fake: Fake, folders: tuple[Path, Path]) -> Any:
             "model": "haiku",
             "time_limit": 60,
             "result_schema": SCHEMA,
+            "reads_web": False,
             "data_dir": folders[1],
             "program": fake.program,
         }
@@ -366,10 +367,11 @@ def test_wording_in_a_normal_result(call: Any, fake: Fake, text: str) -> None:
     assert call() == Success({"reply": text})
 
 
+@pytest.mark.parametrize("reads_web", [False, True])
 def test_command_line_and_input(
-    call: Any, fake: Fake, folders: tuple[Path, Path]
+    call: Any, fake: Fake, folders: tuple[Path, Path], reads_web: bool
 ) -> None:
-    assert isinstance(call(), Success)
+    assert isinstance(call(reads_web=reads_web), Success)
 
     status, printed = fake.calls()
     assert status["arguments"] == ["auth", "status"]
@@ -391,10 +393,9 @@ def test_command_line_and_input(
     assert value("--setting-sources") == ""
     assert value("--permission-mode") == "bypassPermissions"
     assert value("--permission-prompts") == "none"
-    # Nothing limits the tools or folders.
+    # Nothing limits the folders, and only `--tools` ever limits the tools.
     for absent in (
         "--restricted",
-        "--tools",
         "--allowedTools",
         "--disallowedTools",
         "--disable-slash-commands",
@@ -415,8 +416,48 @@ def test_command_line_and_input(
         assert Path(each["cwd"]).samefile(folders[0])
 
 
-def test_environment(call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_web_role_gets_only_reading_and_web_tools(call: Any, fake: Fake) -> None:
+    call(reads_web=True)
+
+    (printed,) = fake.runs()
+    arguments = printed["arguments"]
+    assert arguments.count("--tools") == 1
+    # `--tools` takes every value up to the next flag, so the list must end there.
+    after = arguments[arguments.index("--tools") + 1 :]
+    assert after == ["WebSearch,WebFetch,Read,Grep,Glob"]
+
+
+def test_normal_role_keeps_every_tool(call: Any, fake: Fake) -> None:
+    call(reads_web=False)
+
+    (printed,) = fake.runs()
+    flags = {"--tools", "--allowedTools", "--disallowedTools"}
+    assert not flags & set(printed["arguments"])
+
+
+def test_reads_web_must_be_given(fake: Fake, folders: tuple[Path, Path]) -> None:
+    arguments: dict[str, Any] = {
+        "role": "tester",
+        "instructions": "instructions",
+        "task": "task",
+        "working_folder": folders[0],
+        "model": "haiku",
+        "time_limit": 60,
+        "result_schema": SCHEMA,
+        "data_dir": folders[1],
+        "program": fake.program,
+    }
+    with pytest.raises(TypeError, match="reads_web"):
+        run_role(**arguments)
+    assert fake.calls() == []
+
+
+@pytest.mark.parametrize("reads_web", [False, True])
+def test_environment(
+    call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch, reads_web: bool
+) -> None:
     removed = [
+        "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS",
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_AUTH_TOKEN",
         "CLAUDE_CODE_USE_BEDROCK",
@@ -449,7 +490,7 @@ def test_environment(call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "config")
     monkeypatch.setenv("CLAUDE_CODE_GIT_BASH_PATH", "bash")
 
-    assert isinstance(call(), Success)
+    assert isinstance(call(reads_web=reads_web), Success)
 
     assert len(fake.calls()) == 2
     for each in fake.calls():
@@ -462,7 +503,6 @@ def test_environment(call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> 
         assert environment["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
         assert environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
         assert environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"
-        assert environment["CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"] == "1"
         assert environment["MAX_STRUCTURED_OUTPUT_RETRIES"] == "1"
 
 
