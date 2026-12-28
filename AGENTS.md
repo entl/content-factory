@@ -9,6 +9,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   command.
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
+- `src/content_factory/agent_run.py`: `run_role`, the one way to run an agent
+  role through `claude -p`. `process_tree.py` stops the processes it started.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
 
@@ -20,6 +22,15 @@ are never committed. The repository is public.
 A `DATA_DIR` that is the repository or anywhere inside it is rejected, also
 when it gets there through `..` or a link. From a worktree, this includes the
 main checkout.
+
+`agent-runs.jsonl` in `DATA_DIR` gets one line for every agent run attempt.
+
+## Agent roles
+
+Roles run without the owner's Claude Code settings, CLAUDE.md files, plugins and
+MCP servers, and only with the claude.ai plan sign-in. A role's working folder
+must not contain `.env`. Tests use `tests/fake_claude.py`, never the real
+program.
 
 ## Setup
 
@@ -40,6 +51,7 @@ read `.env` from the current directory, so run them from the repo root.
 | Task | Command |
 |---|---|
 | CLI | `uv run content-factory --help` |
+| Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |
 | Format check | `uv run ruff format --check` |

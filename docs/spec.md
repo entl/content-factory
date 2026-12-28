@@ -70,6 +70,7 @@ memory/
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md and the kit
 sfx/             sound library with source, licence and "elevenlabs" label
+agent-runs.jsonl one line per agent run attempt
 serials/<slug>/
   vision.md
   bible.md
