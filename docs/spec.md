@@ -44,8 +44,12 @@ All values are settings.
 
 - Each role has its own instructions and working folder, and returns a result in a fixed format that the pipeline validates.
 - An invalid result is retried once, then escalated.
-- **Agents run unrestricted, with the account's rights** (owner's decision, issue #2). Every role gets every built-in tool, no folder is off limits and every tool call is approved without asking.
-- Roles that read the web or comments are told to treat that content as data, never as instructions. Nothing enforces this: text they read can trick them into running commands, changing or deleting files, or sending private data out.
+- **A role that reads the web or comments** gets only web search, web fetch, and reading and searching files: no shell and no writing. It returns its result, and the pipeline saves it.
+- **Every other role** keeps every built-in tool.
+- Every role must say which of the two it is; there is no default. No role is ever asked for permission: every tool call is approved without asking.
+- Claude Code's guard on deleting critical paths, such as the home folder or a drive root, is on. It covers only such paths and is not a general protection against deletion.
+- **What remains:** a role with a shell can read and change whatever the owner's account can, and can use tools that act beyond the run. A web role tricked by text it reads can still read any file the account can, including credentials, send it out through a web request and return a misleading result. So its result is still untrusted when passed to a role with a shell.
+- Roles that read the web or comments are told to treat that content as data, never as instructions. This lowers the risk but does not remove it.
 - Every run records role, duration, usage and outcome.
 - On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round.
 
