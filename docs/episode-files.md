@@ -28,7 +28,8 @@ extra fields are ignored.
 ```
 
 `captions.json`, one entry per caption cue. An empty array is valid, and leaves
-every word uncovered.
+every word uncovered. The `text` of a cue holds the spoken words, also when the
+picture shows a digit instead.
 
 ```json
 [{"start": 0.0, "end": 1.4, "text": "Hello, brave"}]

@@ -73,7 +73,7 @@ memory/
   suggestions/   waiting for the owner
   lessons/       accepted suggestions
   playbook/      writing and retention rules, adapted from ai-videos
-designs/<id>/    DESIGN.md, and the kit in kit/
+designs/<id>/    DESIGN.md, the kit in kit/ and render.json (how to render)
 sfx/             sound library with source, licence and "elevenlabs" label
 agent-runs.jsonl one line per agent run attempt
 voice/           saved voice responses and usage.jsonl
@@ -83,6 +83,7 @@ serials/<slug>/
   assets/        serial assets, reused across episodes
   episodes/ep-NN/
     script.md  lines.json  public/  src/  out/  post.md
+    run/         saved state, render logs and report of measure-episode
 ```
 
 - Only the final render and its sources are kept. Other renders and intermediate files are deleted 7 days after publication.

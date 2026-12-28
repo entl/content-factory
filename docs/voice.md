@@ -157,6 +157,12 @@ character. Make the first take one short row with a tag and a low
 - the last line of `usage.jsonl` has no `"estimated": true`, and its `credits`
   match what ElevenLabs shows.
 
+## Estimate without buying
+
+[`measure-episode`](measure-episode.md) asks what a take would buy before it
+buys: the rows without a saved response, their estimate and the unresolved ones.
+It uses the same logic as this command and sends nothing.
+
 ## `--resend`
 
 A row is unresolved when it was bought, or may have been, but no usable saved
