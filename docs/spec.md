@@ -63,7 +63,7 @@ All values are settings.
 
 ## 4. Storage
 
-Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds run status, approvals, escalations, usage, publication records and metrics.
+Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds ideas, serials, episodes, run status with each finished step's result, the pipeline's position, approvals, escalations, usage, publication records and metrics (see [adr/0005](adr/0005-saver-keeps-the-position-step-runs-decide.md)).
 
 ```
 policy/          content policy
@@ -106,6 +106,10 @@ serials/<slug>/
 | 9 | Publishing | Pipeline | Owner publishes the TikTok draft |
 
 Steps 4 to 9 run per episode. Steps 6a and 6b run in parallel. The next episode starts at step 4 once the previous one passes step 8.
+
+A failed render or a failed automatic check uses a fix round and goes back to the role with the reason; when the rounds are used up, it escalates. A fix round never buys a new voice. A serial is **finished** once every episode that was not dropped has its draft sent.
+
+A finished step is never run again. One step runs at a time, except SFX with animation, and only one render at a time. On a plan limit no role starts until the reset, or for 30 minutes when none is named; publishing goes on.
 
 ### Idea
 
@@ -173,6 +177,21 @@ The owner always approves visions, new designs and suggestions. The director esc
 - A serial is **open** while it is at its vision or in production. It is **paused** while it has an open escalation.
 - A new serial may start when no serial is open, or when the only open one is paused. At most two are open.
 - The older serial comes first: it regains priority as soon as its escalation is answered.
+
+### What an answer does
+
+| Question | Approve | Request changes | Reject |
+|---|---|---|---|
+| Failed safety check | Go on to the vision | Check again with the instructions | Drop the idea |
+| Vision approval | Start production | New vision with the instructions, then ask again | Drop the serial |
+| Script rounds used up, or the director's doubt about a script | Accept the script as it is | New set of 3 rounds with the instructions | Drop this and later episodes |
+| Second take still not good | Accept the take | One more take with the instructions | Drop this and later episodes |
+| Fix rounds used up with a finished video, or the director's doubt about a video | Accept the video as it is | New set of 2 fix rounds: redo SFX, animation and post-production with the instructions | Drop this and later episodes |
+| Voice request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
+| Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
+| Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
+
+When episodes are dropped, earlier approved ones still publish. If no episode is left, the serial is dropped. A dropped serial or episode gets no more work, and a late answer about it changes nothing.
 
 ### Faded trends
 

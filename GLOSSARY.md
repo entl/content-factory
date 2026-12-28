@@ -119,8 +119,16 @@ The outlet that Serials are made for. Everything the pipeline records belongs to
 _Avoid_: Account, tenant
 
 **Step run**:
-One round of one step of the production line, with its status.
+One round of one step of the production line, with its status. A finished one holds the step's result and is never changed or run again.
 _Avoid_: Job, stage
+
+**Fix round**:
+One return of a finished or failed video to the role that has to repair it.
+_Avoid_: Revision, retry
+
+**Plan wait**:
+The time during which the Claude plan is used up, so that no role starts.
+_Avoid_: Pause, sleep
 
 **Agent run**:
 One attempt of a role through Claude Code, with what it used and how it ended.

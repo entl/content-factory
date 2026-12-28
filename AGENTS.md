@@ -22,6 +22,15 @@ A Python 3.12 project managed with `uv`. The product is specified in
   `video_checker.py`, `run_store.py`, `report_files.py`, `preflight.py` and
   `console.py` provide it. `episode.py` names the files; `roles.py` sets each
   role's model and time limit.
+- `src/content_factory/pipeline/`: the resumable pipeline for steps 1 to 9, a
+  LangGraph graph with one thread per idea. `pipeline.py` has its two
+  operations, `submit` and `run`. `position.py`, `outcome.py`, `rules.py`
+  (order, rounds, limits), `answers.py` (the owner's answers) and `choice.py`
+  (priority) are pure. `graph.py`, `scheduler.py`, `executor.py`, `steps.py`,
+  `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
+  needs from outside; no command runs it yet, and no real role is wired to it.
+  It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
+  turns LangSmith tracing off.
 - `src/content_factory/roles/`: the instructions of the five roles: `director.md`,
   `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`.
 - `environment.py`, `files.py` and `locking.py`: the filtered environment,
@@ -149,6 +158,9 @@ runs. To set it up, with Docker (and its compose plugin) running:
 2. `docker compose up -d --wait`
 3. `uv run content-factory migrate`
 4. `uv run content-factory import-voice-usage`
+
+`migrate` applies the numbered files and then creates the tables of the
+pipeline's LangGraph checkpoint saver, which are not numbered files.
 
 The data is in a Docker volume. **`docker compose down -v` deletes it**;
 `docker compose down` keeps it. Postgres takes the password only when it creates
