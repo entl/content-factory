@@ -234,7 +234,9 @@ class Run:
         return log.read_text().split() if log.exists() else []
 
 
-def make_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+def make_world(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kit_folder: str = "kit"
+) -> World:
     data_dir = tmp_path / "data folder"  # a space, as a Windows path may have
     monkeypatch.setenv("DATA_DIR", str(data_dir))
     monkeypatch.setenv("ELEVENLABS_API_KEY", "fake-key")
@@ -243,10 +245,10 @@ def make_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     assert cli.main(["init"]) == 0
 
     design = data_dir / "designs" / "v6"
-    (design / "kit").mkdir(parents=True)
+    (design / kit_folder).mkdir(parents=True)
     (design / "DESIGN.md").write_text("design", encoding="utf-8")
-    (design / "kit" / "render.py").write_text(RENDER, encoding="utf-8")
-    script = "{design}/kit/render.py"
+    (design / kit_folder / "render.py").write_text(RENDER, encoding="utf-8")
+    script = f"{{design}}/{kit_folder}/render.py"
     command = [sys.executable, script, "{design}", "{episode}", "{name}"]
     (design / "render.json").write_text(json.dumps({"command": command}))
     (data_dir / "policy" / "content.md").write_text("policy", encoding="utf-8")

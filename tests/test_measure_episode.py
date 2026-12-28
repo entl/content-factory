@@ -26,8 +26,13 @@ from content_factory.production.episode import serial_slug
 
 
 @pytest.fixture
-def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
-    return make_world(tmp_path, monkeypatch)
+def world(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> World:
+    # A test that needs the kit to be missing has it written under another name:
+    # Windows may refuse to rename a folder that was just written.
+    marker = request.node.get_closest_marker("kit_folder")
+    return make_world(tmp_path, monkeypatch, *(marker.args if marker else ()))
 
 
 @pytest.fixture
@@ -525,7 +530,7 @@ def test_incomplete_sounds_are_refused(
         "ELEVENLABS_MONTHLY_CREDITS",
         "VOICE_MAX_CREDITS_PER_TAKE",
         "designs/v6/DESIGN.md",
-        "designs/v6/kit",
+        pytest.param("designs/v6/kit", marks=pytest.mark.kit_folder("elsewhere")),
         "designs/v6/render.json",
         "policy/content.md",
         "ffmpeg",
@@ -542,13 +547,10 @@ def test_nothing_starts_while_something_is_missing(
         monkeypatch.setenv("PATH", "")
     elif missing.isupper():
         monkeypatch.delenv(missing)
-    else:
-        path = world.data_dir / missing
-        if path.is_dir():
-            path.rename(path.with_name("elsewhere"))
-        else:
-            path.unlink()
+    elif missing != "designs/v6/kit":
+        (world.data_dir / missing).unlink()
 
+    assert not (world.data_dir / missing).exists()
     assert run() == 1
 
     error = capsys.readouterr().err.replace("\\", "/")
