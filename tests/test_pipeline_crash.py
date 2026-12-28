@@ -17,15 +17,16 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+import psycopg
 import pytest
 from pipeline_child import EXITED
-from pipeline_fakes import SLUG, Factory, World
+from pipeline_fakes import Factory, World
 from postgres_server import TestDatabases
 
 from content_factory.pipeline.pipeline import PipelineBusy
 from content_factory.pipeline.ports import DraftState, DraftStatus
 from content_factory.settings import Secret
-from content_factory.storage.postgres import migrate, open_store
+from content_factory.storage.postgres import migrate
 
 CHILD = Path(__file__).with_name("pipeline_child.py")
 AT_A_TIME = max(2, min(8, (os.cpu_count() or 2) // 2))
@@ -71,21 +72,14 @@ def child(database: Secret, folder: Path, *point: str) -> int:
 
 
 def saved_steps(database: Secret) -> list[tuple[str, str]]:
-    """The finished step runs as (step, episode folder name)."""
-    with open_store(database) as store:
-        serial = store.serials.get_by_slug(SLUG)
-        if serial is None:
-            return []
-        runs = store.step_runs.list_for_serial(serial.id)
-        names = {
-            episode.id: f"ep-{episode.number:02d}"
-            for episode in store.episodes.list_for_serial(serial.id)
-        }
-    return [
-        (run.step, names[run.episode_id] if run.episode_id else "")
-        for run in runs
-        if run.finished_at is not None
-    ]
+    """The finished step runs as (step, episode folder name or "")."""
+    with psycopg.connect(database.get_secret_value()) as connection:
+        rows = connection.execute(
+            "SELECT step, number FROM step_runs "
+            "LEFT JOIN episodes ON episodes.id = step_runs.episode_id "
+            "WHERE finished_at IS NOT NULL"
+        ).fetchall()
+    return [(step, f"ep-{number:02d}" if number else "") for step, number in rows]
 
 
 @dataclass
@@ -145,6 +139,8 @@ def test_a_kill_and_restart_ends_as_an_unbroken_run(
 
     assert_ended_well(case.factory)
     before, after = Counter(case.calls), Counter(case.factory.world.calls())
+    if point.startswith("saved:") and point != "saved:idea":
+        assert case.saved, "nothing was saved before the kill"
     for step, episode in case.saved:
         if step in WORK:
             call = f"{WORK[step]}:{episode}" if episode else WORK[step]
