@@ -11,14 +11,18 @@ from pathlib import Path
 
 from content_factory.agent_run import RECORDS_FILE, PlanLimit, Success, run_role
 from content_factory.data_dir import create_layout
-from content_factory.errors import VoiceError
+from content_factory.errors import StorageError, VoiceError
 from content_factory.import_design import ImportRefused, import_design
+from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.settings import (
     AI_VIDEOS_DIR,
     DATA_DIR,
+    DATABASE_URL,
     SettingsError,
     load_settings,
 )
+from content_factory.storage.postgres import migrate, open_store
+from content_factory.usage_import import import_requests
 from content_factory.video_check import CheckError, check_video
 from content_factory.voice import voice
 
@@ -103,6 +107,33 @@ def _import_design(args: argparse.Namespace) -> int:
     return 0
 
 
+def _migrate(args: argparse.Namespace) -> int:
+    applied = migrate(load_settings(DATABASE_URL)[DATABASE_URL])
+    for name in applied:
+        print(f"Applied: {name}")
+    if not applied:
+        print("The database is up to date.")
+    return 0
+
+
+def _import_voice_usage(args: argparse.Namespace) -> int:
+    settings = load_settings(DATABASE_URL, DATA_DIR)
+    folder = settings[DATA_DIR] / LEDGER_FOLDER
+    path = folder / LEDGER_FILE
+    if not path.exists():
+        print("Nothing to import: there is no voice usage ledger.")
+        return 0
+    # Held to the end, so neither `voice` nor a second import runs meanwhile.
+    with lock(folder):
+        requests = Ledger(path).requests()
+        with open_store(settings[DATABASE_URL]) as store:
+            report = import_requests(requests, store.usage)
+    print(f"Added: {report.added}")
+    print(f"Updated: {report.updated}")
+    print(f"Unchanged: {report.unchanged}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # Redirected output on Windows cannot encode every character of a path.
     if isinstance(sys.stdout, io.TextIOWrapper):
@@ -138,11 +169,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     check = commands.add_parser("check-video", help="check a rendered episode")
     check.add_argument("episode", type=Path, metavar="episode-folder")
     check.set_defaults(run=_check_video)
+    migrate_command = commands.add_parser(
+        "migrate", help="bring the database at DATABASE_URL up to date"
+    )
+    migrate_command.set_defaults(run=_migrate)
+    usage = commands.add_parser(
+        "import-voice-usage", help="copy the voice ledger into the database"
+    )
+    usage.set_defaults(run=_import_voice_usage)
     args = parser.parse_args(argv)
 
     try:
         return int(args.run(args))
-    except (CheckError, ImportRefused, SettingsError, VoiceError) as error:
+    except (
+        CheckError,
+        ImportRefused,
+        SettingsError,
+        StorageError,
+        VoiceError,
+    ) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except OSError as error:

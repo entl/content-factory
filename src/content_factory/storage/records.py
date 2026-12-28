@@ -1,0 +1,177 @@
+"""What the store takes and returns. `New...` types describe what to add."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Literal
+
+DEFAULT_CHANNEL = "default"
+
+SerialStatus = Literal["vision", "production", "finished", "dropped"]
+EpisodeStatus = Literal[
+    "pending", "production", "approved", "draft_sent", "published", "dropped"
+]
+Step = Literal[
+    "idea",
+    "safety_check",
+    "vision",
+    "script",
+    "voice",
+    "sfx",
+    "animation",
+    "post_production",
+    "final_review",
+    "publishing",
+]
+StepResult = Literal["succeeded", "failed"]
+StepStatus = Literal["running", "waiting"] | StepResult
+AgentOutcome = Literal[
+    "success",
+    "invalid_result",
+    "timeout",
+    "plan_limit",
+    "not_signed_in",
+    "other_error",
+]
+DecisionKind = Literal["approval", "escalation"]
+Verdict = Literal["approve", "reject", "request_changes"]
+AnswerChannel = Literal["telegram", "ui"]
+UsageOutcome = Literal["bought", "not sent", "rejected", "unknown"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewSerial:
+    slug: str
+    status: SerialStatus
+    design_id: str | None = None
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class Serial(NewSerial):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewEpisode:
+    serial_id: int
+    number: int
+    status: EpisodeStatus
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class Episode(NewEpisode):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewStepRun:
+    step: Step
+    round: int
+    serial_id: int | None = None
+    episode_id: int | None = None
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class StepRun(NewStepRun):
+    id: int
+    status: StepStatus
+    waiting_reason: str | None
+    started_at: datetime
+    finished_at: datetime | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewAgentRun:
+    """A line of `agent-runs.jsonl`, and the step run it belongs to."""
+
+    started_at: datetime
+    role: str
+    attempt: int
+    model: str
+    duration_seconds: float
+    outcome: AgentOutcome
+    usage: Any = None
+    model_usage: Any = None
+    step_run_id: int | None = None
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class AgentRun(NewAgentRun):
+    id: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewDecision:
+    kind: DecisionKind
+    subject: str
+    reason: str
+    material: str | None = None  # a path relative to DATA_DIR
+    serial_id: int | None = None
+    episode_id: int | None = None
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class Answer:
+    answer: Verdict
+    answered_via: AnswerChannel
+    instructions: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Decision(NewDecision):
+    """A question for the owner. The answer fields are None while it is open."""
+
+    id: int
+    created_at: datetime
+    answer: Verdict | None
+    instructions: str | None
+    answered_via: AnswerChannel | None
+    answered_at: datetime | None
+
+
+@dataclass(frozen=True)
+class AnswerResult:
+    decision: Decision  # as stored
+    recorded: bool  # False: an earlier answer stands and this one was dropped
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewUsage:
+    """A paid request. Its outcome is recorded separately."""
+
+    provider: str
+    request_id: str
+    requested_at: datetime
+    key: str
+    estimate: int
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class Usage(NewUsage):
+    id: int
+    outcome: UsageOutcome | None
+    credits: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewPublication:
+    episode_id: int
+    platform: str
+    postiz_post_id: str | None = None
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class Publication(NewPublication):
+    id: int
+    draft_sent_at: datetime
+    published_at: datetime | None
