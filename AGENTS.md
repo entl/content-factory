@@ -9,6 +9,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   command.
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
+- `src/content_factory/voice.py`: the `voice` command; input, output, ledger
+  and limits are described in `docs/voice.md`.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
   `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
   and writes are described in `docs/episode-files.md`.
@@ -69,6 +71,7 @@ read `.env` from the current directory, so run them from the repo root.
 | Task | Command |
 |---|---|
 | CLI | `uv run content-factory --help` |
+| Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |

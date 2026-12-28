@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from content_factory.data_dir import create_layout
+from content_factory.errors import VoiceError
 from content_factory.import_design import ImportRefused, import_design
 from content_factory.settings import (
     AI_VIDEOS_DIR,
@@ -16,6 +17,7 @@ from content_factory.settings import (
     load_settings,
 )
 from content_factory.video_check import CheckError, check_video
+from content_factory.voice import voice
 
 
 def _design_id(value: str) -> str:
@@ -36,6 +38,14 @@ def _init(args: argparse.Namespace) -> int:
 
 def _check_video(args: argparse.Namespace) -> int:
     return 0 if check_video(args.episode) else 1
+
+
+def _voice(args: argparse.Namespace) -> int:
+    result = voice(args.serial, args.episode, args.resend)
+    print(f"Output folder: {result.folder}")
+    print(f"Credits used: {result.credits}")
+    print(f"Rows reused: {result.reused}")
+    return 0
 
 
 def _import_design(args: argparse.Namespace) -> int:
@@ -67,6 +77,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(required=True, metavar="command")
     init = commands.add_parser("init", help="create the folders in DATA_DIR")
     init.set_defaults(run=_init)
+    voice_command = commands.add_parser(
+        "voice", help="make an episode's voice track and word timings"
+    )
+    voice_command.add_argument("serial", help="the serial's folder name")
+    voice_command.add_argument("episode", help="the episode's folder name: ep-NN")
+    voice_command.add_argument(
+        "--resend",
+        action="store_true",
+        help="send rows again that may already have been paid for",
+    )
+    voice_command.set_defaults(run=_voice)
     importer = commands.add_parser(
         "import-design", help="copy a design and the sounds from AI_VIDEOS_DIR"
     )
@@ -82,7 +103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         return int(args.run(args))
-    except (CheckError, ImportRefused, SettingsError) as error:
+    except (CheckError, ImportRefused, SettingsError, VoiceError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except OSError as error:

@@ -30,6 +30,10 @@ _Avoid_: Series, season, show
 One video of a Serial, and the unit that is produced, approved and published.
 _Avoid_: Part, clip
 
+**Take**:
+One voicing of all the spoken lines of one Episode, in order. It is what the per-take credit limit applies to.
+_Avoid_: Recording, voiceover
+
 **Bible**:
 The record of what must stay consistent across one Serial's Episodes.
 

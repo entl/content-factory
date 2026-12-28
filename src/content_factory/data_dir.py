@@ -16,6 +16,7 @@ FOLDERS = (
     "designs",
     "sfx",
     "serials",
+    "voice",
 )
 
 

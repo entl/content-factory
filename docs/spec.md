@@ -70,16 +70,18 @@ memory/
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md, and the kit in kit/
 sfx/             sound library with source, licence and "elevenlabs" label
+voice/           saved voice responses and usage.jsonl
 serials/<slug>/
   vision.md
   bible.md
   assets/        serial assets, reused across episodes
   episodes/ep-NN/
-    script.md  public/  src/  out/  post.md
+    script.md  lines.json  public/  src/  out/  post.md
 ```
 
 - Only the final render and its sources are kept. Other renders and intermediate files are deleted 7 days after publication.
 - Memory, designs, serial text and the database are backed up daily.
+- Until the database exists, voice usage is kept in `voice/usage.jsonl` (see [voice.md](voice.md)).
 
 ## 5. Production line
 

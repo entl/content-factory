@@ -1,0 +1,9 @@
+{
+  "voices": {"Narrator": "fakeVoiceNarrator", "Mira": "fakeVoiceMira"},
+  "rows": [
+    {"type": "MUSIC", "text": "slow piano"},
+    {"type": "VO", "speaker": "Narrator", "text": "The door was open."},
+    {"type": "SFX", "text": "door creaks"},
+    {"type": "LINE", "speaker": "Mira", "text": "Hello?"}
+  ]
+}
