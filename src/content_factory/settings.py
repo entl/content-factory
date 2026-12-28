@@ -1,0 +1,128 @@
+"""Settings. No other module reads configuration.
+
+Each command loads only the variables it uses:
+
+    settings = load_settings(DATA_DIR)
+    settings[DATA_DIR]  # a Path
+
+Values come from the process environment and from `.env` in the current
+directory. The process environment wins. A blank value counts as missing.
+"""
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+from dotenv import dotenv_values
+
+
+class SettingsError(Exception):
+    """A needed variable is missing or invalid. The message never holds a value."""
+
+
+class Secret:
+    """A value that only `get_secret_value()` reveals."""
+
+    def __init__(self, value: str) -> None:
+        self._value = value
+
+    def get_secret_value(self) -> str:
+        return self._value
+
+    def __repr__(self) -> str:
+        return "Secret('**********')"
+
+
+@dataclass(frozen=True)
+class Variable[T]:
+    name: str
+    # Raises ValueError, saying what is expected, without repeating the value.
+    parse: Callable[[str], T]
+
+
+def _absolute_path(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError("an absolute path")
+    return path
+
+
+def _count(value: str) -> int:
+    digits = value.strip()
+    if not (digits.isascii() and digits.isdigit()):
+        raise ValueError("a non-negative integer")
+    return int(digits)
+
+
+DATA_DIR = Variable("DATA_DIR", _absolute_path)
+DATABASE_URL = Variable("DATABASE_URL", Secret)
+ELEVENLABS_MONTHLY_CREDITS = Variable("ELEVENLABS_MONTHLY_CREDITS", _count)
+VOICE_MAX_CREDITS_PER_TAKE = Variable("VOICE_MAX_CREDITS_PER_TAKE", _count)
+SFX_MAX_CREDITS_PER_EPISODE = Variable("SFX_MAX_CREDITS_PER_EPISODE", _count)
+ELEVENLABS_API_KEY = Variable("ELEVENLABS_API_KEY", Secret)
+TELEGRAM_BOT_TOKEN = Variable("TELEGRAM_BOT_TOKEN", Secret)
+TELEGRAM_OWNER_ID = Variable("TELEGRAM_OWNER_ID", str)
+POSTIZ_URL = Variable("POSTIZ_URL", str)
+POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
+
+VARIABLES: tuple[Variable[Any], ...] = (
+    DATA_DIR,
+    DATABASE_URL,
+    ELEVENLABS_MONTHLY_CREDITS,
+    VOICE_MAX_CREDITS_PER_TAKE,
+    SFX_MAX_CREDITS_PER_EPISODE,
+    ELEVENLABS_API_KEY,
+    TELEGRAM_BOT_TOKEN,
+    TELEGRAM_OWNER_ID,
+    POSTIZ_URL,
+    POSTIZ_API_KEY,
+)
+
+
+class Settings:
+    """The variables a command asked for, parsed."""
+
+    def __init__(self, values: dict[str, object]) -> None:
+        self._values = values
+
+    def __getitem__[T](self, variable: Variable[T]) -> T:
+        return cast(T, self._values[variable.name])
+
+    def __repr__(self) -> str:
+        return f"Settings({self._values!r})"
+
+
+def _read_values() -> dict[str, str]:
+    """All values that are not blank, unparsed."""
+    try:
+        # No interpolation: a `$` in a password or path stays as written.
+        # utf-8-sig: Windows editors may start the file with a byte order mark.
+        from_file = dotenv_values(".env", interpolate=False, encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise SettingsError(".env is not valid UTF-8") from None
+    return {
+        name: value
+        for source in (from_file, os.environ)
+        for name, value in source.items()
+        if value and value.strip()
+    }
+
+
+def load_settings(*needed: Variable[Any]) -> Settings:
+    """Read and validate the needed variables, and no others."""
+    values = _read_values()
+    missing = [variable.name for variable in needed if variable.name not in values]
+    if missing:
+        raise SettingsError(
+            f"missing settings: {', '.join(missing)}. "
+            "Set them in the environment or in .env; see .env.example."
+        )
+    parsed: dict[str, object] = {}
+    for variable in needed:
+        try:
+            parsed[variable.name] = variable.parse(values[variable.name])
+        except ValueError as error:
+            raise SettingsError(f"{variable.name} must be {error}") from None
+    return Settings(parsed)

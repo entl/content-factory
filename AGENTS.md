@@ -1,23 +1,56 @@
 # content-factory
 
-The project is just getting started: no code, dependencies or dev server yet.
-Update this file as they appear.
+A Python 3.12 project managed with `uv`. The product is specified in
+`docs/spec.md`; terms are in `GLOSSARY.md`.
+
+## Layout
+
+- `src/content_factory/`: the package. `cli.py` is the `content-factory`
+  command.
+- `src/content_factory/settings.py`: the settings module, the only code that
+  reads configuration.
+- `tests/`: the pytest tests.
+
+## Data folder
+
+Generated content and the private content policy live only in `DATA_DIR` and
+are never committed. The repository is public.
 
 ## Setup
 
-A fresh checkout needs nothing yet. When dependencies are added, list the
-install command and any env files to copy here.
+From a fresh checkout, on Windows (PowerShell) or Linux:
+
+1. Install `uv`: https://docs.astral.sh/uv/getting-started/installation/
+2. `uv sync` (installs Python 3.12 if needed, and all dependencies)
+3. `cp .env.example .env`
+4. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
+   a Windows path unquoted: `DATA_DIR=D:\content data`
+5. `uv run content-factory init`
+
+`init` creates the folders in `DATA_DIR` and needs no other setting. Commands
+read `.env` from the current directory, so run them from the repo root.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| CLI | `uv run content-factory --help` |
+| Tests | `uv run pytest` |
+| Lint | `uv run ruff check` |
+| Format check | `uv run ruff format --check` |
+| Type check | `uv run mypy` |
 
 ## Dev server
 
-None yet. When one exists, document how to start it on a given port (the
-factory gives each job its own port from `factory/config.json` `ports`).
+There is no dev server yet. When one exists, document how to start it on a
+given port (the factory gives each job its own port from `factory/config.json`
+`ports`).
 
 ## Validation
 
-Run `bash factory/checks.sh`. It runs lint, typecheck, test and build for
-whatever stack is present (Node via `package.json`, Python via
-`pyproject.toml`/`requirements.txt`) and passes when there is nothing to check.
+Run `bash factory/checks.sh`. For Python it runs `uv sync --frozen` and pytest
+only. Lint, format check and type check run through a test,
+`tests/test_checks.py`.
 
 ## Software factory
 
