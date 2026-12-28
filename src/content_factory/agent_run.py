@@ -146,9 +146,10 @@ def run_role(
     """Run a role, and once more if its result is invalid.
 
     `reads_web` must be true for a role that reads web pages or viewer comments,
-    including text collected or pasted by someone else. `time_limit` is in seconds and applies to each attempt. `program` is the
-    command that stands for `claude`. Raises ValueError for invalid arguments
-    and OSError when the run cannot be recorded; neither starts a process.
+    including text collected or pasted by someone else. `time_limit` is in seconds
+    and applies to each attempt. `program` is the command that stands for `claude`.
+    Raises ValueError for invalid arguments and OSError when the run cannot be
+    recorded; neither starts a process.
     """
     if not role.strip():
         raise ValueError("the role name is empty")
