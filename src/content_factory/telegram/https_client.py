@@ -42,8 +42,12 @@ _NO_PREVIEW = {"is_disabled": True}
 def _markup(markup: Markup) -> dict[str, object]:
     if isinstance(markup, AskForReply):
         return {"force_reply": True}
-    row = [{"text": each.label, "callback_data": each.data} for each in markup.row]
-    return {"inline_keyboard": [row]}
+    return {
+        "inline_keyboard": [
+            [{"text": each.label, "callback_data": each.data} for each in row]
+            for row in markup.rows
+        ]
+    }
 
 
 def _retry_after(response: object) -> int:

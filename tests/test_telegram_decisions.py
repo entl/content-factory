@@ -57,6 +57,8 @@ def test_a_decision_inserted_through_the_store_is_sent(world: World) -> None:
         "Escalation: the animation\nSerial: fox, episode 3\nReason: three rounds failed"
     )
     assert list(message.buttons) == ["Approve", "Reject", "Request changes"]
+    assert message.markup is not None
+    assert [len(row) for row in message.markup["inline_keyboard"]] == [2, 1]
 
 
 def test_asked_at_of_another_notifier_does_not_matter(world: World) -> None:
@@ -354,7 +356,9 @@ def test_long_texts_fit_telegrams_limits(world: World) -> None:
 
     assert len(before) > 1
     assert all(units(each.text) <= 4096 for each in world.server.sent)
-    assert "".join(each.text for each in before).endswith(reason)
+    heading = f"Reason (Approval: {'😀' * 249}…):\n"
+    assert all(each.text.startswith(heading) for each in before)
+    assert "".join(each.text.removeprefix(heading) for each in before) == reason
     assert "Reason: in the message(s) above." in message.text
 
     world.server.write("x" * 4000, before[0])

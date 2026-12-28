@@ -11,7 +11,7 @@ from content_factory.telegram.client import (
     Stopped,
     TelegramClient,
 )
-from content_factory.telegram.items import Item
+from content_factory.telegram.items import Item, message_about
 
 
 class OwnerChat:
@@ -63,6 +63,6 @@ class OwnerChat:
         return self.key.chat_id
 
     def _record(self, item: Item, message_id: int, *, has_buttons: bool) -> None:
-        message = item.message(self.key, message_id, has_buttons=has_buttons)
+        message = message_about(item, self.key, message_id, has_buttons=has_buttons)
         with self._open_store() as store:
             store.telegram_messages.record(message)

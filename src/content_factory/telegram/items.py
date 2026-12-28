@@ -12,35 +12,26 @@ Action = Literal["approve", "reject", "changes", "published"]
 class DecisionItem:
     id: int
 
-    def message(
-        self, chat: BotChat, message_id: int, *, has_buttons: bool
-    ) -> NewTelegramMessage:
-        return NewTelegramMessage(
-            bot_id=chat.bot_id,
-            chat_id=chat.chat_id,
-            message_id=message_id,
-            has_buttons=has_buttons,
-            decision_id=self.id,
-        )
-
 
 @dataclass(frozen=True)
 class DraftItem:
     id: int  # the publication's
 
-    def message(
-        self, chat: BotChat, message_id: int, *, has_buttons: bool
-    ) -> NewTelegramMessage:
-        return NewTelegramMessage(
-            bot_id=chat.bot_id,
-            chat_id=chat.chat_id,
-            message_id=message_id,
-            has_buttons=has_buttons,
-            publication_id=self.id,
-        )
-
 
 Item = DecisionItem | DraftItem
+
+
+def message_about(
+    item: Item, chat: BotChat, message_id: int, *, has_buttons: bool
+) -> NewTelegramMessage:
+    return NewTelegramMessage(
+        bot_id=chat.bot_id,
+        chat_id=chat.chat_id,
+        message_id=message_id,
+        has_buttons=has_buttons,
+        decision_id=item.id if isinstance(item, DecisionItem) else None,
+        publication_id=item.id if isinstance(item, DraftItem) else None,
+    )
 
 
 def item_of(message: NewTelegramMessage) -> Item:

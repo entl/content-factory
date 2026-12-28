@@ -17,6 +17,7 @@ from content_factory.storage.records import TelegramMessage
 from content_factory.storage.repositories import OpenStore
 from content_factory.telegram import texts
 from content_factory.telegram.client import (
+    OPEN_THE_BOT,
     Broken,
     Button,
     Buttons,
@@ -117,9 +118,10 @@ class Outbox:
             action()
         except Rejected as error:
             _log.warning(
-                "Telegram refused a message to the owner (%s). The owner must open "
-                "the bot and press Start. Trying again in 5 minutes or later.",
+                "Telegram refused a message to the owner (%s). %s "
+                "Trying again in 5 minutes or later.",
                 error,
+                OPEN_THE_BOT,
             )
             self._postponed.add(key)
         except Broken as error:
@@ -149,7 +151,8 @@ class Outbox:
         )
 
     def _send_draft(self, item: Item, draft: Draft) -> None:
-        buttons = Buttons((Button("Published", button_data("published", item)),))
+        published = Button("Published", button_data("published", item))
+        buttons = Buttons(((published,),))
         self._chat.send_with_buttons(item, texts.unconfirmed_draft(draft), buttons)
 
     def _edit(self, message: TelegramMessage) -> None:
@@ -172,10 +175,9 @@ class Outbox:
 
 
 def _decision_buttons(item: DecisionItem) -> Buttons:
-    return Buttons(
-        (
-            Button("Approve", button_data("approve", item)),
-            Button("Reject", button_data("reject", item)),
-            Button("Request changes", button_data("changes", item)),
-        )
+    verdicts = (
+        Button("Approve", button_data("approve", item)),
+        Button("Reject", button_data("reject", item)),
     )
+    changes = Button("Request changes", button_data("changes", item))
+    return Buttons((verdicts, (changes,)))

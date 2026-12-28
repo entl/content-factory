@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from content_factory.publish_confirmation import Draft
 from content_factory.storage.records import AnswerChannel, Decision, Verdict
-from content_factory.telegram.limits import MESSAGE_UNITS, shorten, split, units
+from content_factory.telegram.limits import MESSAGE_UNITS, shorten, split_under, units
 
 _SUBJECT_UNITS = 500
 _PATH_UNITS = 200
@@ -90,7 +90,7 @@ def decision_messages(
     whole = "\n".join([*head, f"Reason: {decision.reason}", *tail])
     if units(whole) <= MESSAGE_UNITS:
         return DecisionMessages((), whole)
-    before = split(f"Reason ({_title(decision)}):\n{decision.reason}")
+    before = split_under(f"Reason ({_title(decision)}):\n", decision.reason)
     pointer = "Reason: in the message(s) above."
     return DecisionMessages(tuple(before), "\n".join([*head, pointer, *tail]))
 

@@ -14,9 +14,9 @@ class Button:
 
 @dataclass(frozen=True)
 class Buttons:
-    """A row of buttons under the message."""
+    """Rows of buttons under the message."""
 
-    row: tuple[Button, ...]
+    rows: tuple[tuple[Button, ...], ...]
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,9 @@ class Rejected(TelegramError):
     def __init__(self, method: str, status: int) -> None:
         super().__init__(method, f"HTTP {status}")
         self.status = status
+
+
+OPEN_THE_BOT = "The owner must open the bot and press Start."
 
 
 class Stopped(Exception):

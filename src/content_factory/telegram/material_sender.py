@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 
 from content_factory.telegram.client import Broken, FileKind, Rejected, Stopped
 from content_factory.telegram.items import Item
-from content_factory.telegram.limits import CAPTION_UNITS, shorten, split
+from content_factory.telegram.limits import CAPTION_UNITS, shorten, split_under
 from content_factory.telegram.material_files import (
     MaterialFiles,
     NotSendable,
@@ -81,12 +81,12 @@ class MaterialSender:
             text = content.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise NotSendable("unsupported") from None
-        pieces = split(f"{path}\n\n{text}")
-        if len(pieces) > _TEXT_MESSAGES:
+        messages = split_under(f"{shorten(path, CAPTION_UNITS)}\n\n", text)
+        if len(messages) > _TEXT_MESSAGES:
             self._upload(item, "document", path, content)
             return
-        for piece in pieces:
-            self._chat.send(item, piece)
+        for message in messages:
+            self._chat.send(item, message)
 
     def _send_image(self, item: Item, path: str, content: bytes) -> None:
         if len(content) <= _PHOTO_LIMIT:

@@ -65,7 +65,9 @@ def test_a_long_text_arrives_complete(
 
     *pieces, _ = world.server.sent
     assert len(pieces) == messages
-    assert "".join(each.text for each in pieces) == f"long.txt\n\n{text}"
+    heading = "long.txt\n\n"
+    assert all(each.text.startswith(heading) for each in pieces)
+    assert "".join(each.text.removeprefix(heading) for each in pieces) == text
     assert all(units(each.text) <= 4096 for each in pieces)
 
 
@@ -256,3 +258,44 @@ def test_an_upload_that_always_breaks_is_tried_three_times(
     first, second = world.server.with_buttons
     assert "- a.mp4 (upload failed)" in first.text
     assert "script" in second.text
+
+
+def test_a_text_split_at_line_ends_names_its_path_on_every_message(
+    world: World,
+) -> None:
+    text = "".join(f"line {number}\n" for number in range(800))
+    world.write_file("a/notes.md", text.encode())
+    world.open(material="a/notes.md")
+
+    world.run()
+
+    *pieces, _ = world.server.sent
+    assert len(pieces) > 1
+    heading = "a/notes.md\n\n"
+    assert all(each.text.startswith(heading) for each in pieces)
+    assert "".join(each.text.removeprefix(heading) for each in pieces) == text
+
+
+def test_an_empty_text_file_still_shows_its_path(world: World) -> None:
+    world.write_file("empty.md", b"")
+    world.open(material="empty.md")
+
+    world.run()
+
+    assert world.server.sent[0].text.strip() == "empty.md"
+
+
+def test_material_that_cannot_be_looked_at_is_named(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def denied(path: Path) -> bool:
+        raise PermissionError
+
+    world.write_file("a.png")
+    world.open(material="a.png")
+    bot = world.bot()
+    monkeypatch.setattr(Path, "is_file", denied)
+
+    world.run(bot)
+
+    assert "- a.png (could not be read)" in last(world.server).text

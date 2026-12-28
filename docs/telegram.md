@@ -45,8 +45,8 @@ its material. A decision that was answered, here or in the UI, loses its buttons
 and shows what was decided and where.
 
 Each draft that is not yet confirmed as published gets one message with a
-**Published** button. Tap it after you publish the draft in TikTok. It is not
-repeated.
+**Published** button. Tap it after you publish the draft on that platform. It is
+not repeated.
 
 The bot reacts only to your account, in your private chat with it. Everyone else
 is ignored without a reply.
@@ -55,7 +55,7 @@ is ignored without a reply.
 
 | File type | Sent as |
 |---|---|
-| `.md`, `.txt` | messages; a document when more than 3 messages are needed |
+| `.md`, `.txt` | messages, each starting with the path; a document when more than 3 are needed |
 | `.jpg`, `.jpeg`, `.png`, `.webp` | photos; a document when over 10 MB or refused as a photo |
 | `.mp4` | video |
 

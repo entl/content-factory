@@ -36,11 +36,14 @@ class MaterialFiles:
 
     def list_material(self, material: str) -> Listing:
         path = self._checked(material)
-        if path.is_file():
-            return Listing((material,), is_folder=False)
-        if path.is_dir():
-            return self._list_folder(material)
-        raise NotSendable("missing" if not path.exists() else "unsupported")
+        try:
+            if path.is_file():
+                return Listing((material,), is_folder=False)
+            if path.is_dir():
+                return self._list_folder(material)
+            raise NotSendable("unsupported" if path.exists() else "missing")
+        except OSError:  # access denied or a name too long, for example
+            raise NotSendable("could not be read") from None
 
     def read(self, relative: str) -> bytes:
         path = self._checked(relative)

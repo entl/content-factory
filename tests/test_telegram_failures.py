@@ -278,3 +278,15 @@ def test_an_error_of_the_client_never_holds_the_token(
     shown = "".join(traceback.format_exception(error.value)) + repr(client)
     for secret in ("DISTINCTIVE", "SECRET-WORDS", "private words"):
         assert secret not in shown.replace('send_message(1, "private words")', "")
+
+
+def test_a_refused_reply_says_the_owner_must_press_start(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    world.server.write("hello")
+    world.server.failures["sendMessage"] = [Failure(status=403)]
+
+    world.run()
+
+    [line] = lines(caplog)
+    assert "press Start" in line

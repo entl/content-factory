@@ -41,3 +41,9 @@ def split(text: str, limit: int = MESSAGE_UNITS) -> list[str]:
         pieces.append(text[:end])
         text = text[end:]
     return [piece for piece in pieces if piece.strip()]
+
+
+def split_under(heading: str, text: str) -> list[str]:
+    """Messages that hold `text` between them, each one starting with `heading`."""
+    pieces = split(text, MESSAGE_UNITS - units(heading))
+    return [heading + piece for piece in pieces or [""]]
