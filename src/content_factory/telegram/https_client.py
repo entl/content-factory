@@ -5,11 +5,13 @@ response is ever put into an error.
 """
 
 import json
+import re
 import ssl
 import uuid
 from http.client import HTTPSConnection
 from typing import Any
 
+from content_factory.errors import TelegramBotError
 from content_factory.settings import Secret
 from content_factory.telegram.client import (
     AskForReply,
@@ -76,6 +78,11 @@ def _multipart(
 
 class HttpsTelegramClient:
     def __init__(self, token: Secret) -> None:
+        # Checked here because the token becomes part of every request path.
+        if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token.get_secret_value()):
+            raise TelegramBotError(
+                "TELEGRAM_BOT_TOKEN must be <digits>:<letters, digits, _ or ->"
+            )
         self._token = token
 
     @property

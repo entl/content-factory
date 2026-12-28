@@ -10,7 +10,6 @@ directory. The process environment wins. A blank value counts as missing.
 """
 
 import os
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -94,12 +93,6 @@ def _source_dir(value: str) -> Path:
     return path
 
 
-def _bot_token(value: str) -> Secret:
-    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", value):
-        raise ValueError("<digits>:<letters, digits, _ or ->")
-    return Secret(value)
-
-
 def _user_id(value: str) -> int:
     digits = value.strip()
     # 19 digits is past anything Telegram uses and what the database holds.
@@ -123,7 +116,7 @@ ELEVENLABS_MONTHLY_CREDITS = Variable("ELEVENLABS_MONTHLY_CREDITS", _count)
 VOICE_MAX_CREDITS_PER_TAKE = Variable("VOICE_MAX_CREDITS_PER_TAKE", _count)
 SFX_MAX_CREDITS_PER_EPISODE = Variable("SFX_MAX_CREDITS_PER_EPISODE", _count)
 ELEVENLABS_API_KEY = Variable("ELEVENLABS_API_KEY", Secret)
-TELEGRAM_BOT_TOKEN = Variable("TELEGRAM_BOT_TOKEN", _bot_token)
+TELEGRAM_BOT_TOKEN = Variable("TELEGRAM_BOT_TOKEN", Secret)
 TELEGRAM_OWNER_ID = Variable("TELEGRAM_OWNER_ID", _user_id)
 POSTIZ_URL = Variable("POSTIZ_URL", str)
 POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
