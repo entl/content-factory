@@ -20,6 +20,11 @@ A Python 3.12 project managed with `uv`. The product is specified in
   goes in and out), `repositories.py` (the interfaces), `postgres.py` (the
   store, the only way to reach the database), `migrator.py` and `migrations/`.
   `usage_import.py` copies the voice ledger into it.
+- `src/content_factory/decisions.py`: opens, answers and repeats decisions, and
+  tells the notifiers. `notifiers.py` is their interface and `material.py`
+  checks the path a decision is about.
+- `src/content_factory/serials.py`: paused episodes, open serials and the only
+  way production code starts a serial.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
 
@@ -139,6 +144,7 @@ To change the schema, add the next numbered file to
 `src/content_factory/storage/migrations/` (`0002_<name>.sql`). Never edit a
 merged one: a database that applied it does not apply it again. `migrate` runs
 all pending files in one transaction, so they hold no `BEGIN` or `COMMIT`.
+Two files with the same number are refused.
 
 ### Test database
 

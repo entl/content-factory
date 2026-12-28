@@ -163,8 +163,15 @@ The owner always approves visions, new designs and suggestions. The director esc
 - Telegram messages show the reason and the material: text, stills or a preview under 50 MB. They offer Approve, Reject and Request changes. A text reply becomes instructions to the agent.
 - The bot ignores everyone but the owner's Telegram account.
 - Telegram keeps undelivered answers for 24 hours. The factory asks again if a decision is still open after that.
+- **Request changes** needs instructions. Approve and Reject do not.
+- The material of a decision is one path inside `DATA_DIR`.
+- A decision that could not be delivered stays due to be asked again.
 - An open escalation pauses that episode and all later ones in its serial. Approved earlier episodes still publish.
-- Another serial may start meanwhile. At most two are open, and the paused one regains priority when answered.
+- An escalation on a whole serial pauses all of it. One without a serial pauses nothing, and neither does a pending approval.
+- Any verdict (approve, reject or request changes) ends the pause of that escalation.
+- A serial is **open** while it is at its vision or in production. It is **paused** while it has an open escalation.
+- A new serial may start when no serial is open, or when the only open one is paused. At most two are open.
+- The older serial comes first: it regains priority as soon as its escalation is answered.
 
 ### Faded trends
 
