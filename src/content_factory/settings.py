@@ -59,7 +59,7 @@ def _repository_roots() -> list[Path]:
     return []
 
 
-def _is_within(path: Path, root: Path) -> bool:
+def is_within(path: Path, root: Path) -> bool:
     # By file identity: letter case and `\\?\` do not change which folder it is.
     return any(part.exists() and part.samefile(root) for part in (path, *path.parents))
 
@@ -71,11 +71,25 @@ def _data_dir(value: str) -> Path:
     try:
         # Follows `..` and links, so folders are created where the check looked.
         path = path.resolve()
-        inside = any(_is_within(path, root) for root in _repository_roots())
+        inside = any(is_within(path, root) for root in _repository_roots())
     except (OSError, RuntimeError, ValueError):  # RuntimeError: a symlink loop
         raise ValueError("a path that can be resolved") from None
     if inside:
         raise ValueError("a folder outside the repository")
+    return path
+
+
+def _source_dir(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError("an absolute path")
+    try:
+        path = path.resolve()
+        exists = path.is_dir()
+    except (OSError, RuntimeError, ValueError):  # RuntimeError: a symlink loop
+        raise ValueError("a path that can be resolved") from None
+    if not exists:
+        raise ValueError("an existing folder")
     return path
 
 
@@ -87,6 +101,7 @@ def _count(value: str) -> int:
 
 
 DATA_DIR = Variable("DATA_DIR", _data_dir)
+AI_VIDEOS_DIR = Variable("AI_VIDEOS_DIR", _source_dir)
 DATABASE_URL = Variable("DATABASE_URL", Secret)
 ELEVENLABS_MONTHLY_CREDITS = Variable("ELEVENLABS_MONTHLY_CREDITS", _count)
 VOICE_MAX_CREDITS_PER_TAKE = Variable("VOICE_MAX_CREDITS_PER_TAKE", _count)
@@ -99,6 +114,7 @@ POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
 
 VARIABLES: tuple[Variable[Any], ...] = (
     DATA_DIR,
+    AI_VIDEOS_DIR,
     DATABASE_URL,
     ELEVENLABS_MONTHLY_CREDITS,
     VOICE_MAX_CREDITS_PER_TAKE,
