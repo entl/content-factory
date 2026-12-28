@@ -36,22 +36,40 @@ main checkout.
 
 ## Agent roles
 
-**Agents run unrestricted, with the rights of the account that starts them.**
-Every role gets every built-in tool, no folder is off limits and every tool call
-is approved without asking (`bypassPermissions`), including Claude Code's usual
-last check before deleting a critical path such as the home folder. A role can
-run any command, read, change or delete any file the account can, and reach the
-network. It can also use tools that act beyond this run, such as scheduling
-cloud agents on the owner's claude.ai account or messaging other Claude Code
-sessions. This was the owner's decision (issue #2), also for removing the check
-on critical paths, which the owner confirmed after being told the risk.
+Every caller of `run_role` says whether the role reads the web or comments:
+`reads_web` is required and has no default. It must be true for a role that reads
+web pages or viewer comments, including text collected or pasted by someone else.
 
-For roles that read web pages or comments this means: text there can trick the
-agent (prompt injection), and nothing stops it from then running commands,
-changing files or sending private data out. Telling a role to treat that text as
-data lowers the risk but does not remove it. A role's working folder is where it
-starts, not a boundary. Credentials are left out of its environment, but it can
-still read files that hold them, such as `.env` or Claude Code's sign-in.
+| Role | Tools |
+|---|---|
+| `reads_web=True` | `WebSearch`, `WebFetch`, `Read`, `Grep`, `Glob`: no shell, no writing or editing files, nothing else |
+| `reads_web=False` | every built-in tool |
+
+No role is ever asked for permission: every tool call of either kind is approved
+without asking (`bypassPermissions`). A web role cannot save anything itself. It
+returns its result, and the pipeline saves it.
+
+Claude Code's guard on deleting critical paths, such as the home folder or a drive
+root, is on for every role. It covers only such paths. It is not a general
+protection against deletion.
+
+**What this does not protect against:**
+
+- **A role with a shell has the rights of the account that starts it.** It can
+  run commands, read, change or delete whatever that account can, and reach the
+  network. It can also use tools that act beyond this run, such as scheduling
+  cloud agents on the owner's claude.ai account or messaging other Claude Code
+  sessions.
+- **A web role can still be tricked** by text it reads (prompt injection). It can
+  then read any file the account can, including files that hold credentials, such
+  as `.env` or Claude Code's sign-in, send their content out through a web
+  request, and return a misleading result.
+- **A result from a web role is therefore still untrusted** when it is passed to a
+  role with a shell, which it can trick in turn.
+
+Telling a role to treat what it reads as data lowers the risk but does not remove
+it. A role's working folder is where it starts, not a boundary. Credentials are
+left out of its environment, but it can still read files that hold them.
 
 Roles still run without the owner's Claude Code settings, CLAUDE.md files,
 plugins and MCP servers, and only with the claude.ai plan sign-in. Tests use

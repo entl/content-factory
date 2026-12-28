@@ -59,6 +59,7 @@ def _check_agent(args: argparse.Namespace) -> int:
                 "required": ["reply"],
                 "additionalProperties": False,
             },
+            reads_web=False,
             data_dir=data_dir,
         )
     if isinstance(outcome, Success):
