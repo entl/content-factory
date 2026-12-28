@@ -13,6 +13,19 @@ A Python 3.12 project managed with `uv`. The product is specified in
   role through `claude -p`. `process_tree.py` stops the processes it started.
 - `src/content_factory/voice.py`: the `voice` command; input, output, ledger
   and limits are described in `docs/voice.md`.
+- `src/content_factory/measure_episode.py`: wires the `measure-episode` command,
+  described in [docs/measure-episode.md](docs/measure-episode.md).
+- `src/content_factory/production/`: the production line. `steps.py` (one class
+  per agent step), `runner.py` (order, rounds, saving, the question), `state.py`
+  and `run_report.py` know nothing of the command line. `ports.py` is what they
+  need from outside; `claude_agent.py`, `voice_shop.py`, `render_command.py`,
+  `video_checker.py`, `run_store.py`, `report_files.py`, `preflight.py` and
+  `console.py` provide it. `episode.py` names the files; `roles.py` sets each
+  role's model and time limit.
+- `src/content_factory/roles/`: the instructions of the five roles: `director.md`,
+  `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`.
+- `environment.py`, `files.py` and `locking.py`: the filtered environment,
+  atomic writes and the file lock.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
   `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
   and writes are described in `docs/episode-files.md`.
@@ -32,30 +45,51 @@ A `DATA_DIR` that is the repository or anywhere inside it is rejected, also
 when it gets there through `..` or a link. From a worktree, this includes the
 main checkout.
 
-`agent-runs.jsonl` in `DATA_DIR` gets one line for every agent run attempt.
+`agent-runs.jsonl` in `DATA_DIR` gets one line for every agent run attempt. Its
+`run` field names the production run the attempt belongs to, or is `null`.
 
 ## Agent roles
 
-**Agents run unrestricted, with the rights of the account that starts them.**
-Every role gets every built-in tool, no folder is off limits and every tool call
-is approved without asking (`bypassPermissions`), including Claude Code's usual
-last check before deleting a critical path such as the home folder. A role can
-run any command, read, change or delete any file the account can, and reach the
-network. It can also use tools that act beyond this run, such as scheduling
-cloud agents on the owner's claude.ai account or messaging other Claude Code
-sessions. This was the owner's decision (issue #2), also for removing the check
-on critical paths, which the owner confirmed after being told the risk.
+Every caller of `run_role` says whether the role reads the web or comments:
+`reads_web` is required and has no default. It must be true for a role that reads
+web pages or viewer comments, including text collected or pasted by someone else.
 
-For roles that read web pages or comments this means: text there can trick the
-agent (prompt injection), and nothing stops it from then running commands,
-changing files or sending private data out. Telling a role to treat that text as
-data lowers the risk but does not remove it. A role's working folder is where it
-starts, not a boundary. Credentials are left out of its environment, but it can
-still read files that hold them, such as `.env` or Claude Code's sign-in.
+| Role | Tools |
+|---|---|
+| `reads_web=True` | `WebSearch`, `WebFetch`, `Read`, `Grep`, `Glob`: no shell, no writing or editing files, nothing else |
+| `reads_web=False` | every built-in tool |
+
+No role is ever asked for permission: every tool call of either kind is approved
+without asking (`bypassPermissions`). A web role cannot save anything itself. It
+returns its result, and the pipeline saves it.
+
+Claude Code's guard on deleting critical paths, such as the home folder or a drive
+root, is on for every role. It covers only such paths. It is not a general
+protection against deletion.
+
+**What this does not protect against:**
+
+- **A role with a shell has the rights of the account that starts it.** It can
+  run commands, read, change or delete whatever that account can, and reach the
+  network. It can also use tools that act beyond this run, such as scheduling
+  cloud agents on the owner's claude.ai account or messaging other Claude Code
+  sessions.
+- **A web role can still be tricked** by text it reads (prompt injection). It can
+  then read any file the account can, including files that hold credentials, such
+  as `.env` or Claude Code's sign-in, send their content out through a web
+  request, and return a misleading result.
+- **A result from a web role is therefore still untrusted** when it is passed to a
+  role with a shell, which it can trick in turn.
+
+Telling a role to treat what it reads as data lowers the risk but does not remove
+it. A role's working folder is where it starts, not a boundary.
 
 Roles still run without the owner's Claude Code settings, CLAUDE.md files,
-plugins and MCP servers, and only with the claude.ai plan sign-in. Tests use
-`tests/fake_claude.py`, never the real program.
+plugins and MCP servers, and only with the claude.ai plan sign-in. Variables
+that look like credentials are removed from an agent's environment, and from
+the render command's, on a best-effort basis: they are recognised by their names
+and values, so one can slip through. Tests use `tests/fake_claude.py`, never the
+real program.
 
 ## Importing a design
 
@@ -141,6 +175,7 @@ never skipped.
 | Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
 | Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
+| Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
 | Bring the database up to date | `uv run content-factory migrate` |
 | Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |
@@ -160,6 +195,32 @@ Tests run in parallel by default, in at most 4 workers, set by `addopts` under
 workers:
 
 `uv run pytest -n 0 tests/test_init.py::test_help_lists_init`
+
+## The real run
+
+In this order. Run every command from the repo root.
+
+1. In `.env`, set `DATA_DIR`, `ELEVENLABS_API_KEY`, `ELEVENLABS_MONTHLY_CREDITS`
+   and `VOICE_MAX_CREDITS_PER_TAKE`. Write the content policy to
+   `DATA_DIR/policy/content.md`.
+2. Adapt the `v6` design in `DATA_DIR/designs/v6`: its kit must read
+   `public/words.json` as [docs/voice.md](docs/voice.md) describes it. Install
+   the kit's packages and write `render.json`
+   ([docs/measure-episode.md](docs/measure-episode.md#renderjson)). On Windows a
+   bare `bash` can start WSL, so name the full path of the intended program.
+3. `uv run content-factory check-agent`
+4. Make the small first voice request described under "Not yet confirmed by a
+   real request" in [docs/voice.md](docs/voice.md).
+5. Try the render command by hand on a copy of an existing `v6` episode, with the
+   placeholders filled in. It must create `out/<name>.mp4` with sound.
+6. `uv run content-factory measure-episode "<idea>"`. Read the vision and the
+   script before typing `yes`. It buys only when run in an interactive
+   terminal; on Windows, not in Git Bash's own window.
+7. After a pause, a `no`, or a failure whose cause you removed, run the same
+   command again. For an unresolved voice row, run the `voice ... --resend`
+   command it prints first. To start over, move or delete the serial folder.
+8. The report is `DATA_DIR/serials/<slug>/episodes/ep-01/run/report.txt` (and
+   `report.json`); the command prints its path.
 
 ## Dev server
 

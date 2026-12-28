@@ -1,0 +1,94 @@
+"""An episode, its design and where their files are."""
+
+import hashlib
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+_SLUG_WORDS_LENGTH = 32
+
+
+def serial_slug(idea: str) -> str:
+    """The folder name of an idea's serial: the same idea, the same name."""
+    normalised = " ".join(idea.split())
+    digest = hashlib.sha256(normalised.encode(errors="surrogatepass")).hexdigest()
+    words = "-".join(re.findall(r"[a-z0-9]+", normalised.lower()))
+    readable = words[:_SLUG_WORDS_LENGTH].strip("-") or "idea"
+    return f"{readable}-{digest[:10]}"
+
+
+@dataclass(frozen=True)
+class EpisodePaths:
+    data_dir: Path
+    slug: str
+    episode_id: str
+
+    @property
+    def serial(self) -> Path:
+        return self.data_dir / "serials" / self.slug
+
+    @property
+    def episode(self) -> Path:
+        return self.serial / "episodes" / self.episode_id
+
+    @property
+    def run(self) -> Path:
+        return self.episode / "run"
+
+    @property
+    def vision(self) -> Path:
+        return self.serial / "vision.md"
+
+    @property
+    def script(self) -> Path:
+        return self.episode / "script.md"
+
+    @property
+    def lines(self) -> Path:
+        return self.episode / "lines.json"
+
+    @property
+    def public(self) -> Path:
+        return self.episode / "public"
+
+    @property
+    def sfx_cues(self) -> Path:
+        return self.episode / "sfx_cues.json"
+
+    @property
+    def post(self) -> Path:
+        return self.episode / "post.md"
+
+    @property
+    def video(self) -> Path:
+        return self.episode / "out" / "episode.mp4"
+
+    @property
+    def check_folder(self) -> Path:
+        return self.episode / "out" / "check"
+
+    @property
+    def policy(self) -> Path:
+        return self.data_dir / "policy" / "content.md"
+
+    @property
+    def playbook(self) -> Path:
+        return self.data_dir / "memory" / "playbook"
+
+    @property
+    def sound_library(self) -> Path:
+        return self.data_dir / "sfx"
+
+
+@dataclass(frozen=True)
+class Design:
+    folder: Path
+    render_command: tuple[str, ...]
+
+    @property
+    def instructions(self) -> Path:
+        return self.folder / "DESIGN.md"
+
+    @property
+    def kit(self) -> Path:
+        return self.folder / "kit"
