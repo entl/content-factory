@@ -4,8 +4,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from content_factory.agent_run import Outcome, PlanLimit, Success
-from content_factory.production.ports import PlanReached, StepFailed
+from content_factory.agent_run import InvalidResult, Outcome, PlanLimit, Success
+from content_factory.production.ports import (
+    InvalidAgentResult,
+    PlanReached,
+    StepFailed,
+)
 from content_factory.production.roles import Role
 
 
@@ -41,4 +45,7 @@ class ClaudeAgent:
             return outcome.result
         if isinstance(outcome, PlanLimit):
             raise PlanReached(outcome.message, outcome.resets_at, outcome.reset_text)
-        raise StepFailed(f"{role.name}: {outcome.outcome}: {outcome.message}")
+        failure = (
+            InvalidAgentResult if isinstance(outcome, InvalidResult) else StepFailed
+        )
+        raise failure(f"{role.name}: {outcome.outcome}: {outcome.message}")

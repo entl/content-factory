@@ -35,12 +35,19 @@ class DecisionService:
         self._notifiers = Notifiers(notifiers)
 
     def open(self, decision: NewDecision) -> Decision:
+        """A step run opens one decision: asking for it again returns that one."""
         if decision.material is not None:
             material = path_in_data_dir(decision.material, self._data_dir)
             decision = replace(decision, material=material)
         with self._open_store() as store:
-            opened = store.decisions.open(decision)
-        if self._notifiers.new(opened):
+            opened = None
+            if decision.step_run_id is not None:
+                opened = store.decisions.get_for_step_run(decision.step_run_id)
+            if opened is None:
+                opened = store.decisions.open(decision)
+        # One asked before, or already answered, is not announced as new again.
+        unasked = opened.asked_at is None and opened.answer is None
+        if unasked and self._notifiers.new(opened):
             return self._record_asked(opened)
         return opened
 

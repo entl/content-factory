@@ -4,6 +4,7 @@ See docs/spec.md section 6. No pause is stored: it is worked out from the open
 escalations each time, so answering one is enough to resume.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from content_factory.errors import SerialLimitError
@@ -52,24 +53,27 @@ class Serials:
         with self._open_store() as store:
             return _open_serials(store)
 
+    def may_start(self) -> bool:
+        """Whether `start` would accept another serial now."""
+        with self._open_store() as store:
+            return _refusal(_open_serials(store)) is None
+
     def start(
         self,
         slug: str,
         *,
         design_id: str | None = None,
         channel_id: str = DEFAULT_CHANNEL,
+        also: Callable[[Store, Serial], None] | None = None,
     ) -> Serial:
+        """`also` saves what belongs to the start, in the same transaction."""
         with self._open_store() as store:
             # Before the read, so that two starts cannot both find room.
             store.serials.lock_starts()
-            opened = _open_serials(store)
-            if len(opened) >= MAX_OPEN_SERIALS:
-                raise SerialLimitError(f"{len(opened)} serials are already open")
-            if opened and not opened[0].paused:
-                raise SerialLimitError(
-                    f"serial {opened[0].serial.slug} is open and not paused"
-                )
-            return store.serials.add(
+            refusal = _refusal(_open_serials(store))
+            if refusal is not None:
+                raise SerialLimitError(refusal)
+            serial = store.serials.add(
                 NewSerial(
                     slug=slug,
                     status="vision",
@@ -77,6 +81,18 @@ class Serials:
                     channel_id=channel_id,
                 )
             )
+            if also is not None:
+                also(store, serial)
+            return serial
+
+
+def _refusal(opened: list[OpenSerial]) -> str | None:
+    """Why no new serial may start, or None when one may."""
+    if len(opened) >= MAX_OPEN_SERIALS:
+        return f"{len(opened)} serials are already open"
+    if opened and not opened[0].paused:
+        return f"serial {opened[0].serial.slug} is open and not paused"
+    return None
 
 
 def _open_escalations(store: Store, serial_id: int) -> list[Decision]:
