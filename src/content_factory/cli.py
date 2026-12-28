@@ -2,15 +2,30 @@
 
 import argparse
 import io
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from content_factory.data_dir import create_layout
 from content_factory.errors import VoiceError
-from content_factory.settings import DATA_DIR, SettingsError, load_settings
+from content_factory.import_design import ImportRefused, import_design
+from content_factory.settings import (
+    AI_VIDEOS_DIR,
+    DATA_DIR,
+    SettingsError,
+    load_settings,
+)
 from content_factory.video_check import CheckError, check_video
 from content_factory.voice import voice
+
+
+def _design_id(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", value):
+        raise argparse.ArgumentTypeError(
+            "use letters, digits, - and _, starting with a letter or digit"
+        )
+    return value
 
 
 def _init(args: argparse.Namespace) -> int:
@@ -30,6 +45,26 @@ def _voice(args: argparse.Namespace) -> int:
     print(f"Output folder: {result.folder}")
     print(f"Credits used: {result.credits}")
     print(f"Rows reused: {result.reused}")
+    return 0
+
+
+def _import_design(args: argparse.Namespace) -> int:
+    settings = load_settings(DATA_DIR, AI_VIDEOS_DIR)
+    report = import_design(
+        settings[AI_VIDEOS_DIR], settings[DATA_DIR], args.id, args.force
+    )
+    print(f"Instructions copied: {report.instructions}")
+    print(f"Kit files copied: {report.kit}")
+    print(f"Sounds copied: {report.sounds}")
+    for label, paths in (
+        ("Skipped", report.skipped),
+        ("Kept, changed in DATA_DIR", report.kept),
+        ("Missing", report.missing),
+    ):
+        if paths:
+            print(f"{label}:")
+            for path in paths:
+                print(f"  {path}")
     return 0
 
 
@@ -53,6 +88,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="send rows again that may already have been paid for",
     )
     voice_command.set_defaults(run=_voice)
+    importer = commands.add_parser(
+        "import-design", help="copy a design and the sounds from AI_VIDEOS_DIR"
+    )
+    importer.add_argument("id", metavar="<id>", type=_design_id, help="design id")
+    importer.add_argument(
+        "--force", action="store_true", help="overwrite a design changed after import"
+    )
+    importer.set_defaults(run=_import_design)
     check = commands.add_parser("check-video", help="check a rendered episode")
     check.add_argument("episode", type=Path, metavar="episode-folder")
     check.set_defaults(run=_check_video)
@@ -60,7 +103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         return int(args.run(args))
-    except (CheckError, SettingsError, VoiceError) as error:
+    except (CheckError, ImportRefused, SettingsError, VoiceError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except OSError as error:
