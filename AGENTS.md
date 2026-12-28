@@ -174,10 +174,11 @@ The tests need neither Docker nor your database, and never read
 `DATABASE_URL`. `uv sync` installs a real Postgres with the
 `pixeltable-pgserver` dev dependency. The first test that needs it starts it
 (about 10 seconds) with its data in a pytest temp folder, and each test gets a
-new database. It listens on 127.0.0.1 without a password, and is stopped at the
-end, also when the test run is killed. Each test process has its own server
-(`tests/postgres_server.py`). If it cannot start, those tests fail; they are
-never skipped.
+new database, except the tests in `tests/test_storage_rules.py` that expect a
+refusal, which share one. It listens on 127.0.0.1 without a password, and is
+stopped at the end, also when the test run is killed. Each test process has its
+own server (`tests/postgres_server.py`). If it cannot start, those tests fail;
+they are never skipped.
 
 ## Commands
 
@@ -202,6 +203,12 @@ never skipped.
 | Type check helper | `uv run python scripts/typecheck.py` |
 | Test helper | `uv run python scripts/test.py` |
 | Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
+
+Tests run in parallel by default, in at most 4 workers, set by `addopts` under
+`[tool.pytest.ini_options]` in `pyproject.toml`. To run one test without
+workers:
+
+`uv run pytest -n 0 tests/test_init.py::test_help_lists_init`
 
 ## The real run
 

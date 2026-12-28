@@ -17,6 +17,7 @@ dev = [
     "mypy>=2.5.0",
     "pixeltable-pgserver>=0.7.2",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
     "types-jsonschema>=4.26.0.20261224",
 ]
@@ -27,6 +28,12 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Four workers: the factory runs up to three jobs' checks at once, and 3 x 4
+# fits the 12 logical processors of the PC it runs on.
+# Work stealing: an idle worker takes over tests another has not reached, and
+# neighbouring tests stay together, so fewer workers start a Postgres server.
+addopts = "-n 4 --dist worksteal"
+markers = ["kit_folder(name): where the made-up design keeps its kit"]
 
 [tool.ruff]
 include = ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]
