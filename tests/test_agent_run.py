@@ -36,6 +36,7 @@ SCHEMA = {
     "required": ["reply"],
 }
 FIELDS = {
+    "run",
     "started_at",
     "role",
     "attempt",
@@ -114,12 +115,18 @@ def pids(fake: Fake) -> list[int]:
     ]
 
 
+def test_the_record_names_the_run(call: Any, folders: tuple[Path, Path]) -> None:
+    call(run="run-7")
+    assert [record["run"] for record in records(folders)] == ["run-7"]
+
+
 def test_success(call: Any, folders: tuple[Path, Path]) -> None:
     assert call() == Success({"reply": "ok"})
 
     (record,) = records(folders)
     assert record["outcome"] == "success"
     assert record["role"] == "tester"
+    assert record["run"] is None
     assert record["model"] == "haiku"
     assert record["attempt"] == 1
     assert record["usage"] == USAGE

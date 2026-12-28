@@ -5,9 +5,9 @@ The file is only appended to. Use it only while holding `lock`.
 
 import json
 import os
-import sys
 import uuid
 from collections.abc import Iterator
+from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -15,27 +15,19 @@ from pathlib import Path
 
 from content_factory.elevenlabs import BOUGHT, NOT_SENT, REJECTED, UNKNOWN
 from content_factory.errors import VoiceError
-
-if sys.platform == "win32":
-    import msvcrt
-else:
-    import fcntl
+from content_factory.locking import Locked, file_lock
 
 
 @contextmanager
 def lock(folder: Path) -> Iterator[None]:
-    """Hold the only `voice` run of this folder. The OS frees it if we die."""
-    with open(folder / "lock", "ab") as file:
-        try:
-            if sys.platform == "win32":
-                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            raise VoiceError(
-                "another voice run is using this data folder; try again when it ends"
-            ) from None
-        yield
+    """Hold the only `voice` run of this folder."""
+    try:
+        with file_lock(folder / "lock"):
+            yield
+    except Locked:
+        raise VoiceError(
+            "another voice run is using this data folder; try again when it ends"
+        ) from None
 
 
 @dataclass
@@ -45,6 +37,7 @@ class Request:
     estimate: int
     outcome: str = UNKNOWN  # until an outcome is recorded
     credits: int | None = None
+    estimated: bool = True  # until a reported cost is recorded
 
     @property
     def counted(self) -> int:
@@ -90,6 +83,7 @@ class Ledger:
                 raise ValueError("an unknown outcome")
             request.outcome = entry["outcome"]
             request.credits = _count(entry["credits"])
+            request.estimated = entry.get("estimated") is True
             return
         time = datetime.fromisoformat(entry["time"])
         key = entry["key"]
@@ -125,6 +119,7 @@ class Ledger:
         self._append(entry)
         self._requests[number].outcome = outcome
         self._requests[number].credits = credits
+        self._requests[number].estimated = estimated
 
     def month_credits(self) -> int:
         """Credits of the requests sent in the current calendar month, UTC."""
@@ -136,6 +131,14 @@ class Ledger:
             if (time.year, time.month) == month:
                 total += request.counted
         return total
+
+    def requests_since(self, keys: AbstractSet[str], since: datetime) -> list[Request]:
+        """The requests for these keys that were sent at or after `since`."""
+        return [
+            request
+            for request in self._requests.values()
+            if request.key in keys and request.time >= since
+        ]
 
     def bought_credits(self, key: str) -> int | None:
         """What the latest request that bought this key cost."""
