@@ -63,7 +63,7 @@ All values are settings.
 
 ## 4. Storage
 
-Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds ideas, serials, episodes, run status with each finished step's result, the pipeline's position, approvals, escalations, usage, publication records and metrics (see [adr/0005](adr/0005-saver-keeps-the-position-step-runs-decide.md)).
+Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds ideas, serials, episodes, run status with each finished step's result, the pipeline's position, approvals, escalations, usage, publication records and metrics (see [adr/0006](adr/0006-saver-keeps-the-position-step-runs-decide.md)).
 
 ```
 policy/          content policy
