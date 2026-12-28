@@ -2,13 +2,28 @@
 
 import argparse
 import io
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from content_factory.data_dir import create_layout
-from content_factory.settings import DATA_DIR, SettingsError, load_settings
+from content_factory.import_design import ImportRefused, import_design
+from content_factory.settings import (
+    AI_VIDEOS_DIR,
+    DATA_DIR,
+    SettingsError,
+    load_settings,
+)
 from content_factory.video_check import CheckError, check_video
+
+
+def _design_id(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", value):
+        raise argparse.ArgumentTypeError(
+            "use letters, digits, - and _, starting with a letter or digit"
+        )
+    return value
 
 
 def _init(args: argparse.Namespace) -> int:
@@ -23,6 +38,26 @@ def _check_video(args: argparse.Namespace) -> int:
     return 0 if check_video(args.episode) else 1
 
 
+def _import_design(args: argparse.Namespace) -> int:
+    settings = load_settings(DATA_DIR, AI_VIDEOS_DIR)
+    report = import_design(
+        settings[AI_VIDEOS_DIR], settings[DATA_DIR], args.id, args.force
+    )
+    print(f"Instructions copied: {report.instructions}")
+    print(f"Kit files copied: {report.kit}")
+    print(f"Sounds copied: {report.sounds}")
+    for label, paths in (
+        ("Skipped", report.skipped),
+        ("Kept, changed in DATA_DIR", report.kept),
+        ("Missing", report.missing),
+    ):
+        if paths:
+            print(f"{label}:")
+            for path in paths:
+                print(f"  {path}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # Redirected output on Windows cannot encode every character of a path.
     if isinstance(sys.stdout, io.TextIOWrapper):
@@ -32,6 +67,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(required=True, metavar="command")
     init = commands.add_parser("init", help="create the folders in DATA_DIR")
     init.set_defaults(run=_init)
+    importer = commands.add_parser(
+        "import-design", help="copy a design and the sounds from AI_VIDEOS_DIR"
+    )
+    importer.add_argument("id", metavar="<id>", type=_design_id, help="design id")
+    importer.add_argument(
+        "--force", action="store_true", help="overwrite a design changed after import"
+    )
+    importer.set_defaults(run=_import_design)
     check = commands.add_parser("check-video", help="check a rendered episode")
     check.add_argument("episode", type=Path, metavar="episode-folder")
     check.set_defaults(run=_check_video)
@@ -39,7 +82,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         return int(args.run(args))
-    except (CheckError, SettingsError) as error:
+    except (CheckError, ImportRefused, SettingsError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except OSError as error:

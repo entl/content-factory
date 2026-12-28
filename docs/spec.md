@@ -68,7 +68,7 @@ memory/
   suggestions/   waiting for the owner
   lessons/       accepted suggestions
   playbook/      writing and retention rules, adapted from ai-videos
-designs/<id>/    DESIGN.md and the kit
+designs/<id>/    DESIGN.md, and the kit in kit/
 sfx/             sound library with source, licence and "elevenlabs" label
 serials/<slug>/
   vision.md
@@ -165,6 +165,7 @@ If a serial has a published episode, it is finished, and the director may shorte
 ## 7. Designs
 
 - v4, v5 and v6 are copied from the earlier ai-videos project into `DATA_DIR/designs` and adapted, because their instructions stop for approval. The original folder is not changed.
+- `content-factory import-design <id>` does the copying: instructions to `designs/<id>/DESIGN.md`, the kit to `designs/<id>/kit/` and the sound library to `sfx/`. It refuses to overwrite a design changed since its import unless forced, and always keeps changed sounds. It does not adapt the instructions.
 - A new design starts from a design brief and runs as a separate job: specification, kit, demo stills, comparison with references, **owner approval**.
 - A serial cannot start production until its design is ready.
 

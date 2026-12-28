@@ -24,6 +24,28 @@ A `DATA_DIR` that is the repository or anywhere inside it is rejected, also
 when it gets there through `..` or a link. From a worktree, this includes the
 main checkout.
 
+## Importing a design
+
+`uv run content-factory import-design <id> [--force]` copies from the ai-videos
+project in `AI_VIDEOS_DIR` (an absolute path) into `DATA_DIR`:
+
+| From `AI_VIDEOS_DIR` | To `DATA_DIR` |
+|---|---|
+| `styles/<id>/STYLE.md` | `designs/<id>/DESIGN.md` |
+| `_shared/<id>/` | `designs/<id>/kit/` |
+| `.claude/sfx/` | `sfx/` |
+
+It needs `DATA_DIR` and `AI_VIDEOS_DIR` only, never writes to the source and
+never deletes files in `DATA_DIR`. Links are not followed, and installed or
+generated folders such as `node_modules` are skipped.
+
+- If the design was changed in `DATA_DIR` since it was imported, the command
+  stops and writes nothing. `--force` overwrites the changed design files.
+- Changed sounds are always kept, also with `--force`, because every design
+  shares them. To get the original back, delete the sound and import again.
+
+The imported content is private: never commit it or use it as test data.
+
 ## Setup
 
 From a fresh checkout, on Windows (PowerShell) or Linux:
