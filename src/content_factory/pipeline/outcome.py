@@ -10,6 +10,11 @@ from content_factory.storage.records import StepResult
 _REASON_LENGTH = 4000  # it goes into the graph state, which holds only short text
 
 
+def storable(text: str) -> str:
+    """The text without what the database cannot hold: NUL and lone surrogates."""
+    return text.replace("\x00", "").encode(errors="replace").decode()
+
+
 class Verdict(StrEnum):
     DONE = "done"  # passed, approved or made
     REJECTED = "rejected"  # the safety check, the script or the take
@@ -34,7 +39,9 @@ class Outcome:
     post_id: str | None = None  # of a sent draft
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "reason", self.reason[:_REASON_LENGTH])
+        # A reason that cannot be saved would have the step run again and again.
+        reason = storable(self.reason)[:_REASON_LENGTH]
+        object.__setattr__(self, "reason", reason)
 
     @property
     def status(self) -> StepResult:

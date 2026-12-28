@@ -49,7 +49,8 @@ def after_step(position: Position, step: Step, run: Finished) -> Position:
         return ask(Question.FAILURE, f"The step failed: {outcome.reason}")
     if step == "safety_check":
         if outcome.verdict is Verdict.DONE:
-            return _go(position, Node.VISION)
+            # What the safety check was told is not for the director.
+            return replace(position, next=Node.VISION, feedback="")
         return ask(Question.SAFETY, f"The safety check failed: {outcome.reason}")
     if step == "vision":
         position = replace(position, episodes=outcome.episodes, feedback="")

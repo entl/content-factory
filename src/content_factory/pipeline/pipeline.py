@@ -22,6 +22,7 @@ from content_factory.pipeline.outcome import Outcome
 from content_factory.pipeline.ports import (
     Clock,
     Filming,
+    IdeaConflict,
     IdeaInbox,
     Roles,
     Services,
@@ -90,6 +91,16 @@ class Pipeline:
             )
         if not text.strip():
             raise ValueError("the idea is blank")
+        with self._open_store() as store:
+            known = store.ideas.get_by_slug(slug) is not None
+        if known:
+            # Never written again: the file is the only record of the idea's text.
+            if not self._inbox.holds(slug, text):
+                raise IdeaConflict(
+                    f"idea {slug} is already submitted, and its file does not hold "
+                    "this text"
+                )
+            return
         path = self._inbox.save(slug, text)
         with self._open_store() as store:
             if store.ideas.get_by_slug(slug) is not None:

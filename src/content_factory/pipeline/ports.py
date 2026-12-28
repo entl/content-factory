@@ -152,6 +152,10 @@ class IdeaInbox(Protocol):
         """
         ...
 
+    def holds(self, slug: str, text: str) -> bool:
+        """Whether exactly this text is saved as the slug's idea."""
+        ...
+
 
 class Clock(Protocol):
     def __call__(self) -> datetime:

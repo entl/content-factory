@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from content_factory.pipeline import progress
-from content_factory.pipeline.outcome import Outcome, Verdict
+from content_factory.pipeline.outcome import Outcome, Verdict, storable
 from content_factory.pipeline.ports import (
     DesignCatalog,
     DraftState,
@@ -23,13 +23,14 @@ from content_factory.pipeline.ports import (
     VisionBrief,
     VoiceService,
 )
+from content_factory.pipeline.position import Piece
 from content_factory.production.episode import EpisodePaths
 from content_factory.production.ports import InvalidAgentResult
 from content_factory.storage.records import Episode, Idea, Serial, Step
 from content_factory.storage.repositories import Store
 
 MIN_EPISODES, MAX_EPISODES = 3, 5
-_REDOABLE = ("sfx", "animation", "post_production")
+_REDOABLE = (*Piece, "post_production")
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,8 @@ class VisionStep(StepHandler):
                 f"a serial has {MIN_EPISODES} to {MAX_EPISODES} episodes, "
                 f"not {vision.episodes}"
             )
+        if storable(vision.design_id) != vision.design_id:
+            raise InvalidAgentResult("the design's name holds unusable characters")
         return Outcome(episodes=vision.episodes, design_id=vision.design_id)
 
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:

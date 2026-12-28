@@ -283,6 +283,51 @@ def test_an_unexpected_error_escalates_without_its_message(factory: Factory) -> 
     assert "MARKER" not in str(step_runs(factory, "script")[0].result)
 
 
+@pytest.mark.parametrize("unsaveable", ["\x00", "\ud800"])
+def test_a_reason_the_database_cannot_hold_still_escalates(
+    factory: Factory, unsaveable: str
+) -> None:
+    feedback = f"the kit {unsaveable}broke"
+    factory.world.answers["silent_render"] = [RenderResult(False, feedback)] * 3
+    factory.approve_vision()
+
+    assert factory.run() is None
+    reason = only_decision(factory)
+    assert "the kit " in reason and "broke" in reason
+    assert unsaveable not in reason
+
+
+def test_a_design_name_the_database_cannot_hold_is_an_invalid_result(
+    factory: Factory,
+) -> None:
+    factory.world.answers["vision"] = [Vision(3, "v6\x00")]
+    factory.submit()
+
+    assert factory.run() is None
+    assert "design" in only_decision(factory)
+
+
+def test_the_vision_does_not_get_what_was_said_to_the_safety_check(
+    factory: Factory,
+) -> None:
+    factory.world.answers["safety"] = [SafetyResult(False, "a real person")]
+    factory.submit()
+    factory.run()
+    factory.answer("request_changes", "the person is invented")
+    factory.run()
+
+    told = [
+        (each["call"], each["feedback"])
+        for each in factory.world.log.read()
+        if each["call"] in ("safety", "vision")
+    ]
+    assert told == [
+        ("safety", ""),
+        ("safety", "the person is invented"),
+        ("vision", ""),
+    ]
+
+
 def test_a_reason_says_what_each_answer_will_do(factory: Factory) -> None:
     factory.world.answers["write"] = [StepFailed("I cannot go on")]
     factory.approve_vision()
@@ -730,6 +775,20 @@ def test_submitting_an_idea_again_changes_nothing(factory: Factory) -> None:
     with pytest.raises(IdeaConflict):
         pipeline.submit("fox", "another fox")
     assert (ideas / "fox.md").read_text(encoding="utf-8") == "a fox"
+
+
+def test_other_text_is_refused_also_when_the_ideas_file_is_gone(
+    factory: Factory,
+) -> None:
+    pipeline = factory.pipeline()
+    pipeline.submit("fox", "a fox")
+    file = factory.data_dir / "memory" / "ideas" / "fox.md"
+    file.unlink()
+
+    with pytest.raises(IdeaConflict):
+        pipeline.submit("fox", "another fox")
+
+    assert not file.exists()
 
 
 def test_a_file_of_the_owners_is_not_overwritten(factory: Factory) -> None:
