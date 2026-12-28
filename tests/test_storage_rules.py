@@ -169,8 +169,9 @@ def test_every_allowed_value_is_accepted(database: Secret) -> None:
         for status in get_args(records.EpisodeStatus):
             store.episodes.change_status(episode.id, status)
         for step in get_args(records.Step):
-            run = store.step_runs.start(NewStepRun(step=step, round=1))
-        for result in get_args(records.StepResult):
+            store.step_runs.start(NewStepRun(step=step, round=1))
+        for number, result in enumerate(get_args(records.StepResult), start=2):
+            run = store.step_runs.start(NewStepRun(step="idea", round=number))
             store.step_runs.finish(run.id, result)
         for outcome in get_args(records.AgentOutcome):
             store.agent_runs.add(replace(AGENT_RUN, outcome=outcome))

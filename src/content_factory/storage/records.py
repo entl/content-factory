@@ -7,6 +7,7 @@ from typing import Any, Literal
 DEFAULT_CHANNEL = "default"
 
 SerialStatus = Literal["vision", "production", "finished", "dropped"]
+IdeaStatus = Literal["inbox", "started", "dropped"]
 EpisodeStatus = Literal[
     "pending", "production", "approved", "draft_sent", "published", "dropped"
 ]
@@ -54,6 +55,22 @@ class Serial(NewSerial):
 
 
 @dataclass(frozen=True, kw_only=True)
+class NewIdea:
+    slug: str
+    path: str  # relative to DATA_DIR
+    status: IdeaStatus = "inbox"
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class Idea(NewIdea):
+    id: int
+    serial_id: int | None  # once started
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
 class NewEpisode:
     serial_id: int
     number: int
@@ -74,6 +91,7 @@ class NewStepRun:
     round: int
     serial_id: int | None = None
     episode_id: int | None = None
+    idea_id: int | None = None
     channel_id: str = DEFAULT_CHANNEL
 
 
@@ -84,6 +102,8 @@ class StepRun(NewStepRun):
     waiting_reason: str | None
     started_at: datetime
     finished_at: datetime | None
+    result: Any  # what the finished step produced, as JSON
+    waits_until: datetime | None  # when the last wait ends
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -115,6 +135,7 @@ class NewDecision:
     material: str | None = None  # a path relative to DATA_DIR
     serial_id: int | None = None
     episode_id: int | None = None
+    step_run_id: int | None = None  # unique: a step run opens one decision
     channel_id: str = DEFAULT_CHANNEL
 
 

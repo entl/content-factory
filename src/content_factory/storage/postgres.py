@@ -1,16 +1,19 @@
 """The store on Postgres, through psycopg 3."""
 
 import threading
+import time
 from collections.abc import Iterator, Mapping
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, LiteralString
 
 import psycopg
-from psycopg.rows import class_row
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 
 from content_factory.errors import StorageError
@@ -23,9 +26,12 @@ from content_factory.storage.records import (
     Decision,
     Episode,
     EpisodeStatus,
+    Idea,
+    IdeaStatus,
     NewAgentRun,
     NewDecision,
     NewEpisode,
+    NewIdea,
     NewPublication,
     NewSerial,
     NewStepRun,
@@ -41,8 +47,10 @@ from content_factory.storage.records import (
 from content_factory.storage.repositories import Store
 
 _CONNECT_SECONDS = 10
-# Any number nothing else in this database locks.
+# Any numbers nothing else in this database locks.
 _SERIAL_STARTS_LOCK = 4_021_000_002
+_SAVER_SETUP_LOCK = 4_021_000_003
+_NOT_MIGRATED = "the database is not migrated; run `uv run content-factory migrate`"
 
 _Connection = psycopg.Connection[Any]
 _Params = Mapping[str, object]
@@ -157,6 +165,11 @@ class _Serials(_Table):
         # Released by the database at commit or rollback.
         self._run("SELECT pg_advisory_xact_lock(%(key)s)", {"key": _SERIAL_STARTS_LOCK})
 
+    def get(self, serial_id: int) -> Serial | None:
+        return self._first(
+            Serial, "SELECT * FROM serials WHERE id = %(id)s", {"id": serial_id}
+        )
+
     def get_by_slug(self, slug: str) -> Serial | None:
         return self._first(
             Serial, "SELECT * FROM serials WHERE slug = %(slug)s", {"slug": slug}
@@ -181,6 +194,47 @@ class _Serials(_Table):
             "updated_at = statement_timestamp() WHERE id = %(id)s RETURNING *",
             {"id": serial_id, "design_id": design_id},
             f"there is no serial {serial_id}",
+        )
+
+
+class _Ideas(_Table):
+    def add(self, idea: NewIdea) -> Idea:
+        return self._one(
+            Idea,
+            "INSERT INTO ideas (channel_id, slug, path, status) "
+            "VALUES (%(channel_id)s, %(slug)s, %(path)s, %(status)s) RETURNING *",
+            vars(idea),
+        )
+
+    def get(self, idea_id: int) -> Idea | None:
+        return self._first(
+            Idea, "SELECT * FROM ideas WHERE id = %(id)s", {"id": idea_id}
+        )
+
+    def get_by_slug(self, slug: str) -> Idea | None:
+        return self._first(
+            Idea, "SELECT * FROM ideas WHERE slug = %(slug)s", {"slug": slug}
+        )
+
+    def list_all(self) -> list[Idea]:
+        return self._fetch(Idea, "SELECT * FROM ideas ORDER BY id", {})
+
+    def link_serial(self, idea_id: int, serial_id: int) -> Idea:
+        return self._one(
+            Idea,
+            "UPDATE ideas SET serial_id = %(serial_id)s, status = 'started', "
+            "updated_at = statement_timestamp() WHERE id = %(id)s RETURNING *",
+            {"id": idea_id, "serial_id": serial_id},
+            f"there is no idea {idea_id}",
+        )
+
+    def change_status(self, idea_id: int, status: IdeaStatus) -> Idea:
+        return self._one(
+            Idea,
+            "UPDATE ideas SET status = %(status)s, "
+            "updated_at = statement_timestamp() WHERE id = %(id)s RETURNING *",
+            {"id": idea_id, "status": status},
+            f"there is no idea {idea_id}",
         )
 
 
@@ -219,43 +273,76 @@ class _Episodes(_Table):
         )
 
 
+@dataclass(frozen=True)
+class _Until:
+    until: datetime | None
+
+
 class _StepRuns(_Table):
     def start(self, run: NewStepRun) -> StepRun:
         return self._one(
             StepRun,
             "INSERT INTO step_runs "
-            "(channel_id, serial_id, episode_id, step, round, status) "
-            "VALUES (%(channel_id)s, %(serial_id)s, %(episode_id)s, %(step)s, "
-            "%(round)s, 'running') RETURNING *",
+            "(channel_id, serial_id, episode_id, idea_id, step, round, status) "
+            "VALUES (%(channel_id)s, %(serial_id)s, %(episode_id)s, %(idea_id)s, "
+            "%(step)s, %(round)s, 'running') RETURNING *",
             vars(run),
         )
 
-    def mark_waiting(self, step_run_id: int, reason: str) -> StepRun:
-        return self._one(
+    def find(self, run: NewStepRun) -> StepRun | None:
+        return self._first(
             StepRun,
-            "UPDATE step_runs SET status = 'waiting', waiting_reason = %(reason)s "
-            "WHERE id = %(id)s RETURNING *",
-            {"id": step_run_id, "reason": reason},
-            f"there is no step run {step_run_id}",
+            "SELECT * FROM step_runs WHERE step = %(step)s AND round = %(round)s "
+            "AND idea_id IS NOT DISTINCT FROM %(idea_id)s "
+            "AND serial_id IS NOT DISTINCT FROM %(serial_id)s "
+            "AND episode_id IS NOT DISTINCT FROM %(episode_id)s",
+            vars(run),
+        )
+
+    def mark_waiting(
+        self, step_run_id: int, reason: str, until: datetime | None = None
+    ) -> StepRun:
+        return self._change(
+            step_run_id,
+            "UPDATE step_runs SET status = 'waiting', waiting_reason = %(reason)s, "
+            "waits_until = %(until)s WHERE id = %(id)s "
+            "AND finished_at IS NULL RETURNING *",
+            {"reason": reason, "until": until},
         )
 
     def resume(self, step_run_id: int) -> StepRun:
-        return self._one(
-            StepRun,
+        return self._change(
+            step_run_id,
             "UPDATE step_runs SET status = 'running', waiting_reason = NULL "
-            "WHERE id = %(id)s RETURNING *",
-            {"id": step_run_id},
-            f"there is no step run {step_run_id}",
+            "WHERE id = %(id)s AND finished_at IS NULL RETURNING *",
+            {},
         )
 
-    def finish(self, step_run_id: int, result: StepResult) -> StepRun:
+    def finish(
+        self, step_run_id: int, status: StepResult, result: object = None
+    ) -> StepRun:
+        return self._change(
+            step_run_id,
+            "UPDATE step_runs SET status = %(status)s, result = %(result)s, "
+            "waiting_reason = NULL, finished_at = statement_timestamp() "
+            "WHERE id = %(id)s AND finished_at IS NULL RETURNING *",
+            {"status": status, "result": _json(result)},
+        )
+
+    def _change(
+        self, step_run_id: int, query: LiteralString, params: _Params
+    ) -> StepRun:
         return self._one(
             StepRun,
-            "UPDATE step_runs SET status = %(result)s, waiting_reason = NULL, "
-            "finished_at = statement_timestamp() WHERE id = %(id)s RETURNING *",
-            {"id": step_run_id, "result": result},
-            f"there is no step run {step_run_id}",
+            query,
+            {"id": step_run_id, **params},
+            f"there is no step run {step_run_id} that is not finished",
         )
+
+    def latest_wait(self) -> datetime | None:
+        return self._one(
+            _Until, "SELECT max(waits_until) AS until FROM step_runs", {}
+        ).until
 
     def list_for_serial(self, serial_id: int) -> list[StepRun]:
         return self._fetch(
@@ -311,9 +398,10 @@ class _Decisions(_Table):
         return self._one(
             Decision,
             "INSERT INTO decisions "
-            "(channel_id, serial_id, episode_id, kind, subject, reason, material) "
-            "VALUES (%(channel_id)s, %(serial_id)s, %(episode_id)s, %(kind)s, "
-            "%(subject)s, %(reason)s, %(material)s) RETURNING *",
+            "(channel_id, serial_id, episode_id, step_run_id, kind, subject, reason, "
+            "material) VALUES (%(channel_id)s, %(serial_id)s, %(episode_id)s, "
+            "%(step_run_id)s, %(kind)s, %(subject)s, %(reason)s, %(material)s) "
+            "RETURNING *",
             vars(decision),
         )
 
@@ -322,6 +410,13 @@ class _Decisions(_Table):
             Decision,
             "SELECT * FROM decisions WHERE id = %(id)s",
             {"id": decision_id},
+        )
+
+    def get_for_step_run(self, step_run_id: int) -> Decision | None:
+        return self._first(
+            Decision,
+            "SELECT * FROM decisions WHERE step_run_id = %(step_run_id)s",
+            {"step_run_id": step_run_id},
         )
 
     def list_open(self) -> list[Decision]:
@@ -467,6 +562,7 @@ class _Publications(_Table):
 class _PostgresStore:
     def __init__(self, connection: _Connection) -> None:
         self.serials = _Serials(connection)
+        self.ideas = _Ideas(connection)
         self.episodes = _Episodes(connection)
         self.step_runs = _StepRuns(connection)
         self.agent_runs = _AgentRuns(connection)
@@ -480,14 +576,66 @@ def open_store(address: Secret) -> Iterator[Store]:
     """All repositories in one transaction, on a database that is migrated."""
     with _transaction(address) as connection:
         if migrator.pending(connection, migrator.read_migrations(migrator.MIGRATIONS)):
-            raise StorageError(
-                "the database is not migrated; run `uv run content-factory migrate`"
-            )
+            raise StorageError(_NOT_MIGRATED)
         yield _PostgresStore(connection)
 
 
 def migrate(address: Secret, folder: Path = migrator.MIGRATIONS) -> list[str]:
-    """Apply the pending migrations and return their names."""
+    """Apply the pending migrations and return their names.
+
+    Also creates or updates the tables of the pipeline's checkpoint saver.
+    """
     migrations = migrator.read_migrations(folder)
     with _transaction(address) as connection:
-        return migrator.apply(connection, migrations)
+        applied = migrator.apply(connection, migrations)
+    _set_up_saver(address)
+    return applied
+
+
+@contextmanager
+def _saver_connection(address: Secret) -> Iterator[_Connection]:
+    """A connection the way the checkpoint saver needs it: no transaction of ours."""
+    connection = _connect(address)
+    try:
+        connection.row_factory = dict_row
+        connection.prepare_threshold = 0
+        yield connection
+    except psycopg.Error as error:
+        raise _storage_error(error) from None
+    finally:
+        connection.close()
+
+
+def _set_up_saver(address: Secret) -> None:
+    # The saver builds indexes concurrently, which no transaction may surround.
+    with _saver_connection(address) as connection:
+        # Asked again and again rather than waited for: the index builder waits
+        # for every running statement, so a waiting one would deadlock with it.
+        while not _try_lock(connection, _SAVER_SETUP_LOCK):
+            time.sleep(0.1)
+        PostgresSaver(connection).setup()
+
+
+def _try_lock(connection: _Connection, key: int) -> bool:
+    """A lock held until the connection closes."""
+    row = connection.execute(
+        "SELECT pg_try_advisory_lock(%s) AS locked", [key]
+    ).fetchone()
+    return bool(row and row["locked"])
+
+
+@contextmanager
+def open_saver(address: Secret) -> Iterator[BaseCheckpointSaver[str]]:
+    """The pipeline's checkpoint saver, on tables that `migrate` has set up."""
+    with _saver_connection(address) as connection:
+        row = connection.execute(
+            "SELECT to_regclass('checkpoint_migrations') IS NOT NULL AS found"
+        ).fetchone()
+        if row and row["found"]:
+            row = connection.execute(
+                "SELECT count(*) = %s AS found FROM checkpoint_migrations",
+                [len(PostgresSaver.MIGRATIONS)],
+            ).fetchone()
+        if not (row and row["found"]):
+            raise StorageError(_NOT_MIGRATED)
+        yield PostgresSaver(connection)

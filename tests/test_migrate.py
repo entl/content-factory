@@ -9,7 +9,7 @@ from content_factory.cli import main
 from content_factory.errors import StorageError
 from content_factory.settings import Secret
 from content_factory.storage import migrator
-from content_factory.storage.postgres import migrate, open_store
+from content_factory.storage.postgres import migrate, open_saver, open_store
 from content_factory.storage.records import NewSerial
 
 TABLES = {
@@ -20,6 +20,14 @@ TABLES = {
     "decisions",
     "usage",
     "publications",
+    "ideas",
+}
+# Created by the pipeline's checkpoint saver, not by a numbered file.
+SAVER_TABLES = {
+    "checkpoints",
+    "checkpoint_blobs",
+    "checkpoint_writes",
+    "checkpoint_migrations",
 }
 ALL = [each.name for each in migrator.read_migrations(migrator.MIGRATIONS)]
 
@@ -48,7 +56,7 @@ def test_migrate_creates_the_tables_and_then_changes_nothing(
 
     assert main(["migrate"]) == 0
     assert capsys.readouterr().out == "".join(f"Applied: {name}\n" for name in ALL)
-    assert tables(empty_database) == TABLES | {"schema_migrations"}
+    assert tables(empty_database) == TABLES | SAVER_TABLES | {"schema_migrations"}
 
     with open_store(empty_database) as store:
         added = store.serials.add(NewSerial(slug="kept", status="vision"))
@@ -59,6 +67,35 @@ def test_migrate_creates_the_tables_and_then_changes_nothing(
     assert versions(empty_database) == applied
     with open_store(empty_database) as store:
         assert store.serials.list_all() == [added]
+
+
+def test_an_older_database_gets_what_the_pipeline_needs(
+    empty_database: Secret,
+) -> None:
+    older = migrator.read_migrations(migrator.MIGRATIONS)[:2]
+    with psycopg.connect(empty_database.get_secret_value()) as connection:
+        migrator.apply(connection, older)
+
+    assert migrate(empty_database) == ALL[2:]
+    assert tables(empty_database) == TABLES | SAVER_TABLES | {"schema_migrations"}
+    applied = versions(empty_database)
+    assert migrate(empty_database) == []
+    assert versions(empty_database) == applied
+    with open_saver(empty_database):
+        pass
+
+
+def test_without_the_savers_tables_the_error_names_the_command(
+    empty_database: Secret,
+) -> None:
+    with psycopg.connect(empty_database.get_secret_value()) as connection:
+        migrator.apply(connection, migrator.read_migrations(migrator.MIGRATIONS))
+
+    with (
+        pytest.raises(StorageError, match="content-factory migrate"),
+        open_saver(empty_database),
+    ):
+        pass
 
 
 def test_a_failing_migration_leaves_nothing_of_the_pending_ones(
@@ -79,7 +116,7 @@ def test_a_failing_migration_leaves_nothing_of_the_pending_ones(
     applied = versions(empty_database)
     with pytest.raises(StorageError):
         migrate(empty_database, folder)
-    assert tables(empty_database) == TABLES | {"schema_migrations"}
+    assert tables(empty_database) == TABLES | SAVER_TABLES | {"schema_migrations"}
     assert versions(empty_database) == applied
 
 
