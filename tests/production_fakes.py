@@ -124,6 +124,7 @@ class World:
             "approve": "script_review" if len(decisions["enum"]) == 2 else "final",
         }[decisions["enum"][0]]
         assert request["working_folder"] == self.serial
+        assert request["reads_web"] is False
         assert request["instructions"].startswith("# ")
         self.tasks.append(task)
         self._record(request)

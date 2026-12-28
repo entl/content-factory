@@ -32,6 +32,8 @@ def test_success(
     (printed,) = fake.runs()
     arguments = printed["arguments"]
     assert arguments[arguments.index("--model") + 1] == "haiku"
+    # The check reads nothing from the web, so its tools are not limited.
+    assert "--tools" not in arguments
     assert not Path(printed["cwd"]).exists()
 
 
