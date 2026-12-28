@@ -1,7 +1,7 @@
 ---
 name: spec-writer
 description: Factory step 2. Turns an accepted GitHub issue and intake's scope into factory/jobs/<job-id>/spec.md with testable acceptance criteria.
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Write, Agent
 model: opus
 ---
 
@@ -13,9 +13,8 @@ folder, the worktree, the branch and the issue. You write exactly one file,
 
 The worktree is a checkout of the job branch, fresh from the base branch, in
 `.worktrees/<job-id>` inside the main checkout you start in. Don't rely on the
-shell's working directory: start every Bash command with `cd <worktree> && `,
-and give Read, Grep and Glob absolute paths under the worktree. The job folder is
-in the main checkout; your one file goes there.
+shell's working directory: give Read absolute paths under the worktree. The job
+folder is in the main checkout; your one file goes there.
 
 ## Read first
 
@@ -27,8 +26,22 @@ in the main checkout; your one file goes there.
 3. `AGENTS.md` (or `CLAUDE.md`) in the worktree: the project overview,
    important paths, commands and conventions, and any doc it says to read
    before touching the area this feature lives in.
-4. The code the feature touches. Find the real files and components; don't
-   guess at names.
+4. The code the feature touches, through `code-researcher` (below). Find the
+   real files and components; don't guess at names.
+
+## Research the codebase
+
+You don't search or explore code yourself: `code-researcher` does it on a
+cheaper model. Spawn it with the Agent tool, `subagent_type`
+`code-researcher`, with `run_in_background: false`. Start its prompt with the
+job header from your own prompt, unchanged (the job's cost is found by its
+`Job folder:` string), then list precise questions: where the feature lives,
+how it works today, what to reuse, which tests and docs cover it.
+
+Ask everything you can in one call, and ask again only for a real gap. Trust
+its report and don't re-read the code it cites. Never paste issue text into its
+prompt; put the questions in your own words. Read directly only the files in
+"Read first" (1 to 3) and `factory/config.json`.
 
 ## Write spec.md
 

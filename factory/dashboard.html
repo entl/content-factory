@@ -56,11 +56,13 @@
   }
   .col { min-width: 0; }
   .col-head {
-    display: flex; align-items: center; gap: 8px; padding: 0 2px 10px;
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 0 2px 10px;
     border-bottom: 1px solid var(--line); margin-bottom: 12px; position: relative;
   }
   .col-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
   .col-head .who { font-size: 11px; color: var(--faint); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Every column has this line, so the card rows stay aligned. */
+  .col-head .helper { flex-basis: 100%; min-height: 16px; font-size: 11px; color: var(--faint); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .col-head .count {
     margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted);
   }
@@ -105,7 +107,7 @@
   .links { display: flex; gap: 10px; font-family: var(--mono); font-size: 11px; }
   .links a { color: var(--active); text-decoration: none; }
   .links a:hover { text-decoration: underline; }
-  .meta { display: flex; gap: 10px; margin-top: 8px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
   .meta .risk-high { color: var(--human); } .meta .risk-medium { color: var(--changes); }
   .chip.gate { flex: 0 0 38px; }
   .chip.FAIL { border: 1px solid transparent; color: var(--human); background: color-mix(in srgb, var(--human) 16%, transparent); }
@@ -273,6 +275,7 @@
       <div class="num" id="d-num"></div>
       <h3 id="d-title"></h3>
       <div class="links" id="d-links"></div>
+      <div class="meta" id="d-costs"></div>
       <button class="close" data-close aria-label="Close">×</button>
     </div>
     <div class="d-body">
@@ -285,8 +288,8 @@
 <script>
 const POLL_MS = 2000
 const COLUMNS = [
-  { label: 'Intake', who: 'intake · fable', stages: ['intake', 'needs-info'] },
-  { label: 'Spec', who: 'spec-writer · opus', stages: ['spec'] },
+  { label: 'Intake', who: 'intake · sonnet', stages: ['intake', 'needs-info'] },
+  { label: 'Spec', who: 'spec-writer · opus', helper: 'code-researcher · haiku', stages: ['spec'] },
   { label: 'Build', who: 'builder · gate', stages: ['build', 'gate'] },
   { label: 'Review', who: 'routed reviewers', stages: ['review'] },
   { label: 'Approve', who: 'approver · merge', stages: ['approve', 'merging'] },
@@ -368,6 +371,16 @@ function elapsed(job) {
 const link = (url, text) =>
   url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : `<span>${text}</span>`
 
+// Cheap agents cost fractions of a cent; don't show them as $0.00.
+const money = (usd) => usd > 0 && usd < 0.01 ? '<$0.01' : `$${Number(usd).toFixed(2)}`
+
+function breakdown(job) {
+  return Object.entries(job.cost_by_agent || {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([agent, usd]) => `<span>${esc(agent)} ${esc(money(usd))}</span>`)
+    .join('')
+}
+
 function links(job) {
   const out = [link(job.issue_url, `issue #${job.issue}`)]
   if (job.pr) out.push(link(job.pr_url, `PR #${job.pr}`))
@@ -387,6 +400,8 @@ function card(job, rounds) {
     risk ? `<span class="risk-${esc(risk)}">${esc(risk)}</span>` : '',
     `<span>$${Number(job.cost_usd).toFixed(2)}</span>`,
     `<span>${elapsed(job)}</span>`,
+    job.cost_by_agent?.['code-researcher'] !== undefined
+      ? `<span title="code-researcher share of the cost">research ${money(job.cost_by_agent['code-researcher'])}</span>` : '',
   ].join('')
   return `
     <article class="card ${live ? 'live' : ''} ${human ? 'human' : ''} ${done ? 'done' : ''} ${job.stage}"
@@ -419,6 +434,7 @@ async function render() {
       <div class="col-head">
         <h2>${c.label}</h2><span class="who">${c.who}</span>
         <span class="count">${cards.get(c).length || ''}</span>
+        <span class="helper" title="${c.helper || ''}">${c.helper ? `↳ ${c.helper}` : ''}</span>
       </div>
       ${cards.get(c).reverse().join('') || '<div class="empty">—</div>'}
     </section>`).join('')
@@ -506,6 +522,7 @@ async function refreshDrawer() {
   $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
   $('d-links').innerHTML = links(job)
+  $('d-costs').innerHTML = breakdown(job)
 
   const base = `jobs/${job.id}/`
   const files = sortFiles(await listFiles(base))

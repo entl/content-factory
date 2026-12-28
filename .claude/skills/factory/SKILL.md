@@ -21,11 +21,11 @@ tell the user; never work around it.
 ## The pipeline
 
 ```
-intake (fable)     → ACCEPT (scope possibly changed) | NEEDS-INFO | REJECT, posted as an issue comment
+intake (sonnet)    → ACCEPT (scope possibly changed) | NEEDS-INFO | REJECT, posted as an issue comment
 route (script)     → reviewers + models from risk/surfaces via config.json
 worktree           → factory/<job-id> from origin/<base>
-spec-writer (opus) → spec.md
-builder (opus)     → commits; the first push opens a draft PR "Closes #<n>"
+spec-writer (opus) → spec.md (code-researcher (haiku) reads the code for it)
+builder (sonnet)   → commits; the first push opens a draft PR "Closes #<n>"
 gate (script)      → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routed) → parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
 approver (opus)    → APPROVE: sync origin/<base>, gate, gh pr merge
@@ -70,7 +70,8 @@ Spawn every agent with the Agent tool, in the background, with
 `subagent_type` set to the agent's name. Pass `model` from `job.json`
 `agents` for the reviewers, and never for intake, spec-writer, builder or
 approver: their frontmatter sets it. Each agent replies with one line;
-you are notified when it finishes, and you advance that job then. While agents
+you are notified when it finishes, and you advance that job then. The one agent you
+don't spawn is `code-researcher`: `spec-writer` calls it itself. While agents
 run, don't poll and don't wait: end your turn with a one-line status.
 
 Every prompt starts with the job's header, built from `job.json`:
