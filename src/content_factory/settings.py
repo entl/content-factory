@@ -42,10 +42,40 @@ class Variable[T]:
     parse: Callable[[str], T]
 
 
-def _absolute_path(value: str) -> Path:
+def _repository_roots() -> list[Path]:
+    """The checkout this code runs from and, for a worktree, the main checkout."""
+    for root in Path(__file__).resolve().parents:
+        dot_git = root / ".git"
+        if dot_git.is_dir():
+            return [root]
+        if dot_git.is_file():
+            # A worktree has `gitdir: <main checkout>/.git/worktrees/<name>`.
+            line = dot_git.read_text(encoding="utf-8").strip()
+            git_dir = (root / line.removeprefix("gitdir: ")).resolve()
+            common = git_dir.parent.parent
+            if git_dir.parent.name == "worktrees" and common.name == ".git":
+                return [root, common.parent]
+            return [root]
+    return []
+
+
+def _is_within(path: Path, root: Path) -> bool:
+    # By file identity: letter case and `\\?\` do not change which folder it is.
+    return any(part.exists() and part.samefile(root) for part in (path, *path.parents))
+
+
+def _data_dir(value: str) -> Path:
     path = Path(value)
     if not path.is_absolute():
         raise ValueError("an absolute path")
+    try:
+        # Follows `..` and links, so folders are created where the check looked.
+        path = path.resolve()
+        inside = any(_is_within(path, root) for root in _repository_roots())
+    except (OSError, RuntimeError, ValueError):  # RuntimeError: a symlink loop
+        raise ValueError("a path that can be resolved") from None
+    if inside:
+        raise ValueError("a folder outside the repository")
     return path
 
 
@@ -56,7 +86,7 @@ def _count(value: str) -> int:
     return int(digits)
 
 
-DATA_DIR = Variable("DATA_DIR", _absolute_path)
+DATA_DIR = Variable("DATA_DIR", _data_dir)
 DATABASE_URL = Variable("DATABASE_URL", Secret)
 ELEVENLABS_MONTHLY_CREDITS = Variable("ELEVENLABS_MONTHLY_CREDITS", _count)
 VOICE_MAX_CREDITS_PER_TAKE = Variable("VOICE_MAX_CREDITS_PER_TAKE", _count)
