@@ -39,7 +39,8 @@ last check before deleting a critical path such as the home folder. A role can
 run any command, read, change or delete any file the account can, and reach the
 network. It can also use tools that act beyond this run, such as scheduling
 cloud agents on the owner's claude.ai account or messaging other Claude Code
-sessions. This was the owner's decision (issue #2).
+sessions. This was the owner's decision (issue #2), also for removing the check
+on critical paths, which the owner confirmed after being told the risk.
 
 For roles that read web pages or comments this means: text there can trick the
 agent (prompt injection), and nothing stops it from then running commands,
