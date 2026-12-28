@@ -1,7 +1,7 @@
 """A real Postgres for the tests, from the `pixeltable-pgserver` dev dependency.
 
 Each test process runs its own server on its own data folder and port, so
-parallel workers and parallel jobs share nothing.
+parallel jobs share nothing.
 """
 
 import os

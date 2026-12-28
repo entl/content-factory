@@ -204,11 +204,9 @@ they are never skipped.
 | Test helper | `uv run python scripts/test.py` |
 | Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
 
-Tests run in parallel by default, in at most 4 workers, set by `addopts` under
-`[tool.pytest.ini_options]` in `pyproject.toml`. To run one test without
-workers:
+To run one test:
 
-`uv run pytest -n 0 tests/test_init.py::test_help_lists_init`
+`uv run pytest tests/test_init.py::test_help_lists_init`
 
 ## The real run
 
