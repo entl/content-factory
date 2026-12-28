@@ -13,6 +13,7 @@ from typing import Any, LiteralString
 import psycopg
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 
@@ -638,4 +639,7 @@ def open_saver(address: Secret) -> Iterator[BaseCheckpointSaver[str]]:
             ).fetchone()
         if not (row and row["found"]):
             raise StorageError(_NOT_MIGRATED)
-        yield PostgresSaver(connection)
+        # The default would call any function a stored row names. The pipeline
+        # saves plain JSON values only, so nothing has to be let through.
+        serde = JsonPlusSerializer(allowed_msgpack_modules=None)
+        yield PostgresSaver(connection, serde=serde)

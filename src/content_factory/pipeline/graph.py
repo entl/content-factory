@@ -1,15 +1,17 @@
 """The LangGraph state machine: one thread per idea, its position the state.
 
 Every node is one step (SFX and animation share one), and the edge after it goes
-to the node the new position names. Invoked with `interrupt_after="*"`, the
-graph runs one node and saves where it stands.
+to the node the new position names. `Threads` is how the rest of the pipeline
+reads and moves it.
 """
 
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from functools import partial
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -58,8 +60,11 @@ def nodes(executor: StepExecutor, desk: Desk) -> Mapping[Node, Advance]:
     def media(position: Position) -> Position:
         # Both at once, and both finish, whatever becomes of the other.
         with ThreadPoolExecutor(max_workers=len(position.redo)) as pool:
+            # Each in a copy of this context, which is what keeps tracing off.
             running = {
-                piece: pool.submit(executor.execute, piece.value, position)
+                piece: pool.submit(
+                    copy_context().run, executor.execute, piece.value, position
+                )
                 for piece in position.redo
             }
         return rules.after_media(
@@ -92,6 +97,37 @@ def build(advances: Mapping[Node, Advance], saver: BaseCheckpointSaver[str]) -> 
         graph.add_conditional_edges(str(node), route, targets)
     graph.add_conditional_edges(START, route, targets)
     return graph.compile(checkpointer=saver)
+
+
+class Threads:
+    """The graph's threads, one per idea."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+
+    def position(self, idea_id: int) -> Position | None:
+        """Where the idea's thread stands, or None before anything was saved."""
+        saved = self._graph.get_state(_config(idea_id)).values
+        return Position.from_state(saved) if saved else None
+
+    def advance(self, position: Position) -> None:
+        """Run one node of the idea's thread and save the position it leads to.
+
+        `position` is where a thread starts that has saved nothing yet.
+        """
+        start = None
+        if self.position(position.idea_id) is None:
+            start = cast(PipelineState, position.to_state())
+        self._graph.invoke(
+            start,
+            _config(position.idea_id),
+            interrupt_after="*",
+            durability="sync",
+        )
+
+
+def _config(idea_id: int) -> RunnableConfig:
+    return {"configurable": {"thread_id": f"idea-{idea_id}"}}
 
 
 def _run(advance: Advance, state: PipelineState) -> dict[str, Any]:

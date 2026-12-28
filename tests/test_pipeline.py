@@ -8,10 +8,16 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import ormsgpack
 import psycopg
 import pytest
 from fakes import Fake, result, run
+from langgraph.checkpoint.serde.jsonplus import (
+    EXT_CONSTRUCTOR_SINGLE_ARG,
+    JsonPlusSerializer,
+)
 from langsmith import utils as langsmith_utils
+from langsmith.utils import tracing_is_enabled
 from pipeline_fakes import START, Factory, FakeRoles
 
 from content_factory import agent_run
@@ -825,6 +831,15 @@ def test_nothing_is_traced(factory: Factory, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     monkeypatch.setenv("LANGSMITH_API_KEY", "dummy-key")
     langsmith_utils.get_env_var.cache_clear()  # type: ignore[attr-defined]
+    # Asked inside every fake call, also in the threads of SFX and animation.
+    traced: dict[str, bool] = {}
+
+    def note(event: str, episode: str) -> None:
+        if event.startswith("start:"):
+            name = event.removeprefix("start:")
+            traced[name] = traced.get(name, False) or bool(tracing_is_enabled())
+
+    factory.world.hook = note
     try:
         factory.approve_vision()
         factory.run()
@@ -837,4 +852,29 @@ def test_nothing_is_traced(factory: Factory, monkeypatch: pytest.MonkeyPatch) ->
         langsmith_utils.get_env_var.cache_clear()  # type: ignore[attr-defined]
 
     assert factory.statuses() == DONE
+    assert {"sfx", "animate", "silent_render", "silent_check"} <= set(traced)
+    assert [name for name, on in traced.items() if on] == []
     assert requests == []
+
+
+def test_a_planted_checkpoint_runs_no_code(factory: Factory, tmp_path: Path) -> None:
+    factory.submit()
+    factory.run()
+    marker = tmp_path / "executed"
+    # A stored value that says: call os.mkdir with this path.
+    call = ormsgpack.packb(("os", "mkdir", str(marker)))
+    payload = ormsgpack.packb(ormsgpack.Ext(EXT_CONSTRUCTOR_SINGLE_ARG, call))
+    permissive = JsonPlusSerializer(allowed_msgpack_modules=True)
+    permissive.loads_typed(("msgpack", payload))
+    assert marker.is_dir(), "the payload does nothing, so the test proves nothing"
+    marker.rmdir()
+    with psycopg.connect(factory.database.get_secret_value()) as connection:
+        planted = connection.execute(
+            "UPDATE checkpoint_blobs SET type = 'msgpack', blob = %s", [payload]
+        ).rowcount
+    assert planted > 0
+
+    with open_saver(factory.database) as saver:
+        assert list(saver.list(None))
+
+    assert not marker.exists()

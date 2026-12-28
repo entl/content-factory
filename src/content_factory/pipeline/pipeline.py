@@ -126,7 +126,7 @@ class Pipeline:
         ):
             advances = graph.nodes(self._executor, self._desk)
             return Scheduler(
-                graph=graph.build(advances, saver),
+                saved=graph.Threads(graph.build(advances, saver)),
                 open_store=self._open_store,
                 serials=self._serials,
                 journal=self._journal,

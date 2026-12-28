@@ -3,13 +3,10 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import cast
-
-from langchain_core.runnables import RunnableConfig
 
 from content_factory.pipeline.choice import Candidate, Level, choose
 from content_factory.pipeline.desk import Desk
-from content_factory.pipeline.graph import Graph, PipelineState
+from content_factory.pipeline.graph import Threads
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import Clock
 from content_factory.pipeline.position import Node, Position
@@ -27,21 +24,20 @@ class _Thread:
     idea: Idea
     serial: Serial | None
     position: Position
-    started: bool  # False: the graph has saved nothing yet
 
 
 class Scheduler:
     def __init__(
         self,
         *,
-        graph: Graph,
+        saved: Threads,
         open_store: OpenStore,
         serials: Serials,
         journal: Journal,
         desk: Desk,
         clock: Clock,
     ) -> None:
-        self._graph = graph
+        self._saved = saved
         self._open_store = open_store
         self._serials = serials
         self._journal = journal
@@ -54,7 +50,7 @@ class Scheduler:
             threads = list(self._threads())
             due = next((each for each in threads if self._is_paperwork(each)), None)
             if due is not None:
-                self._advance(due)
+                self._saved.advance(due.position)
                 continue
             plan_wait = self._journal.plan_wait(self._clock())
             eligible = {
@@ -72,7 +68,7 @@ class Scheduler:
             )
             if chosen is None:
                 return plan_wait if eligible else None
-            self._advance(eligible[chosen.idea_id][0])
+            self._saved.advance(eligible[chosen.idea_id][0].position)
 
     def _threads(self) -> Iterator[_Thread]:
         """Every idea that can still get work, oldest first."""
@@ -85,10 +81,9 @@ class Scheduler:
                 continue
             if serial is not None and serial.status in ("finished", "dropped"):
                 continue
-            saved = self._graph.get_state(_config(idea.id)).values
-            position = Position.from_state(saved) if saved else Position(idea.id)
+            position = self._saved.position(idea.id) or Position(idea.id)
             if position.next is not Node.END:
-                yield _Thread(idea, serial, position, bool(saved))
+                yield _Thread(idea, serial, position)
 
     def _is_paperwork(self, thread: _Thread) -> bool:
         """Asking, or acting on an answer: no role works, so it is done at once."""
@@ -123,17 +118,3 @@ class Scheduler:
             else Level.EPISODE_IN_PROGRESS
         )
         return Candidate(thread.idea.id, level, serial.id)
-
-    def _advance(self, thread: _Thread) -> None:
-        """Run one node and save the position it leads to."""
-        state = cast(PipelineState, thread.position.to_state())
-        self._graph.invoke(
-            None if thread.started else state,
-            _config(thread.idea.id),
-            interrupt_after="*",
-            durability="sync",
-        )
-
-
-def _config(idea_id: int) -> RunnableConfig:
-    return {"configurable": {"thread_id": f"idea-{idea_id}"}}
