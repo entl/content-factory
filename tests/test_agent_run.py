@@ -45,6 +45,10 @@ FIELDS = {
     "model_usage",
     "outcome",
 }
+# The time limit of a run that hangs, which its test has to sit out. It must
+# still leave a busy PC time to start the stand-in and its child, which takes a
+# second or two there.
+HANG_LIMIT_SECONDS = 3
 
 
 @pytest.fixture
@@ -261,7 +265,7 @@ def test_processes_are_stopped(
     call: Any, fake: Fake, folders: tuple[Path, Path], hang: bool
 ) -> None:
     fake.set(answer() | {"child": True, "hang": hang})
-    limit_seconds = 5 if hang else 60
+    limit_seconds = HANG_LIMIT_SECONDS if hang else 60
     start = time.monotonic()
     outcome = call(time_limit=limit_seconds)
     elapsed = time.monotonic() - start
@@ -515,7 +519,7 @@ def test_record_fields(
     outcome: str,
 ) -> None:
     fake.set(behaviour, auth=auth)
-    call(time_limit=5 if outcome == "timeout" else 60)
+    call(time_limit=HANG_LIMIT_SECONDS if outcome == "timeout" else 60)
     record = records(folders)[0]
     assert set(record) == FIELDS
     assert record["outcome"] == outcome
