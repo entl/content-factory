@@ -11,6 +11,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   reads configuration.
 - `src/content_factory/agent_run.py`: `run_role`, the one way to run an agent
   role through `claude -p`. `process_tree.py` stops the processes it started.
+- `src/content_factory/voice.py`: the `voice` command; input, output, ledger
+  and limits are described in `docs/voice.md`.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
   `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
   and writes are described in `docs/episode-files.md`.
@@ -96,6 +98,7 @@ read `.env` from the current directory, so run them from the repo root.
 |---|---|
 | CLI | `uv run content-factory --help` |
 | Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
+| Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |

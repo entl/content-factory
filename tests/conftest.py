@@ -1,4 +1,6 @@
+import socket
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from fakes import Fake
@@ -19,3 +21,16 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def fake(tmp_path: Path) -> Fake:
     return Fake(tmp_path / "fake")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail any test that opens a real connection or looks up a host."""
+
+    def refuse(*args: object, **kwargs: object) -> NoReturn:
+        # Not an Exception, so code that catches network errors cannot hide it.
+        pytest.fail("a test tried to use the network")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
