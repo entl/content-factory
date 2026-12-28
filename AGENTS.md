@@ -11,6 +11,9 @@ A Python 3.12 project managed with `uv`. The product is specified in
   reads configuration.
 - `src/content_factory/agent_run.py`: `run_role`, the one way to run an agent
   role through `claude -p`. `process_tree.py` stops the processes it started.
+- `src/content_factory/video_check.py`: the checks behind `check-video`, with
+  `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
+  and writes are described in `docs/episode-files.md`.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
 
@@ -32,16 +35,42 @@ MCP servers, and only with the claude.ai plan sign-in. A role's working folder
 must not contain `.env`. Tests use `tests/fake_claude.py`, never the real
 program.
 
+## Importing a design
+
+`uv run content-factory import-design <id> [--force]` copies from the ai-videos
+project in `AI_VIDEOS_DIR` (an absolute path) into `DATA_DIR`:
+
+| From `AI_VIDEOS_DIR` | To `DATA_DIR` |
+|---|---|
+| `styles/<id>/STYLE.md` | `designs/<id>/DESIGN.md` |
+| `_shared/<id>/` | `designs/<id>/kit/` |
+| `.claude/sfx/` | `sfx/` |
+
+It needs `DATA_DIR` and `AI_VIDEOS_DIR` only, never writes to the source and
+never deletes files in `DATA_DIR`. Links are not followed, and installed or
+generated folders such as `node_modules` are skipped.
+
+- If the design was changed in `DATA_DIR` since it was imported, the command
+  stops and writes nothing. `--force` overwrites the changed design files.
+- Changed sounds are always kept, also with `--force`, because every design
+  shares them. To get the original back, delete the sound and import again.
+
+The imported content is private: never commit it or use it as test data.
+
 ## Setup
 
 From a fresh checkout, on Windows (PowerShell) or Linux:
 
 1. Install `uv`: https://docs.astral.sh/uv/getting-started/installation/
-2. `uv sync` (installs Python 3.12 if needed, and all dependencies)
-3. `cp .env.example .env`
-4. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
+2. Install ffmpeg, with ffprobe, and put both on `PATH`. The `check-video`
+   command and the tests need them. Windows: `winget install Gyan.FFmpeg`, then
+   open a new terminal. Linux: your distribution's package, for example
+   `sudo apt install ffmpeg`.
+3. `uv sync` (installs Python 3.12 if needed, and all dependencies)
+4. `cp .env.example .env`
+5. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
    a Windows path unquoted: `DATA_DIR=D:\content data`
-5. `uv run content-factory init`
+6. `uv run content-factory init`
 
 `init` creates the folders in `DATA_DIR` and needs no other setting. Commands
 read `.env` from the current directory, so run them from the repo root.
@@ -52,6 +81,7 @@ read `.env` from the current directory, so run them from the repo root.
 |---|---|
 | CLI | `uv run content-factory --help` |
 | Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
+| Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |
 | Format check | `uv run ruff format --check` |
