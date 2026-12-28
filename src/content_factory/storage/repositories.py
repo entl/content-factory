@@ -1,5 +1,8 @@
 """The interfaces of the store. Every method raises StorageError when it fails."""
 
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from datetime import timedelta
 from typing import Protocol
 
 from content_factory.storage.records import (
@@ -27,7 +30,16 @@ from content_factory.storage.records import (
 
 
 class SerialRepository(Protocol):
-    def add(self, serial: NewSerial) -> Serial: ...
+    def add(self, serial: NewSerial) -> Serial:
+        """Does not check the limit on open serials.
+
+        Production code starts a serial through `content_factory.serials`.
+        """
+        ...
+
+    def lock_starts(self) -> None:
+        """Make other callers of this wait until the transaction ends."""
+        ...
 
     def get_by_slug(self, slug: str) -> Serial | None: ...
 
@@ -87,6 +99,14 @@ class DecisionRepository(Protocol):
         """The first answer wins."""
         ...
 
+    def list_due(self, age: timedelta) -> list[Decision]:
+        """The open ones never asked, or last asked at least `age` ago."""
+        ...
+
+    def mark_asked(self, decision_id: int) -> Decision:
+        """Set `asked_at` to the database's current time."""
+        ...
+
 
 class UsageRepository(Protocol):
     def record(self, usage: NewUsage) -> Usage: ...
@@ -137,3 +157,7 @@ class Store(Protocol):
 
     @property
     def publications(self) -> PublicationRepository: ...
+
+
+# Each call gives a store of its own, which commits when its block ends.
+type OpenStore = Callable[[], AbstractContextManager[Store]]

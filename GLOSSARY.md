@@ -101,12 +101,16 @@ The role that combines voice, sound effects and visuals into the finished Episod
 The role that turns Ideas into Visions and approves each Script and each finished Episode.
 
 **Escalation**:
-A Decision raised because the factory cannot go on by itself. While one is open on an Episode, no later Episode of that Serial is produced.
+A Decision raised because the factory cannot go on by itself. While one is open on an Episode, neither that Episode nor any later one of its Serial is produced. While one is open on a whole Serial, none of its Episodes is.
 _Avoid_: Interrupt, block
 
 **Decision**:
 A question the Owner has to answer: an approval or an Escalation. It is open until the first answer: approve, reject or request changes.
 _Avoid_: Task, ticket
+
+**Notifier**:
+A way the Owner is told about Decisions: Telegram or the UI.
+_Avoid_: Channel
 
 ### Production
 

@@ -25,13 +25,20 @@ class Migration:
 
 def read_migrations(folder: Path) -> list[Migration]:
     """The migrations of a folder, in version order."""
-    found = []
+    found: dict[int, Migration] = {}
     for path in sorted(folder.glob("*.sql")):
         match = _FILE_NAME.fullmatch(path.name)
         if match is None:
             raise StorageError(f"not a migration file name: {path.name}")
-        found.append(Migration(int(match[1]), path.name, path.read_bytes()))
-    return found
+        version = int(match[1])
+        # Versions say what is applied, so one of the two would be skipped.
+        if version in found:
+            raise StorageError(
+                f"two migrations have the same number: {found[version].name} "
+                f"and {path.name}"
+            )
+        found[version] = Migration(version, path.name, path.read_bytes())
+    return list(found.values())
 
 
 def pending(

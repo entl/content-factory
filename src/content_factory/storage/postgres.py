@@ -5,6 +5,7 @@ from collections.abc import Iterator, Mapping
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, LiteralString
 
@@ -40,6 +41,8 @@ from content_factory.storage.records import (
 from content_factory.storage.repositories import Store
 
 _CONNECT_SECONDS = 10
+# Any number nothing else in this database locks.
+_SERIAL_STARTS_LOCK = 4_021_000_002
 
 _Connection = psycopg.Connection[Any]
 _Params = Mapping[str, object]
@@ -115,6 +118,14 @@ class _Table:
         except psycopg.Error as error:
             raise _storage_error(error) from None
 
+    def _run(self, query: LiteralString, params: _Params) -> None:
+        """A statement whose result nobody reads."""
+        try:
+            with self._connection.transaction():
+                self._connection.execute(query, params)
+        except psycopg.Error as error:
+            raise _storage_error(error) from None
+
     def _first[Record](
         self, record: type[Record], query: LiteralString, params: _Params
     ) -> Record | None:
@@ -141,6 +152,10 @@ class _Serials(_Table):
             "VALUES (%(channel_id)s, %(slug)s, %(design_id)s, %(status)s) RETURNING *",
             vars(serial),
         )
+
+    def lock_starts(self) -> None:
+        # Released by the database at commit or rollback.
+        self._run("SELECT pg_advisory_xact_lock(%(key)s)", {"key": _SERIAL_STARTS_LOCK})
 
     def get_by_slug(self, slug: str) -> Serial | None:
         return self._first(
@@ -338,6 +353,24 @@ class _Decisions(_Table):
         if stored is None:
             raise StorageError(f"there is no decision {decision_id}")
         return AnswerResult(stored, recorded=False)
+
+    def list_due(self, age: timedelta) -> list[Decision]:
+        return self._fetch(
+            Decision,
+            "SELECT * FROM decisions WHERE answer IS NULL "
+            "AND (asked_at IS NULL OR asked_at <= statement_timestamp() - %(age)s) "
+            "ORDER BY id",
+            {"age": age},
+        )
+
+    def mark_asked(self, decision_id: int) -> Decision:
+        return self._one(
+            Decision,
+            "UPDATE decisions SET asked_at = statement_timestamp() "
+            "WHERE id = %(id)s RETURNING *",
+            {"id": decision_id},
+            f"there is no decision {decision_id}",
+        )
 
 
 @dataclass(frozen=True)

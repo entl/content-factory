@@ -135,6 +135,7 @@ class Decision(NewDecision):
     instructions: str | None
     answered_via: AnswerChannel | None
     answered_at: datetime | None
+    asked_at: datetime | None  # when every notifier was last told
 
 
 @dataclass(frozen=True)
