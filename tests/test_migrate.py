@@ -114,3 +114,16 @@ def test_a_wrongly_named_migration_is_refused(tmp_path: Path) -> None:
     (tmp_path / "2_oops.sql").write_text("")
     with pytest.raises(StorageError, match="2_oops"):
         migrator.read_migrations(tmp_path)
+
+
+def test_two_migrations_with_the_same_number_are_refused(
+    empty_database: Secret, tmp_path: Path
+) -> None:
+    (tmp_path / "0001_first.sql").write_text("CREATE TABLE first (id integer);")
+    (tmp_path / "0001_second.sql").write_text("CREATE TABLE second (id integer);")
+
+    with pytest.raises(StorageError, match=r"0001_first\.sql and 0001_second\.sql"):
+        migrator.read_migrations(tmp_path)
+    with pytest.raises(StorageError):
+        migrate(empty_database, tmp_path)
+    assert tables(empty_database) == set()

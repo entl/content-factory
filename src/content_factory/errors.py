@@ -7,3 +7,15 @@ class VoiceError(Exception):
 
 class StorageError(Exception):
     """A database failure. The message is one line with no password or address."""
+
+
+class MaterialError(Exception):
+    """A decision's material is not a path inside DATA_DIR."""
+
+
+class InstructionsError(Exception):
+    """A request for changes does not say what to change."""
+
+
+class SerialLimitError(Exception):
+    """No further serial may start now. The message says why."""
