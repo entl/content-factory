@@ -221,4 +221,4 @@ def test_two_starts_at_once_create_one(paused_one: bool, database: Secret) -> No
     other.join()
 
     assert len(refused) == 1
-    assert slugs(database) == ["old", "first"] if paused_one else ["first"]
+    assert slugs(database) == (["old", "first"] if paused_one else ["first"])
