@@ -38,9 +38,9 @@ def measure_episode(
         store = FileRunStore(paths)
         state = store.load()
         if state is not None and state.finished:
-            # Only when a process was killed between the last save and the report.
-            if not report_path(paths).is_file():
-                write_report(paths, state)
+            # An earlier report may be stale: the invocation that finished the
+            # run can have failed or been killed before writing its own.
+            write_report(paths, state)
         else:
             settings = load_voice_settings()
             design = load_design(paths, DESIGN_ID)

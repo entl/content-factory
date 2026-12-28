@@ -43,7 +43,8 @@ A script round also ends without a director run when `lines.json` is invalid or
 its take is over `VOICE_MAX_CREDITS_PER_TAKE`. A failed render, failed checks or
 a "fix" from the director starts a video fix round: steps 5 to 9 again, with the
 feedback. There are at most 2. When rounds run out, or the director says stop,
-the run is finally stopped; running it again only prints the outcome.
+the run is finally stopped. Running an approved or stopped run again does no
+step: it writes the report again and prints the outcome.
 
 ## The purchase question
 
