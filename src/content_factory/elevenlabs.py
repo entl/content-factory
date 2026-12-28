@@ -11,8 +11,11 @@ from http.client import HTTPException, HTTPResponse, HTTPSConnection
 from content_factory import mp3
 
 HOST = "api.elevenlabs.io"
-MODEL = "eleven_multilingual_v2"
+MODEL = "eleven_v4"
 TIMEOUT_SECONDS = 300
+# Text in square brackets directs the delivery, such as [whispers]; it is not
+# a spoken word.
+AUDIO_TAG = re.compile(r"\[[^\[\]]*\]")
 
 # What became of a request, as the ledger records it.
 BOUGHT = "bought"
@@ -105,7 +108,7 @@ def _seconds(value: object) -> float:
 
 
 def _words(alignment: object) -> tuple[Word, ...]:
-    """The runs of characters that are not whitespace, with their times."""
+    """The runs of characters outside audio tags and whitespace, with their times."""
     if not isinstance(alignment, dict):
         raise TypeError("no alignment")
     lists = [
@@ -124,12 +127,17 @@ def _words(alignment: object) -> tuple[Word, ...]:
         and len(characters) == len(starts) == len(ends)
     ):
         raise ValueError("alignment lists that are missing or of different lengths")
+    if not all(isinstance(character, str) for character in characters):
+        raise TypeError("a character that is not a string")
+    # A tag becomes spaces, so it also ends the word before it.
+    shown = AUDIO_TAG.sub(lambda tag: " " * len(tag[0]), "".join(characters))
 
     words: list[Word] = []
     text, first, last = "", 0.0, 0.0
-    for character, start, end in zip(characters, starts, ends, strict=True):
-        if not isinstance(character, str):
-            raise TypeError("a character that is not a string")
+    position = 0
+    for element, start, end in zip(characters, starts, ends, strict=True):
+        character = shown[position : position + len(element)]
+        position += len(element)
         start, end = _seconds(start), _seconds(end)
         if character.isspace():
             if text:

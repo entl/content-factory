@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
+from content_factory.elevenlabs import AUDIO_TAG
 from content_factory.errors import VoiceError
 
 SPOKEN = ("VO", "LINE")
 CUES = ("SFX", "MUSIC")
-MAX_TEXT = 10_000
+MAX_TEXT = 100_000
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,8 @@ def _row(path: Path, line: int, row: object, voices: dict[str, object]) -> Row:
         )
     if len(text) > MAX_TEXT:
         raise VoiceError(f"{where}: text is over {MAX_TEXT} characters")
+    if not AUDIO_TAG.sub(" ", text).strip():
+        raise VoiceError(f"{where}: text has only [audio tags], so no word to speak")
     return Row(line, kind, text, speaker, voice_id)
 
 

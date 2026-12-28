@@ -33,10 +33,23 @@ UTF-8, in the episode folder:
 - `SFX` and `MUSIC` rows only get a cue time.
 - Every row needs a `text` that is not blank. A spoken row also needs a
   `speaker` with a voice ID (ASCII letters and digits) in `voices`, and a text
-  of at most 10,000 characters.
+  of at most 100,000 characters with something to say outside audio tags.
 - At least one row is spoken. Extra keys are ignored.
 
 All of this is checked before any request.
+
+## Audio tags
+
+Text in square brackets directs the delivery, for example `[whispers]`,
+`[sighs]` or `[low, quiet voice]` (see ElevenLabs' guide to prompting Eleven
+v4). The tags are sent with the text and are never words: any `[...]` is left
+out of `words.json` and of a row's `start` and `end`. So a row that ends in
+`[laughs]` ends, for its timings and the next cue, at its last word. The `text`
+in `lines_timed.json` keeps the tags. Write square brackets for tags only.
+
+Pauses come from tags, ellipses and punctuation; Eleven v4 does not support
+SSML. IPA between slashes, such as `/kimono/`, is a pronunciation, but it
+appears in `words.json` as written.
 
 ## Output
 
@@ -73,7 +86,9 @@ A `cue` is the `end` of the nearest spoken row before it, or 0 if there is none.
 ## Saved responses
 
 Each spoken row is one request, sent one at a time with the model
-`eleven_multilingual_v2`. Every successful response is saved as received in
+`eleven_v4` to `/v1/text-to-speech/{voice_id}/with-timestamps`. Only `text` and
+`model_id` are sent, so each voice's stored settings apply (Eleven v4 has
+Stability and Similarity, and no Style or Speed). Every successful response is saved as received in
 `DATA_DIR/voice/<key>.json`, where the key is a SHA-256 of the text, voice ID
 and model. A row with a usable saved response is never bought again, in any
 episode. When every row is saved, the command makes no request, checks no
@@ -83,7 +98,9 @@ Nothing is retried automatically. The first failed request stops the run.
 
 ## Credit limits
 
-A row is estimated at one credit per character. Before the first request, and
+A row is estimated at one credit per character, tags included. The number of
+credits ElevenLabs takes per character depends on the plan, so this may be off;
+the reported cost is what gets recorded and checked. Before the first request, and
 again before each later one, the command refuses if
 
 - the take (recorded credits for saved rows, the estimate for the rest) is more
@@ -116,6 +133,20 @@ If any line cannot be read, the command spends nothing and names the file and
 line. Repair that line by hand; deleting the ledger would forget what was spent.
 
 Only one `voice` run at a time may use a `DATA_DIR`.
+
+## Not yet confirmed by a real request
+
+No request has been made to ElevenLabs. Its documentation shows `eleven_v4` on
+the text-to-speech endpoint, but its model list names only Text to Dialogue,
+and it says nothing of audio tags in the timestamps or of the credits per
+character. Make the first take one short row with a tag and a low
+`VOICE_MAX_CREDITS_PER_TAKE`, then check that:
+
+- the request is accepted (a refused one is not charged);
+- `vo.mp3` plays, and the tag is neither spoken nor in `words.json`;
+- the word times match the audio;
+- the last line of `usage.jsonl` has no `"estimated": true`, and its `credits`
+  match what ElevenLabs shows.
 
 ## `--resend`
 

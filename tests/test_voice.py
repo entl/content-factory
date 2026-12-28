@@ -297,6 +297,52 @@ def test_non_ascii_text_stays_readable(data_dir: Path, fake: Fake) -> None:
     )
 
 
+def test_audio_tags_are_sent_but_are_not_words(data_dir: Path, fake: Fake) -> None:
+    text = "[low, quiet voice] Run[gasps]now. [laughs]"
+    write_lines(data_dir, take(vo(text), {"type": "SFX", "text": "[bang]"}))
+    assert run() == 0
+
+    assert fake.texts == [text]
+    assert ledger(data_dir)[0]["estimate"] == len(text)
+
+    def at(word: str) -> tuple[float, float]:
+        start = text.index(word)
+        return start / 100, (start + len(word)) / 100
+
+    words = output(data_dir, "words.json")
+    assert [(w["word"], (w["start"], w["end"])) for w in words] == [
+        ("Run", at("Run")),
+        ("now.", at("now.")),
+    ]
+    spoken, cue = output(data_dir, "lines_timed.json")
+    assert spoken["text"] == text
+    assert (spoken["start"], spoken["end"]) == (at("Run")[0], at("now.")[1])
+    assert cue["cue"] == spoken["end"]
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("a [ b", ["a", "[", "b"]),
+        ("a ] b", ["a", "]", "b"]),
+        ("[x]a[y][z]b", ["a", "b"]),
+    ],
+)
+def test_only_closed_brackets_are_tags(
+    data_dir: Path, fake: Fake, text: str, words: list[str]
+) -> None:
+    write_lines(data_dir, take(vo(text)))
+    assert run() == 0
+    assert [word["word"] for word in output(data_dir, "words.json")] == words
+
+
+def test_alignment_without_the_tags(data_dir: Path, fake: Fake) -> None:
+    write_lines(data_dir, take(vo("[whispers] Hi")))
+    fake.answers = [Answer(body=response_body("Hi"))]
+    assert run() == 0
+    assert [word["word"] for word in output(data_dir, "words.json")] == ["Hi"]
+
+
 def test_one_request_per_distinct_spoken_row(
     data_dir: Path, fake: Fake, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -312,9 +358,9 @@ def test_one_request_per_distinct_spoken_row(
     assert run() == 0
 
     assert [(s.voice_id, s.model, s.text) for s in fake.sent] == [
-        ("fakeVoiceNarrator", "eleven_multilingual_v2", "One."),
-        ("fakeVoiceMira", "eleven_multilingual_v2", "Two."),
-        ("fakeVoiceMira", "eleven_multilingual_v2", "One."),
+        ("fakeVoiceNarrator", "eleven_v4", "One."),
+        ("fakeVoiceMira", "eleven_v4", "Two."),
+        ("fakeVoiceMira", "eleven_v4", "One."),
     ]
     assert all(s.headers["xi-api-key"] == API_KEY for s in fake.sent)
     assert "Rows reused: 1" in capsys.readouterr().out
@@ -384,13 +430,14 @@ def test_cues(data_dir: Path, fake: Fake) -> None:
         (take({"type": "SFX"}), "rows[0]: text is missing"),
         (take(vo(" \n")), "rows[0]: text is missing, blank"),
         (take(vo("\ud800")), "not valid Unicode"),
+        (take(vo("[sighs] [long pause]")), "rows[0]: text has only [audio tags]"),
         (take({"type": "VO", "text": "a"}), "rows[0] has no speaker"),
         (take(vo("a", "Nobody")), "rows[0]: speaker 'Nobody' has no voice ID"),
         ({"voices": {"N": ""}, "rows": [vo("a", "N")]}, "has no voice ID"),
         ({"voices": {"N": "a/../b"}, "rows": [vo("a", "N")]}, "ASCII letters"),
         ({"voices": {"N": "é1"}, "rows": [vo("a", "N")]}, "ASCII letters"),
         ({"voices": {"N": 5}, "rows": [vo("a", "N")]}, "ASCII letters"),
-        (take(vo("a" * 10_001)), "rows[0]: text is over 10000 characters"),
+        (take(vo("a" * 100_001)), "rows[0]: text is over 100000 characters"),
         (take({"type": "SFX", "text": "bang"}), "no VO or LINE row"),
         (take(), "no VO or LINE row"),
     ],
@@ -414,7 +461,7 @@ def test_invalid_input(
 
 
 def test_longest_text_is_accepted(data_dir: Path, fake: Fake) -> None:
-    write_lines(data_dir, take(vo("a" * 10_000)))
+    write_lines(data_dir, take(vo("a" * 100_000)))
     assert run() == 0
 
 
@@ -562,7 +609,7 @@ def test_saved_body_and_key(data_dir: Path, fake: Fake) -> None:
     write_lines(data_dir, take(vo("aaaa")))
     fake.answers = [Answer(body=body)]
     assert run() == 0
-    identity = json.dumps(["aaaa", "fakeVoiceNarrator", "eleven_multilingual_v2"])
+    identity = json.dumps(["aaaa", "fakeVoiceNarrator", "eleven_v4"])
     [path] = saved(data_dir)
     assert path.name == f"{hashlib.sha256(identity.encode()).hexdigest()}.json"
     assert path.read_bytes() == body
