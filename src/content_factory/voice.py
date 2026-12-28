@@ -9,7 +9,7 @@ from pathlib import Path
 
 from content_factory import elevenlabs
 from content_factory.errors import VoiceError
-from content_factory.ledger import Ledger, lock
+from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.lines import Row, read_lines
 from content_factory.settings import (
     DATA_DIR,
@@ -51,7 +51,7 @@ class _Take:
         self.folder = folder
         self.max_credits = max_credits
         self.monthly = monthly
-        self.ledger = Ledger(folder / "usage.jsonl")
+        self.ledger = Ledger(folder / LEDGER_FILE)
         # Each distinct spoken row, in order of first use.
         self.rows: dict[str, Row] = {}
         for row in rows:
@@ -246,7 +246,7 @@ def voice(serial: str, episode: str, resend: bool) -> Result:
     episode_dir = data_dir / "serials" / serial / "episodes" / episode
     rows = read_lines(episode_dir / "lines.json")
 
-    folder = data_dir / "voice"
+    folder = data_dir / LEDGER_FOLDER
     folder.mkdir(exist_ok=True)
     with lock(folder):
         take = _Take(
