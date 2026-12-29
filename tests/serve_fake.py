@@ -42,8 +42,11 @@ def _fake_the_services(postiz_url: str) -> None:
     claude = Fake(Path(tempfile.mkdtemp(prefix="fake-claude-")) / "control")
     agent_run.CLAUDE = claude.program
     https_client.HTTPSConnection = FakeTelegram()  # type: ignore[attr-defined, assignment]
-    limits = {name for name in SETTINGS if name.endswith(("CREDITS", "TAKE"))}
-    limits.add("SFX_MAX_CREDITS_PER_EPISODE")
+    limits = {
+        "ELEVENLABS_MONTHLY_CREDITS",
+        "VOICE_MAX_CREDITS_PER_TAKE",
+        "SFX_MAX_CREDITS_PER_EPISODE",
+    }
     for variable in VARIABLES:
         name = variable.name
         # A test sets the limits it looks at; nothing else may reach a service.

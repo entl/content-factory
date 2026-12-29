@@ -338,8 +338,9 @@ database; see [docs/api.md](docs/api.md). Run `npm run build` first, or only the
 API answers. Never leave out `--api-only` here: without it `serve` runs the real
 factory, which spends credits and messages the owner.
 
-To work on the web UI, run `serve --api-only` and next to it `npm run dev -- --port B`. It
-listens on `127.0.0.1` only, fails if the port is taken, and passes `/api` to
+To work on the web UI, run `serve --api-only` and next to it
+`npm run dev -- --port B`. It listens on `127.0.0.1` only, fails if the port is
+taken, and passes `/api` to
 `http://127.0.0.1:<API_PORT>`. `API_PORT` is an environment variable, 8765 when
 not set; it is not read from `.env`. When `serve` runs on port A:
 
