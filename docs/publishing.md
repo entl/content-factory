@@ -4,7 +4,9 @@ The factory sends a finished episode to Postiz, and Postiz puts the video in the
 TikTok inbox of your account as a draft. The factory never posts publicly: you
 publish the draft yourself, in TikTok.
 
-No command runs the pipeline yet, so nothing is sent until one does.
+`uv run content-factory serve` runs the pipeline and with it the publisher
+([api.md](api.md)). The separate `telegram-bot` command, which also confirms
+publications, cannot run beside it on one `DATA_DIR`.
 
 ## Setting up, in this order
 

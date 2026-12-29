@@ -1,7 +1,7 @@
 # Sound effects and music
 
 The pipeline's SFX step gives every `SFX` and `MUSIC` row of `lines.json` a
-sound file. No command runs it yet.
+sound file. It runs in the pipeline worker of `serve` ([api.md](api.md)).
 
 The sound producer only plans, one entry per cue: a library file, a file it made
 with code inside the episode folder, or, only when neither is possible, a request

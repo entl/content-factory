@@ -1,16 +1,18 @@
 # Local API
 
-`content-factory serve` serves the factory to programs on this PC, with a
-[web UI](#web-ui), and runs the pipeline worker. It listens on `127.0.0.1` only, which nothing changes.
-
-The worker does not run steps yet: the real roles, voice, rendering and
-publishing are not wired into a pipeline. The command says so, and ideas you add
-stay in the inbox.
+`content-factory serve` is the one command that runs the factory: this API for
+programs on this PC, with a [web UI](#web-ui), the pipeline worker and the
+[Telegram bot](telegram.md). It listens on `127.0.0.1` only, which nothing
+changes.
 
 ## Set it up
 
-1. The database must be running and migrated, and `DATA_DIR` set (see
-   [AGENTS.md](../AGENTS.md)).
+1. Start the database with Docker first, and migrate it (see
+   [AGENTS.md](../AGENTS.md)). `serve` starts neither Docker, Postgres nor
+   Postiz. Set `DATA_DIR`, run `uv run content-factory init`, write the content
+   policy and the voice list ([voice.md](voice.md)), sign in to Claude Code,
+   install ffmpeg, and set up [Telegram](telegram.md) and
+   [Postiz](publishing.md).
 2. To add ideas and answer decisions, make an owner secret:
 
    ```
@@ -29,12 +31,59 @@ An agent role with a shell can read `.env`, and so use the secret
 uv run content-factory serve [--port N]
 ```
 
-The port is 8765 unless you name another. It runs until you press Ctrl+C. That
-also stops the worker and everything it started, within 10 seconds. A step that
-was cut off resumes at the next start, and may repeat the work it had done.
+The port is 8765 unless you name another.
 
-The command does not start the Telegram bot; see [telegram.md](telegram.md). Run
-it next to this one if you want it.
+### What is checked first
+
+Before the worker and the bot start, `serve` checks everything they need:
+
+- the settings `DATA_DIR`, `DATABASE_URL`, `ELEVENLABS_API_KEY`,
+  `ELEVENLABS_MONTHLY_CREDITS`, `VOICE_MAX_CREDITS_PER_TAKE`,
+  `SFX_MAX_CREDITS_PER_EPISODE`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_ID`,
+  `POSTIZ_URL` and `POSTIZ_API_KEY`, and `PUBLISH_HOUR`,
+  `MAX_UNPUBLISHED_DRAFTS` and `API_OWNER_SECRET` when set;
+- that the data folder exists, is writable and holds `policy/content.md` and a
+  usable `voices.json`;
+- that the database can be reached and is migrated;
+- that Claude Code is installed and signed in with the Claude plan (no role
+  runs);
+- that ffmpeg and ffprobe are found;
+- that Telegram accepts the token (`getMe`);
+- that Postiz answers and has exactly one usable TikTok channel.
+
+Every problem is listed at once, one `error:` line each, without any setting's
+value. A check that depends on a reported one is left out. With any problem
+nothing starts and the exit code is 1. A service that does not answer is given up
+on after 30 seconds. The ElevenLabs key is only checked for its form: no request
+goes to ElevenLabs at startup.
+
+A missing `API_OWNER_SECRET` is only a warning, and `FREESOUND_API_KEY` is
+optional ([sfx.md](sfx.md)).
+
+### What is spent
+
+Then every start says that ElevenLabs credits are spent without asking, for each
+voice take of an accepted script and for each sound with no free match, and shows
+the three limits. It does not wait for an answer. Those limits stay in force
+until `serve` stops: a change in `.env` counts after a restart.
+
+### Stopping
+
+It runs until you press Ctrl+C. Ctrl+C, Ctrl+Break and SIGTERM end the worker,
+the bot and everything they started, within 10 seconds. A step that was cut off
+resumes at the next start, and may repeat the work it had done. When the worker
+or the bot ends by itself, `serve` says which and keeps the rest running; it
+does not restart it.
+
+### The API alone
+
+```
+uv run content-factory serve --api-only [--port N]
+```
+
+It starts neither the worker nor the bot, needs only `DATA_DIR` and a migrated
+database, and buys nothing. No steps run and Telegram is off: ideas you add stay
+in the inbox.
 
 ## Endpoints
 
@@ -63,7 +112,7 @@ Under `/api`, all answers except media files and events are JSON.
 ### What the board says
 
 The worker is `running`, `stopped` (it ended by itself; start `serve` again) or
-`not_connected` (there is none to run). Each serial, episode and idea has:
+`not_connected` (`serve --api-only`: there is none). Each serial, episode and idea has:
 
 - `current_step`: the step run started last, or null.
 - `activity`: the step runs that are running, at most two. Empty without a
