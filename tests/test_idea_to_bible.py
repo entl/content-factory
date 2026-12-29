@@ -48,7 +48,7 @@ BIBLE_SECTIONS = (
     "Characters",
     "World rules",
     "Design",
-    "Narrator voice",
+    "Voices",
     "Content limits",
 )
 
@@ -691,7 +691,7 @@ def test_the_role_files_say_what_the_code_relies_on() -> None:
         "Twists",
         "Episodes",
         "Design",
-        "Narrator voice",
+        "Voices",
         "Content limits",
         "Publish by",
     ):

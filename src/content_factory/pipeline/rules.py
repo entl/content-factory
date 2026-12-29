@@ -15,6 +15,8 @@ MAX_SCRIPT_ROUNDS = 3
 MAX_RETAKES = 1
 MAX_FIX_ROUNDS = 2
 ALL_PIECES = (Piece.SFX, Piece.ANIMATION)
+# Which failed piece of the media node is acted on first.
+_URGENCY = {Verdict.FAILED: 0, Verdict.UNKNOWN: 1}
 
 _NODES: Mapping[Step, Node] = {
     "safety_check": Node.SAFETY_CHECK,
@@ -78,6 +80,9 @@ def after_media(position: Position, runs: Mapping[Piece, Finished | None]) -> Po
     for piece, run in finished.items():
         if run.outcome.verdict is Verdict.DONE:
             position = position.after(piece.value)
+            if piece is Piece.SFX:
+                # The owner's permission to buy again is used up.
+                position = replace(position, rebuy=())
     left = tuple(
         piece
         for piece in position.redo
@@ -86,7 +91,7 @@ def after_media(position: Position, runs: Mapping[Piece, Finished | None]) -> Po
     position = replace(position, redo=left)
     failed = [(piece, run) for piece, run in finished.items() if piece in left]
     # A question first: a wait for the plan can be long, and asking costs none.
-    failed.sort(key=lambda each: each[1].outcome.verdict is not Verdict.FAILED)
+    failed.sort(key=lambda each: _URGENCY.get(each[1].outcome.verdict, len(_URGENCY)))
     if failed and (
         failed[0][1].outcome.verdict is Verdict.FAILED or len(finished) == len(runs)
     ):
@@ -95,6 +100,13 @@ def after_media(position: Position, runs: Mapping[Piece, Finished | None]) -> Po
         ask = _Question(position, piece.value, run)
         if run.outcome.verdict is Verdict.FAILED:
             return ask(Question.FAILURE, f"The step failed: {run.outcome.reason}")
+        # Not a fix: it uses no round, and the other piece's run stays saved.
+        if run.outcome.verdict is Verdict.UNKNOWN:
+            return ask(
+                Question.PURCHASE,
+                "A sound request may or may not have been paid for: "
+                f"{run.outcome.reason}",
+            )
         return _fix(position, run.outcome, ask, Node.MEDIA)
     if left:
         return _go(position, Node.MEDIA)

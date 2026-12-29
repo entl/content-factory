@@ -10,19 +10,21 @@ from content_factory.errors import VoiceError
 from content_factory.files import UnusableText, read_text
 from content_factory.lines import read_lines
 from content_factory.pipeline.bible import read_section
-from content_factory.pipeline.ports import VoiceService
+from content_factory.pipeline.ports import Casting, VoiceService
 from content_factory.production.episode import EpisodePaths
 
 
 class ScriptChecks:
-    def __init__(self, voice: VoiceService) -> None:
+    def __init__(self, voice: VoiceService, casting: Casting) -> None:
         self._voice = voice
+        self._casting = casting
 
     def problem(self, paths: EpisodePaths) -> str | None:
         """The first thing to fix, naming its file, or None."""
         return (
             _text_problem(paths, paths.script, read_text)
             or _lines_problem(paths.lines)
+            or self._casting.cast(paths).problem(read_lines(paths.lines))
             or _text_problem(paths, paths.bible_section, read_section)
             or self._price_problem(paths)
         )

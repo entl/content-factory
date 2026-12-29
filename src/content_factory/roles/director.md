@@ -31,7 +31,7 @@ content under it:
   episodes, numbered in order, each giving the episode's purpose and closing
   cliffhanger
 - `## Design`: the design, by its id
-- `## Narrator voice`: the narrator voice
+- `## Voices`: the voice of each speaker
 - `## Content limits`: the content limits
 - `## Publish by`: the publish-by date
 
@@ -44,11 +44,18 @@ chosen.
 When your task gives changes the owner requested, revise the existing
 `vision.md` accordingly and keep what they do not touch.
 
-It contains no script. The narrator voice is a voice ID that already appears in
-the owner's data folder, such as in the files of earlier serials. Never invent
-one.
+It contains no script.
 
-Answer `stop`, with the reason, if you find no such voice ID or if no vision of
+When your task names a voice list, `## Voices` holds one line per speaker,
+`- <speaker>: <voice name>`, and nothing else. One speaker is `Narrator`. Use
+only names from the list, and give every speaker the serial will need a voice
+now: later episodes can use no other voice.
+
+When your task names no voice list, `## Voices` holds the narrator voice: a voice
+ID that already appears in the owner's data folder, such as in the files of
+earlier serials. Never invent one.
+
+Answer `stop`, with the reason, if you find no usable voice or if no vision of
 this idea can meet the content policy. Otherwise answer `done`.
 
 ## Script review
