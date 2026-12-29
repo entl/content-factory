@@ -283,6 +283,7 @@ def test_an_invalid_result_followed_by_a_valid_one_goes_on(
     assert factory.statuses() == DONE
     assert factory.open_decisions() == []
     assert len(fake.runs()) == 4  # one more than the three episodes
+    assert all("--max-turns" not in call["arguments"] for call in fake.runs())
 
 
 def test_an_unexpected_error_escalates_without_its_message(factory: Factory) -> None:
