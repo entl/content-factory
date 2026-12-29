@@ -50,7 +50,7 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/decisions` | The open decisions |
 | `GET /api/decisions/{id}` | One decision, open or answered |
 | `GET /api/inbox` | The ideas not yet started, oldest first |
-| `GET /api/usage` | This UTC month: credits by provider and every request, newest first |
+| `GET /api/usage` | This UTC month's [use](#usage) of Claude and ElevenLabs, and the disk space |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
 | `POST /api/inbox` | Adds an idea |
@@ -81,6 +81,30 @@ An episode also has:
   `run/render-progress.json` ([episode-files.md](episode-files.md)), without the
   log. Null when the episode has no activity. An old `updated_at` means the
   render was killed.
+
+### Usage
+
+The answer holds `month` (`YYYY-MM`, UTC) and three parts:
+
+- `claude.records`, from `agent-runs.jsonl`: `runs`, the newest 100 attempts
+  started this month, each with `started_at`, `role`, `model`, `attempt`,
+  `duration_seconds`, `outcome`, `input_tokens` and `output_tokens`; `totals`
+  over all of the month's attempts (`runs`, `outcomes`, `duration_seconds`,
+  `input_tokens`, `output_tokens`, `runs_without_tokens`); and `skipped_lines`,
+  the lines of the file that cannot be used, of any month. Input tokens include
+  those written to and read from the cache. Tokens of a record without usage
+  figures are null, as are totals that no attempt has figures for.
+- `claude.waits`: every step of the pipeline that waits on the plan limit, with
+  `step` and `waits_until`. A time that has passed means that no worker has
+  resumed the step yet. Waits of `measure-episode` are not listed.
+- `elevenlabs`: `used` credits as the buyers count them, from
+  `voice/usage.jsonl`; the `limit` (`ELEVENLABS_MONTHLY_CREDITS`, null when not
+  set); and `left`, null without a limit and never below 0.
+- `disk`: `free_bytes` and `total_bytes` of the drive that holds `DATA_DIR`.
+
+A missing file means nothing recorded yet. When a file or the disk cannot be
+read, or a ledger line makes the buyers refuse it, `claude.records`,
+`elevenlabs.used` or `disk` is null and the rest is complete.
 
 ### Adding an idea
 
@@ -121,14 +145,19 @@ event says only that something changed: read again what you show.
 
 The database is read every 2 seconds, so changes by the worker and the Telegram
 bot are seen too. The stream stays open while the database is unreachable.
-Changes of files, such as a render's progress or a new media file, send no event.
+A change of `agent-runs.jsonl` or `voice/usage.jsonl`, also its creation, sends
+`changed` too; only their size and modification time are looked at. Changes of
+other files, such as a render's progress or a new media file, send no event, and
+neither does the free disk space.
 
 ## Web UI
 
 `serve` gives the built app on the API's own address: the Board at `/` (every
-serial with its episodes) and the Inbox at `/inbox` (the ideas not yet started,
-and a form to add one). Both update themselves over the event stream. Answering a
-decision is not part of it yet.
+serial with its episodes), the Inbox at `/inbox` (the ideas not yet started,
+and a form to add one) and Usage at `/usage` (Claude runs and plan waits,
+ElevenLabs credits and disk space of this UTC month). All update themselves over
+the event stream, and Usage also reads again every minute. Answering a decision
+is not part of it yet.
 
 Build it once, and again after a change, from the repository's root:
 
