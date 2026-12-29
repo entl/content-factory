@@ -22,6 +22,7 @@ from content_factory.production.roles import (
     SCRIPT_WRITER,
     SOUND_PRODUCER,
 )
+from content_factory.production.schema import object_schema
 
 SOUND_SOURCES = ("library", "code")
 
@@ -33,24 +34,17 @@ _CUE_FORMATS = (
 )
 
 
-def _schema(**properties: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": list(properties),
-        "additionalProperties": False,
-    }
-
-
 _TEXT = {"type": "string"}
-_SUMMARY = _schema(summary=_TEXT)
-_VISION = _schema(decision={"enum": ["done", "stop"]}, reason=_TEXT)
-_SCRIPT_REVIEW = _schema(decision={"enum": ["approve", "revise"]}, feedback=_TEXT)
-_FINAL_REVIEW = _schema(decision={"enum": ["approve", "fix", "stop"]}, notes=_TEXT)
-_SOUNDS = _schema(
+_SUMMARY = object_schema(summary=_TEXT)
+_VISION = object_schema(decision={"enum": ["done", "stop"]}, reason=_TEXT)
+_SCRIPT_REVIEW = object_schema(decision={"enum": ["approve", "revise"]}, feedback=_TEXT)
+_FINAL_REVIEW = object_schema(
+    decision={"enum": ["approve", "fix", "stop"]}, notes=_TEXT
+)
+_SOUNDS = object_schema(
     sounds={
         "type": "array",
-        "items": _schema(
+        "items": object_schema(
             row={"type": "integer"}, file=_TEXT, source={"enum": list(SOUND_SOURCES)}
         ),
     }

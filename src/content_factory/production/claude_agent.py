@@ -36,8 +36,7 @@ class ClaudeAgent:
             model=role.model,
             time_limit=role.time_limit,
             result_schema=result_schema,
-            # None of the production roles reads web pages or comments.
-            reads_web=False,
+            reads_web=role.reads_web,
             data_dir=self._data_dir,
             run=self._run_id,
         )
