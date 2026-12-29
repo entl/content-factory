@@ -13,13 +13,15 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from content_factory.files import write_atomically
+from content_factory.files import (
+    SKIPPED_FOLDERS,
+    Obstructed,
+    check_destination,
+    is_link,
+    write_atomically,
+)
 from content_factory.settings import is_within
 
-# Folders with these names hold installed or generated files.
-SKIPPED_FOLDERS = frozenset(
-    {"node_modules", ".git", "out", "dist", "build", ".cache", "__pycache__"}
-)
 # Installing dependencies can rewrite these, so their edits do not count.
 LOCKFILES = frozenset(
     {
@@ -57,15 +59,11 @@ def _file_hash(path: Path) -> str | None:
     return _hash(path.read_bytes()) if path.is_file() else None
 
 
-def _is_link(path: Path) -> bool:
-    return path.is_symlink() or path.is_junction()
-
-
 def _source_path(source: Path, *parts: str) -> Path:
     path = source
     for part in parts:
         path /= part
-        if _is_link(path):
+        if is_link(path):
             raise ImportRefused(f"the source is a link, which is not followed: {path}")
     return path
 
@@ -75,7 +73,7 @@ def _source_files(folder: Path, source: Path, skipped: list[str]) -> list[Path]:
     files = []
     for path in sorted(folder.iterdir()):
         name = path.relative_to(source).as_posix()
-        if _is_link(path):
+        if is_link(path):
             skipped.append(f"{name} (link)")
         elif path.is_dir():
             if path.name in SKIPPED_FOLDERS:
@@ -87,19 +85,6 @@ def _source_files(folder: Path, source: Path, skipped: list[str]) -> list[Path]:
         else:
             skipped.append(f"{name} (not a regular file)")
     return files
-
-
-def _check_destination(data_dir: Path, path: Path) -> None:
-    """Refuse a link, or a file or folder in the way, on the way to `path`."""
-    current = data_dir
-    for part in path.relative_to(data_dir).parts:
-        if current.exists() and not current.is_dir():
-            raise ImportRefused(f"a file is where a folder must go: {current}")
-        current /= part
-        if _is_link(current):
-            raise ImportRefused(f"will not write through a link: {current}")
-    if current.is_dir():
-        raise ImportRefused(f"a folder is where a file must go: {current}")
 
 
 def _read_record(path: Path) -> dict[str, str]:
@@ -163,8 +148,11 @@ def import_design(source: Path, data_dir: Path, design: str, force: bool) -> Rep
     targets = [design_dir / name for name in (*design_files, RECORD)]
     if library.is_dir():
         targets += [sound_dir / name for name in (*sounds, RECORD)]
-    for target in targets:
-        _check_destination(data_dir, target)
+    try:
+        for target in targets:
+            check_destination(data_dir, target)
+    except Obstructed as obstruction:
+        raise ImportRefused(str(obstruction)) from None
 
     record = _read_record(design_dir / RECORD)
     new_record: dict[str, str] = {}

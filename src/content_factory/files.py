@@ -2,10 +2,38 @@
 
 import os
 import re
+import time
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePath
 
 _TEMPORARY = re.compile(r"\.[0-9a-f]{32}\.tmp")
+# Windows refuses to replace a file that a reader, a backup say, has open.
+_REPLACE_WAITS = (0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8)
+# Folders with these names hold installed or generated files.
+SKIPPED_FOLDERS = frozenset(
+    {"node_modules", ".git", "out", "dist", "build", ".cache", "__pycache__"}
+)
+
+
+class Obstructed(Exception):
+    """A link, or a file or folder in the way, where a file is to be written."""
+
+
+def is_link(path: Path) -> bool:
+    return path.is_symlink() or path.is_junction()
+
+
+def check_destination(root: Path, path: Path) -> None:
+    """Refuse a link, or a file or folder in the way, on the way to `path`."""
+    current = root
+    for part in path.relative_to(root).parts:
+        if current.exists() and not current.is_dir():
+            raise Obstructed(f"a file is where a folder must go: {current}")
+        current /= part
+        if is_link(current):
+            raise Obstructed(f"will not write through a link: {current}")
+    if current.is_dir():
+        raise Obstructed(f"a folder is where a file must go: {current}")
 
 
 class UnusableText(ValueError):
@@ -29,7 +57,7 @@ def read_text(path: Path) -> str:
     return text
 
 
-def is_temporary(path: Path) -> bool:
+def is_temporary(path: PurePath) -> bool:
     """Whether `write_temporary` made it: an interrupted write leaves one behind."""
     return _TEMPORARY.fullmatch(path.name) is not None
 
@@ -53,9 +81,19 @@ def write_atomically(path: Path, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = write_temporary(path, content)
     try:
-        os.replace(temporary, path)
+        _replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _replace(source: Path, target: Path) -> None:
+    for wait in _REPLACE_WAITS:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            time.sleep(wait)
+    os.replace(source, target)
 
 
 def create_atomically(path: Path, content: bytes) -> bool:
