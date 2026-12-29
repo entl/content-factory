@@ -1,12 +1,23 @@
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { rejectConsequence } from "../factory/labels";
 import type { AnswerResult, Decision, Verdict } from "../factory/model";
 import type { WriteFailure } from "../factory/ports";
 import { useServices } from "../live/services";
 import { failureMessage } from "../owner/failureMessage";
 import { SECRET_NEEDED, type SecretEntry } from "../owner/useSecretEntry";
+import { Hint } from "../ui/Hint";
+import { Notice } from "../ui/Notice";
 
 const MAX_COMMENT = 4000; // as the API has it
+
+const VARIANTS: Record<Verdict, "default" | "outline" | "destructive"> = {
+  approve: "default",
+  request_changes: "outline",
+  reject: "destructive",
+};
 
 interface Props {
   decision: Decision;
@@ -57,54 +68,56 @@ export function AnswerForm({ decision, secret, onAnswered }: Props) {
 
   const button = (verdict: Verdict, label: string, describedBy?: string) => (
     // Not `disabled`, which would drop the focus.
-    <button
+    <Button
       type="button"
-      className={verdict === "approve" ? undefined : "secondary"}
+      variant={VARIANTS[verdict]}
       aria-label={`${label}: ${subject}`}
       aria-describedby={describedBy}
       aria-disabled={sending}
       onClick={() => void send(verdict)}
     >
       {label}
-    </button>
+    </Button>
   );
 
   return (
-    <div className="answer">
-      <label htmlFor={ids.comment}>
-        Comment <span className="visually-hidden">on {subject}</span>
-      </label>
-      <p id={ids.hint} className="muted">
-        Goes with Request changes only.
-      </p>
-      <textarea
-        id={ids.comment}
-        ref={commentField}
-        rows={3}
-        maxLength={MAX_COMMENT}
-        readOnly={sending}
-        aria-invalid={blank}
-        aria-describedby={blank ? `${ids.hint} ${ids.blank}` : ids.hint}
-        value={comment}
-        onChange={(event) => {
-          setComment(event.target.value);
-          setBlank(false);
-        }}
-      />
+    <div className="flex flex-col gap-3 border-t pt-4">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={ids.comment}>
+          Comment <span className="sr-only">on {subject}</span>
+        </Label>
+        <Hint id={ids.hint}>Goes with Request changes only.</Hint>
+        <Textarea
+          id={ids.comment}
+          ref={commentField}
+          rows={3}
+          maxLength={MAX_COMMENT}
+          readOnly={sending}
+          aria-invalid={blank}
+          aria-describedby={blank ? `${ids.hint} ${ids.blank}` : ids.hint}
+          value={comment}
+          onChange={(event) => {
+            setComment(event.target.value);
+            setBlank(false);
+          }}
+        />
+      </div>
       {blank && (
-        <p id={ids.blank} className="notice notice-error" role="alert">
-          Say what to change.
-        </p>
+        <Notice tone="error" role="alert" id={ids.blank}>
+          <p>Say what to change.</p>
+        </Notice>
       )}
-      <div className="actions">
+      <div className="flex flex-wrap gap-2">
         {button("approve", "Approve")}
-        {button("reject", "Reject", ids.reject)}
         {button("request_changes", "Request changes")}
       </div>
-      <p id={ids.reject} className="muted">
-        {rejectConsequence(decision)}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {button("reject", "Reject", ids.reject)}
+        <Hint id={ids.reject}>{rejectConsequence(decision)}</Hint>
+      </div>
+      <p role="status" className="text-sm font-medium empty:-mt-3">
+        {sending ? "Sending…" : problem}
       </p>
-      <p role="status">{sending ? "Sending…" : problem}</p>
     </div>
   );
 }

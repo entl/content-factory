@@ -1,21 +1,21 @@
+import { ChartColumn, Columns3, Gavel, Inbox } from "lucide-react";
 import type { ComponentType } from "react";
 import { BoardPage } from "./board/BoardPage";
 import { DecisionsPage } from "./decisions/DecisionsPage";
 import { OpenCount } from "./decisions/OpenCount";
 import { InboxPage } from "./inbox/InboxPage";
+import type { NavEntry } from "./ui/Layout";
 import { UsagePage } from "./usage/UsagePage";
 
-interface AppRoute {
-  path: string;
-  title: string; // in the navigation, the heading and the document title
+interface AppRoute extends NavEntry {
+  // `title` is in the navigation, the heading and the document title.
   Page: ComponentType<{ title: string }>;
-  Badge?: ComponentType; // beside the title in the navigation
 }
 
 /** Every page; adding one means adding it here. */
 export const ROUTES: AppRoute[] = [
-  { path: "/", title: "Board", Page: BoardPage },
-  { path: "/inbox", title: "Inbox", Page: InboxPage },
-  { path: "/decisions", title: "Decisions", Page: DecisionsPage, Badge: OpenCount },
-  { path: "/usage", title: "Usage", Page: UsagePage },
+  { path: "/", title: "Board", Icon: Columns3, Page: BoardPage },
+  { path: "/inbox", title: "Inbox", Icon: Inbox, Page: InboxPage },
+  { path: "/decisions", title: "Decisions", Icon: Gavel, Badge: OpenCount, Page: DecisionsPage },
+  { path: "/usage", title: "Usage", Icon: ChartColumn, Page: UsagePage },
 ];

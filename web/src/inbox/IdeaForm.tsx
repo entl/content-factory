@@ -1,4 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useServices } from "../live/services";
 import { ReplaceSecretButton, SecretField } from "../owner/SecretControls";
 import { SECRET_NEEDED, useSecretEntry } from "../owner/useSecretEntry";
@@ -38,26 +41,30 @@ export function IdeaForm({ onAdded }: { onAdded: () => void }) {
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)}>
-      <label htmlFor="idea">New idea</label>
-      <textarea
-        id="idea"
-        ref={textField}
-        rows={4}
-        required
-        readOnly={sending}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
+    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="idea">New idea</Label>
+        <Textarea
+          id="idea"
+          ref={textField}
+          rows={4}
+          required
+          readOnly={sending}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </div>
       <SecretField entry={secretEntry} />
-      <div className="actions">
+      <div className="flex flex-wrap gap-2">
         {/* Not `disabled`, which would drop the focus. */}
-        <button type="submit" aria-disabled={sending}>
+        <Button type="submit" aria-disabled={sending}>
           {sending ? "Adding…" : "Add idea"}
-        </button>
+        </Button>
         <ReplaceSecretButton entry={secretEntry} />
       </div>
-      <p role="status">{report}</p>
+      <p role="status" className="text-sm font-medium empty:-mt-3">
+        {report}
+      </p>
     </form>
   );
 }
