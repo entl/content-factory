@@ -89,6 +89,8 @@ serials/<slug>/
     run/         saved state, render logs and report of measure-episode
 ```
 
+The format of a trend file is in [trends.md](trends.md).
+
 - The final render and its sources are kept. 7 days after publication, leftover renders, check results and render logs are deleted; anything else stays ([cleanup.md](cleanup.md)).
 - Memory, designs, serial text and the database are backed up daily, while `serve` runs ([backup.md](backup.md)).
 - `voice` still records and counts its usage in `voice/usage.jsonl` (see [voice.md](voice.md)). `content-factory import-voice-usage` copies those requests into the database; running it again adds nothing twice.
@@ -237,7 +239,7 @@ If a serial has a published episode, it is finished, and the director may shorte
 Records topics, visuals, stories, hooks, sounds, formats and lengths, caption styles, comment sentiment, posting times and how crowded the trend is. Each entry has evidence, a last-seen date and a stage.
 
 - Every analysis updates the stages. Roles see only rising and peak entries.
-- Faded entries are archived so returning trends can be recognised.
+- Faded entries are archived so returning trends can be recognised. A trend is recognised by its name, ignoring case, spacing and punctuation, with no fuzzy matching; one that returns leaves the archive with its earlier evidence. See [trends.md](trends.md).
 - Sources: web search, news, Google Trends, Reddit and YouTube. Each sits behind an adapter so paid sources can be added.
 - The daily collection reads Hacker News (as news), Google Trends and, with a key, YouTube ([collection.md](collection.md)). Reddit is left out: by secondary sources, its API needs explicit approval. YouTube is saved without growth figures, which its terms forbid.
 

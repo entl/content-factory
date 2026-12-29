@@ -81,7 +81,7 @@ _Avoid_: Design assets, episode design
 ### Shared memory
 
 **Trend**:
-An observed topic, visual, story, sound, hook or format that is drawing attention now, with its evidence and a stage: rising, peak or fading.
+An observed topic, visual, story, sound, hook or format that is drawing attention now, with its evidence and a stage: rising, peak or fading. A faded one is archived and may return.
 _Avoid_: Hype, hot topic
 
 **Collection**:

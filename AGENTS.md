@@ -57,6 +57,11 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
   turns LangSmith tracing off. `publishing_calendar.py` (pure) and
   `publishing_gate.py` hold publishing until its slot.
+- `src/content_factory/trends/`: the trends in shared memory, described in
+  [docs/trends.md](docs/trends.md). `model.py`, `identity.py`, `document.py`
+  (the file format) and `merge.py` are pure; `store.py` touches disk;
+  `for_roles.py` is the one way roles read trends. `slugs.py` names trend files
+  and serial folders.
 - `src/content_factory/postiz/`: the pipeline's publisher, described in
   [docs/publishing.md](docs/publishing.md). `publisher.py` decides, `client.py`
   is what it needs from Postiz and `http_client.py` the only code that talks to

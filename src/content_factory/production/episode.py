@@ -1,11 +1,9 @@
 """An episode, its design and where their files are."""
 
-import hashlib
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
-_SLUG_WORDS_LENGTH = 32
+from content_factory.slugs import readable_slug
 
 
 def policy_file(data_dir: Path) -> Path:
@@ -14,11 +12,7 @@ def policy_file(data_dir: Path) -> Path:
 
 def serial_slug(idea: str) -> str:
     """The folder name of an idea's serial: the same idea, the same name."""
-    normalised = " ".join(idea.split())
-    digest = hashlib.sha256(normalised.encode(errors="surrogatepass")).hexdigest()
-    words = "-".join(re.findall(r"[a-z0-9]+", normalised.lower()))
-    readable = words[:_SLUG_WORDS_LENGTH].strip("-") or "idea"
-    return f"{readable}-{digest[:10]}"
+    return readable_slug(" ".join(idea.split()), fallback="idea")
 
 
 @dataclass(frozen=True)
