@@ -13,7 +13,7 @@ from postgres_server import TestDatabases
 from content_factory.errors import StorageError
 from content_factory.settings import Secret
 from content_factory.storage import records
-from content_factory.storage.postgres import migrate, open_store
+from content_factory.storage.postgres import open_store
 from content_factory.storage.records import (
     Answer,
     NewAgentRun,
@@ -43,8 +43,7 @@ def filled(databases: TestDatabases) -> Secret:
 
     Every test that uses it expects its change to be refused, so they can share it.
     """
-    database = databases.create(f"refused_{uuid.uuid4().hex}")
-    migrate(database)
+    database = databases.create_migrated(f"refused_{uuid.uuid4().hex}")
     with open_store(database) as store:
         first = store.serials.add(NewSerial(slug="fox", status="vision"))
         store.serials.add(NewSerial(slug="owl", status="vision"))

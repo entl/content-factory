@@ -57,7 +57,8 @@ def test_without_a_token_the_bot_is_off(
         ("TELEGRAM_BOT_TOKEN", "DISTINCTIVE"),
         ("TELEGRAM_BOT_TOKEN", "12:DISTINCTIVE token"),
         ("TELEGRAM_BOT_TOKEN", "12:DISTINCTIVE/../x"),
-        ("DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none"),
+        # Refused at once; Windows takes 2 s to give up on a closed port.
+        ("DATABASE_URL", "postgresql://nobody@127.0.0.1:port/none"),
     ],
 )
 def test_bad_settings_stop_it_before_any_request(

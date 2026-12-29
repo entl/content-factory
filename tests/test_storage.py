@@ -326,6 +326,7 @@ def test_publications(database: Secret) -> None:
         assert is_utc(published.draft_sent_at, published.published_at)
 
 
+@pytest.mark.own_database
 def test_times_are_utc_whatever_the_server_is_set_to(database: Secret) -> None:
     with psycopg.connect(database.get_secret_value(), autocommit=True) as connection:
         name = connection.info.dbname

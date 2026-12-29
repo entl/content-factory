@@ -213,7 +213,8 @@ def test_help_offers_no_host(capsys: pytest.CaptureFixture[str]) -> None:
     ("variables", "expected"),
     [
         ({}, "missing settings: DATA_DIR, DATABASE_URL"),
-        ({"DATABASE_URL": "postgresql://a:b@127.0.0.1:1/c"}, "cannot connect"),
+        # Refused at once; Windows takes 2 s to give up on a closed port.
+        ({"DATABASE_URL": "postgresql://a:b@127.0.0.1:port/c"}, "cannot connect"),
         ({"API_OWNER_SECRET": "short-secret"}, "API_OWNER_SECRET must be at least 32"),
     ],
 )
