@@ -1,7 +1,8 @@
 # content-factory
 
-A Python 3.12 project managed with `uv`. The product is specified in
-`docs/spec.md`; terms are in `GLOSSARY.md`.
+A Python 3.12 project managed with `uv`, and a web UI in React and TypeScript
+built with Node and npm. The product is specified in `docs/spec.md`; terms are in
+`GLOSSARY.md`.
 
 ## Layout
 
@@ -79,12 +80,21 @@ A Python 3.12 project managed with `uv`. The product is specified in
 - `src/content_factory/publish_confirmation.py`: the drafts not yet confirmed
   as published, and confirming one.
 - `src/content_factory/api/`: the local API and the `serve` command, described in
-  [docs/api.md](docs/api.md). `app.py`, `routes.py`, `middleware.py` and
-  `server.py` are the web layer; the rest knows nothing of the web framework.
+  [docs/api.md](docs/api.md). `app.py`, `routes.py`, `middleware.py`, `site.py`
+  (the built web UI beside the API) and `server.py` are the web layer; the rest
+  knows nothing of the web framework. `web_build.py` finds the UI's files.
   `command.py` wires the command and names the worker to run (`WORKER_COMMAND`,
   none yet). Tests replace it from `tests/serve_fake.py`.
 - `src/content_factory/serials.py`: paused episodes, open serials and the only
   way production code starts a serial.
+- `web/`: the web UI, described in [docs/api.md](docs/api.md#web-ui). `src/` has
+  `factory/` (the API's shapes, labels and what the pages need from outside),
+  `adapters/` (HTTP and the tab's storage), `live/` (the event stream and reading
+  again), `ui/` (shared parts), `board/`, `inbox/`, `routes.tsx` (the one list of
+  pages) and `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the dev
+  server's request check and proxy, `test/` the tests of the app. The build goes
+  to `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
+  `tsconfig.json` are in the root.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
 
@@ -175,10 +185,12 @@ From a fresh checkout, on Windows (PowerShell) or Linux:
    open a new terminal. Linux: your distribution's package, for example
    `sudo apt install ffmpeg`.
 3. `uv sync` (installs Python 3.12 if needed, and all dependencies)
-4. `cp .env.example .env`
-5. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
+4. Install Node, 22.22.2 or a later 22, 24.15 or a later 24, or 26 and up (see
+   `engines` in `package.json`), with npm. Then `npm ci`.
+5. `cp .env.example .env`
+6. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
    a Windows path unquoted: `DATA_DIR=D:\content data`
-6. `uv run content-factory init`
+7. `uv run content-factory init`
 
 `init` creates the folders in `DATA_DIR` and needs no other setting. Commands
 read `.env` from the current directory, so run them from the repo root.
@@ -248,6 +260,13 @@ they are never skipped.
 | Type check helper | `uv run python scripts/typecheck.py` |
 | Test helper | `uv run python scripts/test.py` |
 | Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
+| Build the web UI into `web/dist` (do it before `serve`) | `npm run build` |
+| Web UI dev server | `npm run dev -- --port N` |
+| Web UI tests | `npm test` |
+| Web UI lint | `npm run lint` |
+| Web UI type check | `npm run typecheck` |
+
+The `scripts/` helpers cover Python only.
 
 To run one test:
 
@@ -281,16 +300,27 @@ In this order. Run every command from the repo root.
 
 ## Dev server
 
-`uv run content-factory serve --port N` serves the local API on
-`http://127.0.0.1:N` until Ctrl+C (the factory gives each job its own port from
+`uv run content-factory serve --port N` serves the local API and the built web UI
+on `http://127.0.0.1:N` until Ctrl+C (the factory gives each job its own port from
 `factory/config.json` `ports`). It needs `DATA_DIR` and a migrated database; see
-[docs/api.md](docs/api.md). There are no pages yet, only the API.
+[docs/api.md](docs/api.md). Run `npm run build` first, or only the API answers.
+
+To work on the web UI, run `serve` and next to it `npm run dev -- --port B`. It
+listens on `127.0.0.1` only, fails if the port is taken, and passes `/api` to
+`http://127.0.0.1:<API_PORT>`. `API_PORT` is an environment variable, 8765 when
+not set; it is not read from `.env`. When `serve` runs on port A:
+
+- Linux and Git Bash: `API_PORT=A npm run dev -- --port B`
+- PowerShell: `$env:API_PORT = "A"`, then `npm run dev -- --port B`
+
+Vite runs one dev server per checkout.
 
 ## Validation
 
-Run `bash factory/checks.sh`. For Python it runs `uv sync --frozen` and pytest
-only. Lint, format check and type check run through a test,
-`tests/test_checks.py`.
+Run `bash factory/checks.sh`. It runs `npm ci`, then the npm scripts `lint`,
+`typecheck`, `test` and `build`, then `uv sync --frozen` and pytest. Python's
+lint, format check and type check run through a test, `tests/test_checks.py`.
+The Python tests need neither Node nor `web/dist`.
 
 ## Software factory
 
