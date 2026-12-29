@@ -3,6 +3,8 @@
 import socket
 import threading
 import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
@@ -18,7 +20,7 @@ from langgraph.checkpoint.serde.jsonplus import (
 )
 from langsmith import utils as langsmith_utils
 from langsmith.utils import tracing_is_enabled
-from pipeline_fakes import START, Factory, FakeRoles
+from pipeline_fakes import START, Factory, FakeRoles, KeptConnections
 
 from content_factory import agent_run
 from content_factory.agent_run import run_role
@@ -39,9 +41,17 @@ from content_factory.production.claude_agent import ClaudeAgent
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import PlanReached, RenderResult, StepFailed
 from content_factory.production.roles import SCRIPT_WRITER
+from content_factory.publish_confirmation import StorePublishConfirmation
 from content_factory.settings import Secret
 from content_factory.storage.postgres import open_saver, open_store
-from content_factory.storage.records import Answer, StepRun, Verdict
+from content_factory.storage.records import (
+    Answer,
+    NewPublication,
+    Publication,
+    StepRun,
+    Verdict,
+)
+from content_factory.storage.repositories import Store
 
 REVISE = ScriptReview("revise", "too long")
 FIX = VideoReview("fix", "the motion stutters", "animation")
@@ -344,6 +354,88 @@ def test_a_reason_says_what_each_answer_will_do(factory: Factory) -> None:
         "Approve: run the step again.\n"
         "Request changes: run the step again with your instructions.\n"
         "Reject: drop this episode and the later ones."
+    )
+
+
+# What an answer does that the owner could not guess, in the decision's words.
+
+
+@pytest.mark.parametrize(
+    ("question", "sentence"),
+    [
+        ("failure", "Reject: drop this episode and the later ones."),
+        (
+            "purchase",
+            "Approve: buy that request again, which may charge you twice.",
+        ),
+        ("draft", "Approve: treat the draft as sent and send nothing."),
+        ("video", "Approve: accept the video as it is."),
+    ],
+)
+def test_a_decision_says_what_its_answer_does(
+    factory: Factory, question: str, sentence: str
+) -> None:
+    _set_up(factory, question)
+
+    assert sentence in only_decision(factory).splitlines()
+
+
+def test_approving_a_video_that_failed_its_checks_says_so(factory: Factory) -> None:
+    factory.world.answers["final_check:ep-02"] = [False] * 3
+    factory.approve_vision()
+    factory.run()
+
+    assert (
+        "Approve: send it as a draft although it failed the automatic checks."
+        in only_decision(factory).splitlines()
+    )
+
+
+class Died(BaseException):
+    """The process ends here; nothing may catch it."""
+
+
+def test_a_published_episode_stays_published_when_an_answer_is_replayed(
+    database: Secret, tmp_path: Path
+) -> None:
+    stores = KeptConnections(database)
+    die_after_the_draft: list[bool] = []
+
+    @contextmanager
+    def dying() -> Iterator[Store]:
+        recorded: list[bool] = []
+        with stores() as store:
+            record_draft = store.publications.record_draft
+
+            def record(publication: NewPublication) -> Publication:
+                recorded.append(True)
+                return record_draft(publication)
+
+            store.publications.record_draft = record  # type: ignore[method-assign]
+            yield store
+        # Committed, but the graph has not saved where it got to.
+        if recorded and die_after_the_draft:
+            die_after_the_draft.clear()
+            raise Died
+
+    factory = Factory(database, tmp_path, open_store_with=dying)
+    factory.world.answers["find_draft:ep-01"] = [DraftStatus(DraftState.UNKNOWN)]
+    factory.approve_vision()
+    factory.run()
+    factory.answer("approve")
+    die_after_the_draft.append(True)
+    with pytest.raises(Died):
+        factory.run()
+    confirmation = StorePublishConfirmation(factory.open_store)
+    (draft,) = confirmation.list_unconfirmed()
+    confirmation.confirm(draft.publication_id)
+
+    assert factory.run() is None
+
+    assert factory.statuses() == (
+        "started",
+        "finished",
+        ["published", "draft_sent", "draft_sent"],
     )
 
 

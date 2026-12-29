@@ -102,7 +102,7 @@ _TABLE: Mapping[Question, _Row] = {
         _go(Node.MEDIA, redo=ALL_PIECES, fix_rounds=0),
     ),
     Question.PURCHASE: _Row(
-        "allow that request to be bought again",
+        "buy that request again, which may charge you twice",
         _allow_rebuy,
         "run the step again with your instructions, without buying that request",
         _go(Node.VOICE, rebuy=()),
@@ -145,9 +145,16 @@ def explain(position: Position) -> str:
         reject = "drop the idea"
     else:
         reject = "drop the serial"
+    approve = row.approve_text
+    # Only the final check asks about a video from this step, so it failed.
+    if (
+        position.asking.question is Question.VIDEO
+        and position.asking.step == "post_production"
+    ):
+        approve = "send it as a draft although it failed the automatic checks"
     return (
         f"{position.asking.happened}\n"
-        f"Approve: {row.approve_text}.\n"
+        f"Approve: {approve}.\n"
         f"Request changes: {row.changes_text}.\n"
         f"Reject: {reject}."
     )

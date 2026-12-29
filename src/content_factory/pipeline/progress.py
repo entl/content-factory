@@ -34,7 +34,11 @@ def record_draft(
                 episode_id=episode_id, platform=PLATFORM, postiz_post_id=post_id
             )
         )
-    store.episodes.change_status(episode_id, "draft_sent")
+    # The owner may have confirmed it since: an answer is replayed after a crash.
+    episode = store.episodes.get_by_id(episode_id)
+    assert episode is not None
+    if episode.status != "published":
+        store.episodes.change_status(episode_id, "draft_sent")
     _close_if_complete(store, serial.id)
 
 
