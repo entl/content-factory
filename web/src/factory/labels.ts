@@ -1,11 +1,15 @@
 /** The one place that names steps, statuses and worker states for people. */
 
 import type {
+  AnswerChannel,
+  Decision,
+  DecisionKind,
   EpisodeStatus,
   SerialStatus,
   Step,
   StepRun,
   StepStatus,
+  Verdict,
   WorkerState,
 } from "./model";
 
@@ -53,4 +57,31 @@ export const WORKER_NOTICES: Record<WorkerState, string | null> = {
 
 export function stepRunLabel(run: StepRun): string {
   return `${STEP_LABELS[run.step]}, round ${run.round}: ${STEP_STATUS_LABELS[run.status]}`;
+}
+
+export const KIND_LABELS: Record<DecisionKind, string> = {
+  approval: "Approval",
+  escalation: "Escalation",
+};
+
+export const VERDICT_LABELS: Record<Verdict, string> = {
+  approve: "Approved",
+  reject: "Rejected",
+  request_changes: "Changes requested",
+};
+
+export const CHANNEL_LABELS: Record<AnswerChannel, string> = {
+  telegram: "in Telegram",
+  ui: "in the web UI",
+};
+
+/** What Reject drops; the decision's ids say it, as the pipeline reads them. */
+export function rejectConsequence({ episode_id, serial_id }: Decision): string {
+  if (episode_id !== null) return "Reject drops this episode and the later ones not yet sent.";
+  if (serial_id !== null) return "Reject drops the whole serial.";
+  return "Reject drops the idea.";
+}
+
+export function openDecisionsLabel(count: number): string {
+  return `${count} open ${count === 1 ? "decision" : "decisions"}`;
 }

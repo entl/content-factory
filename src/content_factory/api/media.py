@@ -1,10 +1,16 @@
 """The video, sound and image files of an episode."""
 
 import os
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from content_factory.api.file_rules import (
+    MEDIA_TYPES,
+    ServedFile,
+    is_hidden_folder,
+    is_redirected,
+    walk,
+)
 from content_factory.api.inputs import is_episode_number, is_slug
 from content_factory.api.plain_paths import is_plain
 from content_factory.errors import MaterialError
@@ -12,31 +18,11 @@ from content_factory.material import path_in_data_dir
 from content_factory.production.episode import EpisodePaths
 from content_factory.storage.repositories import OpenStore
 
-# No HTML or SVG: they could run scripts on the service's own origin.
-_CONTENT_TYPES = {
-    ".mp4": "video/mp4",
-    ".webm": "video/webm",
-    ".wav": "audio/wav",
-    ".mp3": "audio/mpeg",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".webp": "image/webp",
-}
-# Run state and reports, and installed packages.
-_HIDDEN_FOLDERS = frozenset({"run", "node_modules"})
-
 
 @dataclass(frozen=True)
 class MediaFile:
     path: str  # within the episode's folder, with `/`
     size: int
-    content_type: str
-
-
-@dataclass(frozen=True)
-class ServedFile:
-    path: Path
     content_type: str
 
 
@@ -51,8 +37,10 @@ class MediaLibrary:
         if folder is None:
             return None
         found = []
-        for file in _files_below(folder):
-            content_type = _CONTENT_TYPES.get(file.suffix.lower())
+        for file in walk(folder, _hides):
+            if file is None:
+                continue
+            content_type = MEDIA_TYPES.get(file.suffix.lower())
             if content_type is None:
                 continue
             try:
@@ -80,8 +68,8 @@ class MediaLibrary:
             return None
         # Checked on the resolved path: Windows accepts other spellings of a name.
         parts = file.relative_to(folder).parts
-        content_type = _CONTENT_TYPES.get(file.suffix.lower())
-        if content_type is None or _is_hidden(parts[:-1]):
+        content_type = MEDIA_TYPES.get(file.suffix.lower())
+        if content_type is None or any(map(is_hidden_folder, parts[:-1])):
             return None
         return ServedFile(file, content_type)
 
@@ -95,28 +83,8 @@ class MediaLibrary:
                 return None
         root = self._data_dir.resolve()
         folder = EpisodePaths(root, slug, f"ep-{number:02d}").episode
-        try:
-            linked = folder.resolve() != folder
-        except (OSError, RuntimeError):  # RuntimeError: a symlink loop
-            return None
-        return None if linked else folder
+        return None if is_redirected(folder) else folder
 
 
-def _is_hidden(folders: tuple[str, ...]) -> bool:
-    return any(folder.casefold() in _HIDDEN_FOLDERS for folder in folders)
-
-
-def _files_below(folder: Path) -> Iterator[Path]:
-    try:
-        entries = list(os.scandir(folder))
-    except (FileNotFoundError, NotADirectoryError):
-        return
-    for entry in entries:
-        # A junction is not a symlink to `os.walk`, which would follow it.
-        if entry.is_symlink() or entry.is_junction():
-            continue
-        if entry.is_dir():
-            if not _is_hidden((entry.name,)):
-                yield from _files_below(Path(entry.path))
-        elif entry.is_file():
-            yield Path(entry.path)
+def _hides(entry: os.DirEntry[str]) -> bool:
+    return entry.is_dir() and is_hidden_folder(entry.name)

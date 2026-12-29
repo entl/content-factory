@@ -169,6 +169,47 @@ button[aria-disabled="true"] {
   white-space: pre-wrap;
 }
 
+section + section {
+  margin-top: var(--space-4);
+}
+
+.material {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.material img,
+.material video,
+.material audio {
+  display: block;
+  max-width: 100%;
+}
+
+.material video {
+  max-height: 70vh;
+}
+
+.material-text {
+  white-space: pre-wrap;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  margin: 0;
+  font: inherit;
+}
+
+.answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.answer p {
+  margin: 0;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
