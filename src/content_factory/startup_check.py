@@ -4,7 +4,6 @@ No message holds a setting's value: each is made here, or by code whose errors
 are known to hold none.
 """
 
-import tempfile
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -16,7 +15,7 @@ from typing import Any
 from content_factory import elevenlabs, ffmpeg
 from content_factory.agent_run import sign_in_problem
 from content_factory.errors import StartupRefused, StorageError, TelegramBotError
-from content_factory.files import UnusableText, read_text
+from content_factory.files import UnusableText, read_text, write_temporary
 from content_factory.pipeline.casting import UnusableVoiceList
 from content_factory.pipeline.voice_list import SerialCasting
 from content_factory.postiz.client import PostizError
@@ -211,8 +210,9 @@ def _data_folder(data_dir: Path) -> None:
             "run `uv run content-factory init`"
         )
     try:
-        with tempfile.TemporaryFile(dir=data_dir):
-            pass
+        # One file, one attempt: on Windows `tempfile` takes a refusal for a
+        # name that is taken, and tries again for hours.
+        write_temporary(data_dir / "startup-check", b"").unlink()
     except OSError:
         raise _Problem(
             f"{DATA_DIR.name}: the data folder cannot be written to: "

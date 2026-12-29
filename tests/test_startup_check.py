@@ -12,7 +12,7 @@ from fake_telegram import TOKEN, FakeTelegram
 from fakes import Fake
 from ready_line import POSTIZ_API_KEY, SETTINGS, ready_data_folder
 
-from content_factory import agent_run
+from content_factory import agent_run, startup_check
 from content_factory.api import command
 from content_factory.cli import main
 from content_factory.settings import Secret
@@ -116,6 +116,13 @@ def _no_data_folder(line: Line) -> None:
     line.env.setenv("DATA_DIR", str(line.data_dir / "gone"))
 
 
+def _read_only_data_folder(line: Line) -> None:
+    def refuse(path: Path, content: bytes) -> Path:
+        raise PermissionError(13, "Permission denied")
+
+    line.env.setattr(startup_check, "write_temporary", refuse)
+
+
 def _unreachable_database(line: Line) -> None:
     # Refused at once; Windows takes 2 s to give up on a closed port.
     line.env.setenv("DATABASE_URL", "postgresql://a:b@127.0.0.1:port/c")
@@ -132,6 +139,10 @@ def _two_channels(line: Line) -> None:
 BROKEN: dict[str, tuple[Callable[[Line], object], str]] = {
     "database": (_unreachable_database, "DATABASE_URL: cannot connect"),
     "data folder": (_no_data_folder, "DATA_DIR: the data folder does not exist"),
+    "read-only data folder": (
+        _read_only_data_folder,
+        "DATA_DIR: the data folder cannot be written to",
+    ),
     "content policy": (
         lambda line: (line.data_dir / "policy" / "content.md").unlink(),
         "content policy: DATA_DIR/policy/content.md is missing",
