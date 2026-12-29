@@ -168,6 +168,17 @@ describe("the owner secret", () => {
     expect(textField()).toHaveValue("A fox");
   });
 
+  it("is asked for again when only blanks were typed", async () => {
+    const server = new FakeServer();
+    start("/inbox", server);
+
+    await add("A fox", "   ");
+
+    expect(screen.getByText("Enter the owner secret first.")).toHaveAttribute("role", "status");
+    expect(secretField()).toHaveFocus();
+    expect(posts(server)).toHaveLength(0);
+  });
+
   it("leaves the focus on a field when its own field goes away", async () => {
     start("/inbox");
     await userEvent.type(textField(), "A fox");
