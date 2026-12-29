@@ -36,6 +36,7 @@ from content_factory.pipeline.ports import (
     Vision,
     VisionBrief,
 )
+from content_factory.pipeline.vision_document import HEADINGS
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import CheckResult, RenderResult
 from content_factory.production.state import CheckRecord
@@ -160,6 +161,19 @@ class World:
         self.hook(f"end:{name}", episode)
 
 
+def vision_text(episodes: int = 3, design_id: str = "v6") -> str:
+    """A `vision.md` in the director's format, with invented content."""
+    plan = "\n\n".join(
+        f"### Episode {number}\n\nPurpose and cliffhanger {number}."
+        for number in range(1, episodes + 1)
+    )
+    bodies = {heading: f"The {heading.lower()} of a fox story." for heading in HEADINGS}
+    bodies["Episodes"] = plan
+    bodies["Design"] = f"The design {design_id}."
+    sections = (f"## {heading}\n\n{body}\n" for heading, body in bodies.items())
+    return "\n".join(("# Vision\n", *sections))
+
+
 class FakeRoles:
     def __init__(self, world: World) -> None:
         self.world = world
@@ -179,7 +193,9 @@ class FakeRoles:
             "vision", default=Vision(3, "v6"), feedback=brief.feedback
         )
         brief.paths.serial.mkdir(parents=True, exist_ok=True)
-        brief.paths.vision.write_text("vision", encoding="utf-8")
+        brief.paths.vision.write_text(
+            vision_text(result.episodes, result.design_id), encoding="utf-8"
+        )
         self.world.done("vision")
         return result
 

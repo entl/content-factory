@@ -18,16 +18,31 @@ writing the vision, reviewing a script or reviewing the rendered video.
 
 ## Vision
 
-Write `vision.md` with:
+Write `vision.md` with these level-2 headings, each exactly once and each with
+content under it:
 
-- the premise in one line, the whole story and its ending
-- the target viewer and the emotion
-- the main characters and the rules of the world
-- the high-level twists
-- the number of episodes, with each one's purpose and closing cliffhanger
-- the design and the narrator voice
-- the content limits
-- the publish-by date
+- `## Premise`: the premise in one line
+- `## Story`: the whole story and its ending
+- `## Audience`: the target viewer and the emotion
+- `## Characters`: the main characters
+- `## World rules`: the rules of the world
+- `## Twists`: the high-level twists
+- `## Episodes`: one heading `### Episode 1` to `### Episode N` for the N
+  episodes, numbered in order, each giving the episode's purpose and closing
+  cliffhanger
+- `## Design`: the design, by its id
+- `## Narrator voice`: the narrator voice
+- `## Content limits`: the content limits
+- `## Publish by`: the publish-by date
+
+Your task says how many episodes the serial has, or the range to choose from,
+and which design to use, or the designs to choose from. Among several designs,
+read the instructions of each and choose the one that suits the story best. A
+design the idea refers to is a preference; only a design the task lists may be
+chosen.
+
+When your task gives changes the owner requested, revise the existing
+`vision.md` accordingly and keep what they do not touch.
 
 It contains no script. The narrator voice is a voice ID that already appears in
 the owner's data folder, such as in the files of earlier serials. Never invent

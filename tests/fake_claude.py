@@ -43,6 +43,9 @@ def main() -> int:
 
     number = sum('"-p"' in line for line in earlier)
     run = scenario["runs"][min(number, len(scenario["runs"]) - 1)]
+    # Files the role writes, by path from its working folder.
+    for name, content in run.get("writes", {}).items():
+        Path(name).write_bytes(content.encode("utf-8"))
     sys.stdout.buffer.write(run.get("stdout", "").encode("utf-8"))
     sys.stdout.flush()
     sys.stderr.write(run.get("stderr", ""))

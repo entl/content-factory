@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from content_factory.production.episode import Design, EpisodePaths
-from content_factory.production.ports import Renderer, VideoChecker
+from content_factory.production.ports import Agent, Renderer, VideoChecker
 
 
 class UnknownPurchase(Exception):
@@ -67,6 +67,12 @@ class VideoReview:
     verdict: Literal["approve", "fix", "doubt"]
     notes: str = ""
     redo: Literal["sfx", "animation", "post_production"] | None = None  # for a fix
+
+
+class AgentFactory(Protocol):
+    def __call__(self, *, working_folder: Path, run_id: str) -> Agent:
+        """An agent that starts in that folder and records its runs under the id."""
+        ...
 
 
 class SafetyChecker(Protocol):
@@ -143,6 +149,37 @@ class IdeaConflict(Exception):
     """Another idea already has this slug."""
 
 
+@dataclass(frozen=True)
+class FoundIdea:
+    slug: str
+    path: str  # relative to DATA_DIR
+
+
+@dataclass(frozen=True)
+class SkippedFile:
+    name: str
+    reason: str  # never any of its content
+
+
+@dataclass(frozen=True)
+class IdeaScan:
+    ideas: tuple[FoundIdea, ...]  # oldest first
+    skipped: tuple[SkippedFile, ...]
+
+
+class UnusableVision(Exception):
+    """The vision cannot be used. The message names every problem."""
+
+
+class BibleKeeper(Protocol):
+    def keep(self, slug: str, episodes: int, design_id: str) -> None:
+        """Write the serial's bible from its vision, unless it has one.
+
+        Raises `UnusableVision`, and then writes nothing.
+        """
+        ...
+
+
 class IdeaInbox(Protocol):
     def save(self, slug: str, text: str) -> str:
         """Keep the idea and return its path relative to DATA_DIR.
@@ -154,6 +191,10 @@ class IdeaInbox(Protocol):
 
     def holds(self, slug: str, text: str) -> bool:
         """Whether exactly this text is saved as the slug's idea."""
+        ...
+
+    def scan(self) -> IdeaScan:
+        """The idea files there are, and those that cannot be used."""
         ...
 
 

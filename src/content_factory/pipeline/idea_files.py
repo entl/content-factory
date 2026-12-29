@@ -1,14 +1,27 @@
 """Ideas as files in `DATA_DIR/memory/ideas`."""
 
-import os
+import stat
 from pathlib import Path
 
-from content_factory.files import write_temporary
-from content_factory.pipeline.ports import IdeaConflict
+from content_factory.files import (
+    UnusableText,
+    create_atomically,
+    is_temporary,
+    read_text,
+)
+from content_factory.pipeline.intake import is_slug
+from content_factory.pipeline.ports import (
+    FoundIdea,
+    IdeaConflict,
+    IdeaScan,
+    SkippedFile,
+)
+
+_FOLDER = "memory/ideas"
 
 
 def _name(slug: str) -> str:
-    return f"memory/ideas/{slug}.md"
+    return f"{_FOLDER}/{slug}.md"
 
 
 class IdeaFiles:
@@ -25,14 +38,37 @@ class IdeaFiles:
         name = _name(slug)
         path = self._data_dir / name
         content = text.encode()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = write_temporary(path, content)
-        try:
-            # A link fails when the name exists, where replacing would overwrite.
-            os.link(temporary, path)
-        except FileExistsError:
-            if path.read_bytes() != content:
-                raise IdeaConflict(f"another idea is saved as {name}") from None
-        finally:
-            temporary.unlink(missing_ok=True)
+        if not create_atomically(path, content) and path.read_bytes() != content:
+            raise IdeaConflict(f"another idea is saved as {name}")
         return name
+
+    def scan(self) -> IdeaScan:
+        """Only reads: an idea file is never written to, renamed or deleted."""
+        folder = self._data_dir / _FOLDER
+        found: list[tuple[int, str]] = []
+        skipped: list[SkippedFile] = []
+        for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+            if is_temporary(path):
+                continue
+            try:
+                status = path.lstat()
+                if stat.S_ISDIR(status.st_mode):
+                    continue
+                _check_usable(path, status.st_mode)
+            except UnusableText as error:
+                skipped.append(SkippedFile(path.name, str(error)))
+            except OSError:
+                skipped.append(SkippedFile(path.name, "cannot be read"))
+            else:
+                found.append((status.st_mtime_ns, path.stem))
+        ideas = tuple(FoundIdea(slug, _name(slug)) for _, slug in sorted(found))
+        return IdeaScan(ideas, tuple(skipped))
+
+
+def _check_usable(path: Path, mode: int) -> None:
+    """Raises `UnusableText` saying why the file is no idea."""
+    if not stat.S_ISREG(mode):
+        raise UnusableText("is a link or not a regular file")
+    if path.suffix != ".md" or not is_slug(path.stem):
+        raise UnusableText("is not named <slug>.md")
+    read_text(path)
