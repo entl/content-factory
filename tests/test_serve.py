@@ -96,6 +96,11 @@ def _own_console() -> dict[str, Any]:
     return {"creationflags": subprocess.CREATE_NEW_CONSOLE, "startupinfo": hidden}
 
 
+# `serve` announces itself line by line. One of these is always among the lines;
+# only the one about a missing API_OWNER_SECRET comes after it.
+_ANNOUNCED = ("Telegram bot are running.", "Added ideas stay in the inbox.")
+
+
 @contextmanager
 def served(folder: Path, *worker: str) -> Iterator[Served]:
     port = free_port()
@@ -110,8 +115,13 @@ def served(folder: Path, *worker: str) -> Iterator[Served]:
             **_own_console(),
         )
     running = Served(process, port, log)
+
+    def announced() -> bool:
+        output = running.output()
+        return any(line in output for line in _ANNOUNCED)
+
     try:
-        wait_until(lambda: "Ctrl+C" in running.output() or process.poll() is not None)
+        wait_until(lambda: announced() or process.poll() is not None)
         assert process.poll() is None, running.output()
         yield running
     finally:
@@ -261,9 +271,12 @@ def test_a_child_that_ends_is_named_and_the_rest_goes_on(
         wait_until(lambda: said in running.output())
         wait_until((tmp_path / f"{other}.pid").exists)
         assert alive(int((tmp_path / f"{other}.pid").read_text()))
-        assert "API_OWNER_SECRET is not set" in running.output()
-        state = running.request("GET", "/api/board")["worker"]
-        assert state == ("stopped" if ended == "worker" else "running")
+        wait_until(lambda: "API_OWNER_SECRET is not set" in running.output())
+        expected = "stopped" if ended == "worker" else "running"
+        # It says so just before the thread that watched the process is gone.
+        wait_until(
+            lambda: running.request("GET", "/api/board")["worker"] == expected
+        )
         assert running.interrupt() == 0, running.output()
 
 

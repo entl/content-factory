@@ -33,11 +33,18 @@ _LIMITS = (
 )
 
 
+def _write(path: Path, text: str) -> None:
+    """At once, so that a test that sees the file reads all of it."""
+    temporary = path.with_name(f"{path.name}.tmp")
+    temporary.write_text(text)
+    os.replace(temporary, path)
+
+
 def main(folder: Path, name: str) -> None:
     print(f"stand-in {name} started", flush=True)
     if (folder / f"end-{name}").exists():
         return
-    (folder / f"{name}.pid").write_text(str(os.getpid()))
+    _write(folder / f"{name}.pid", str(os.getpid()))
     subprocess.Popen(
         [sys.executable, "-c", _CHILD, str(folder / f"{name}.child.pid")],
         start_new_session=True,
@@ -46,8 +53,7 @@ def main(folder: Path, name: str) -> None:
         time.sleep(0.05)
     settings = load_settings(*_LIMITS)
     seen = {limit.name: settings[limit] for limit in _LIMITS}
-    (folder / f"{name}.tmp").write_text(json.dumps(seen))
-    os.replace(folder / f"{name}.tmp", folder / f"{name}.limits")
+    _write(folder / f"{name}.limits", json.dumps(seen))
     time.sleep(120)
 
 
