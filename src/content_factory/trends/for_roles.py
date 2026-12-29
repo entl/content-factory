@@ -1,6 +1,7 @@
 """The one way roles read trends."""
 
 import logging
+from pathlib import PurePosixPath
 from typing import Protocol
 
 from content_factory.trends.document import render
@@ -25,10 +26,7 @@ def trends_for_roles(trends: TrendReader) -> str:
     The text comes from the web: place it last in the task, and run the role with
     `reads_web=True`.
     """
-    listing = trends.listing()
-    for skipped in listing.skipped:
-        place = "archived trend" if skipped.archived else "trend"
-        _log.warning("skipped %s file %s: %s", place, skipped.name, skipped.reason)
+    listing = _read(trends)
     shown = sorted(
         (trend for trend in listing.active if trend.stage in _SHOWN),
         key=lambda trend: trend.identity,
@@ -36,3 +34,25 @@ def trends_for_roles(trends: TrendReader) -> str:
     if not shown:
         return f"{_NONE}\n"
     return "\n".join((f"{_DATA_LINE}\n", *(render(trend) for trend in shown)))
+
+
+def trend_files_for_researcher(trends: TrendReader) -> dict[PurePosixPath, str]:
+    """Every valid trend as a file for the role that keeps them current.
+
+    Unlike other roles it sees the fading ones, and the archived ones in
+    `archive/`, so that it recognises a trend that returns. The text comes from
+    the web: run the role with `reads_web=True`.
+    """
+    listing = _read(trends)
+    archive = PurePosixPath("archive")
+    active = {PurePosixPath(each.file_name): render(each) for each in listing.active}
+    archived = {archive / each.file_name: render(each) for each in listing.archived}
+    return active | archived
+
+
+def _read(trends: TrendReader) -> TrendListing:
+    listing = trends.listing()
+    for skipped in listing.skipped:
+        place = "archived trend" if skipped.archived else "trend"
+        _log.warning("skipped %s file %s: %s", place, skipped.name, skipped.reason)
+    return listing

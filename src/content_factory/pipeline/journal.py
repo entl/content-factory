@@ -1,4 +1,4 @@
-"""`step_runs` as the record of what is finished and of the waits for the plan."""
+"""`step_runs` as the record of what is finished, and the waits for the plan."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -51,7 +51,10 @@ class Journal:
             store.step_runs.mark_waiting(run.id, PLAN_WAIT_REASON, until)
 
     def plan_wait(self, now: datetime) -> datetime | None:
-        """When the plan can be used again, or None when it can be now."""
+        """When the plan can be used again, or None when it can be now.
+
+        A limit hit by a step or by the trend analysis holds both.
+        """
         with self._open_store() as store:
-            until = store.step_runs.latest_wait()
-        return until if until is not None and until > now else None
+            waits = (store.step_runs.latest_wait(), store.analyses.latest_wait())
+        return max((each for each in waits if each and each > now), default=None)

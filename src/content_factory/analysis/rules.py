@@ -1,0 +1,61 @@
+"""When an analysis is due and how its findings change the trends."""
+
+from collections.abc import Mapping
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from content_factory.analysis.result import RefusedResult, Update, findings
+from content_factory.trends.batch import Place, TrendWrite
+from content_factory.trends.errors import InvalidTrend
+from content_factory.trends.identity import identity
+from content_factory.trends.merge import returned, updated
+from content_factory.trends.model import Trend, TrendListing
+
+INTERVAL = timedelta(days=3)
+
+
+def is_due(now: datetime, last_ended: datetime | None) -> bool:
+    return last_ended is None or now - last_ended >= INTERVAL
+
+
+def writes_for(
+    result: Mapping[str, Any], trends: TrendListing, today: date
+) -> tuple[TrendWrite, ...]:
+    """What the result changes. Raises `RefusedResult` for all of it or none."""
+    try:
+        found = findings(result, today)
+        names = [identity(each.name) for each in found.updates]
+        names += [each.identity for each in found.additions]
+        if len(set(names)) != len(names):
+            raise RefusedResult("two entries are about one trend")
+        active = {trend.identity: trend for trend in trends.active}
+        archived = {trend.identity: trend for trend in trends.archived}
+        if active.keys() - {identity(each.name) for each in found.updates}:
+            raise RefusedResult("an active trend has no update")
+        return (
+            *(_updated(each, active) for each in found.updates),
+            *(_added(each, active, archived) for each in found.additions),
+        )
+    except InvalidTrend as error:
+        raise RefusedResult(str(error)) from None
+
+
+def _updated(update: Update, active: Mapping[str, Trend]) -> TrendWrite:
+    trend = active.get(identity(update.name))
+    if trend is None:
+        raise RefusedResult("an update names a trend that is not active")
+    if set(update.changes.evidence) <= set(trend.evidence):
+        raise RefusedResult("an update has no new evidence")
+    place = Place.ARCHIVED if update.archive else Place.UPDATED
+    return TrendWrite(updated(trend, update.changes), place)
+
+
+def _added(
+    addition: Trend, active: Mapping[str, Trend], archived: Mapping[str, Trend]
+) -> TrendWrite:
+    if addition.identity in active:
+        raise RefusedResult("an addition names a trend that is active")
+    earlier = archived.get(addition.identity)
+    if earlier is None:
+        return TrendWrite(addition, Place.NEW)
+    return TrendWrite(returned(earlier, addition), Place.RETURNED)

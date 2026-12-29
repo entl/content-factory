@@ -46,6 +46,7 @@ def web(api: Api, secret: str | None = SECRET, **changes: Any) -> TestClient:
         clock=api.factory.clock,
         web=WebBuild(changes.pop("web_dir", data_dir / "no-web-build")),
         monthly_credits=changes.pop("monthly_credits", None),
+        scheduled_analysis=True,
     )
     return TestClient(built.app, base_url=BASE)
 

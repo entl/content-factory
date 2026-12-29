@@ -264,6 +264,17 @@ class Clock(Protocol):
         ...
 
 
+class BetweenSteps(Protocol):
+    """Work that uses the plan and is no step of an idea, such as the analysis."""
+
+    def run_due(self) -> datetime | None:
+        """Do what is due before the next step; no step runs meanwhile.
+
+        Returns when its waiting work can resume, or None.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class Roles:
     safety_checker: SafetyChecker

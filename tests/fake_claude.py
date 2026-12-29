@@ -30,6 +30,9 @@ def main() -> int:
 
     call = {"arguments": arguments, "environment": dict(os.environ), "cwd": os.getcwd()}
     call["files"] = os.listdir()
+    call["tree"] = sorted(
+        path.as_posix() for path in Path().rglob("*") if path.is_file()
+    )
     if "-p" in arguments:
         path = arguments[arguments.index("--system-prompt-file") + 1]
         call["instructions_path"] = path

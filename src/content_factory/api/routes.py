@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
+from content_factory.analysis.asking import REQUESTED, AnalysisRequests
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, server_sent_events
 from content_factory.api.decisions import OwnerDecisions
@@ -37,6 +38,7 @@ class Endpoints:
     material: MaterialLibrary
     publications: OwnerPublications
     changes: ChangeFeed
+    analyses: AnalysisRequests
 
 
 class NewIdeaBody(BaseModel):
@@ -64,6 +66,11 @@ class ConfirmedPublication:
 class PostedIdea:
     slug: str
     status: IdeaStatus
+
+
+@dataclass(frozen=True)
+class RequestedAnalysis:
+    detail: str
 
 
 def _found[T](value: T | None) -> T:
@@ -111,6 +118,11 @@ def _writes(api: APIRouter, endpoints: Endpoints) -> None:
         if not submitted.added:
             response.status_code = 200
         return PostedIdea(submitted.idea.slug, submitted.idea.status)
+
+    @api.post("/trends/analysis", status_code=202)
+    def analyse_trends() -> RequestedAnalysis:
+        endpoints.analyses.request()
+        return RequestedAnalysis(REQUESTED)
 
     @api.post("/decisions/{decision_id}/answer")
     def answer(decision_id: int, body: AnswerBody) -> AnswerResult:

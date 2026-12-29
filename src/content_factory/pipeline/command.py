@@ -13,13 +13,14 @@ from pathlib import Path
 
 from content_factory import freesound
 from content_factory.agent_run import run_role
+from content_factory.analysis.command import trend_analysis
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.animator import RoleAnimator
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.director import RoleDirector
 from content_factory.pipeline.episode_sounds import EpisodeSounds
 from content_factory.pipeline.idea_files import IdeaFiles
-from content_factory.pipeline.pipeline import Pipeline
+from content_factory.pipeline.pipeline import PLAN_WAIT, Pipeline
 from content_factory.pipeline.ports import (
     AgentFactory,
     Casting,
@@ -122,6 +123,7 @@ def build_pipeline(*, clock: Clock, sleep: Callable[[float], None]) -> Pipeline:
         services=services,
         inbox=IdeaFiles(data_dir),
         clock=clock,
+        between_steps=trend_analysis(data_dir, open_database, clock, PLAN_WAIT),
         calendar=PublishingCalendar(
             PublishingRules(settings[PUBLISH_HOUR], settings[MAX_UNPUBLISHED_DRAFTS]),
             LocalTime(),

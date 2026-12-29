@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from content_factory.agent_run import RECORDS_FILE, PlanLimit, Success, run_role
+from content_factory.analysis.asking import AnalysisPending
+from content_factory.analysis.command import request_analysis
 from content_factory.api.command import DEFAULT_PORT, run_serve
 from content_factory.backup.command import list_backups, run_backup, run_restore
 from content_factory.cleanup.command import preview_cleanup
@@ -164,6 +166,11 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _analyse_trends(args: argparse.Namespace) -> int:
+    request_analysis()
+    return 0
+
+
 def _backup(args: argparse.Namespace) -> int:
     run_backup()
     return 0
@@ -270,6 +277,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="serve the API and web UI only: no steps run and Telegram is off",
     )
     serve.set_defaults(run=_serve)
+    analyse = commands.add_parser(
+        "analyse-trends",
+        help="ask for a trend analysis, which `serve` runs between two steps",
+    )
+    analyse.set_defaults(run=_analyse_trends)
     backup = commands.add_parser("backup", help="back up DATA_DIR and the database")
     backup.set_defaults(run=_backup)
     restore = commands.add_parser("restore", help="restore a backup")
@@ -297,6 +309,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error: {problem}", file=sys.stderr)
         return 1
     except (
+        AnalysisPending,
         BackupError,
         CheckError,
         ImportRefused,

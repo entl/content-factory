@@ -20,7 +20,7 @@ class ClaudeAgent:
         *,
         data_dir: Path,
         working_folder: Path,
-        run_id: str,
+        run_id: str | None,
     ) -> None:
         self._run_role = run_role
         self._data_dir = data_dir
@@ -39,6 +39,7 @@ class ClaudeAgent:
             reads_web=role.reads_web,
             data_dir=self._data_dir,
             run=self._run_id,
+            max_turns=role.max_turns,
         )
         if isinstance(outcome, Success):
             return outcome.result

@@ -35,7 +35,9 @@ def test_help_lists_init(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(["--help"])
     assert exit_info.value.code == 0
-    assert "init" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "init" in out
+    assert "analyse-trends" in out
 
 
 def test_creates_exactly_the_layout(

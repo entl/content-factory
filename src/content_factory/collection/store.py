@@ -2,7 +2,8 @@
 
 import json
 import stat
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,10 +29,35 @@ FOLDER = "collected"
 FORMAT_VERSION = 1
 
 
+@dataclass(frozen=True)
+class CollectionFile:
+    source: str
+    made_at: datetime
+    path: Path
+
+
 class DiskCollectionStore:
     def __init__(self, data_dir: Path) -> None:
         self._data_dir = data_dir
         self._root = data_dir / FOLDER
+
+    def files_after(
+        self, after: Mapping[str, datetime], not_after: datetime
+    ) -> list[CollectionFile]:
+        """Each source's collections newer than its time in `after`, newest first.
+
+        All of a source's collections when it has no time there. No link is
+        followed.
+        """
+        found = [
+            CollectionFile(folder.name, made_at, path)
+            for folder in self._source_folders()
+            for path in _regular_files(folder)
+            if (made_at := rules.collected_at(path.name))
+            and made_at <= not_after
+            and (folder.name not in after or made_at > after[folder.name])
+        ]
+        return sorted(found, key=lambda file: (file.made_at, file.source), reverse=True)
 
     def newest_time(self, source: str, not_after: datetime) -> datetime | None:
         newest = self._newest_file(source, not_after)
@@ -118,7 +144,11 @@ class DiskCollectionStore:
 def _regular_files(folder: Path) -> Iterator[Path]:
     for path in folder.iterdir():
         # lstat: a link is not a regular file, whatever it leads to.
-        if stat.S_ISREG(path.lstat().st_mode):
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:  # deleted since the folder was listed
+            continue
+        if stat.S_ISREG(mode):
             yield path
 
 

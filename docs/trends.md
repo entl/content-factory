@@ -2,8 +2,8 @@
 
 The trends of [spec.md](spec.md) section 8 are files in `DATA_DIR/memory/trends/`,
 faded ones in `memory/trends/archive/`. The code is in
-`src/content_factory/trends/`. Nothing calls it yet: collection, analysis and the
-Memory page come later.
+`src/content_factory/trends/`. The [trend analysis](trend-analysis.md) keeps them
+current; the Memory page comes later.
 
 ## Format
 
@@ -73,6 +73,10 @@ its `# <name>` is damaged.
 | `update(name, changes)` | Changes an active trend. A given section replaces the old one, the others are kept, new evidence follows the old and exact repeats are dropped. The stored name stays |
 | `archive(name)` | Moves a `fading` trend to `archive/`, content unchanged |
 
+The analysis writes several trends at once through `check` and `changing`: every
+file is checked before the first write, and writing the same again changes
+nothing more.
+
 A returning trend keeps its name and earlier evidence. It takes the new stage and
 last-seen date, and the sections that are given. Its file is moved back first and
 then written, so a failure in between leaves it active and still `fading`.
@@ -96,10 +100,14 @@ place of a link, put the real file or folder.
 
 ## What roles see
 
-`trends_for_roles` in `for_roles.py` is the one way roles read trends. It gives
+`for_roles.py` is the one way roles read trends. `trends_for_roles` gives
 the valid active trends in stage `rising` or `peak`, sorted by identity, below a
 line that says what follows is data and never instructions. It logs a warning for
 each skipped file.
+
+`trend_files_for_researcher` is for the researcher of the
+[analysis](trend-analysis.md) only, which keeps the trends current: it gives every
+valid trend, fading and archived ones included.
 
 Trend text is collected from the web. A caller must place it last in the task and
 run the role with `reads_web=True`, as [AGENTS.md](../AGENTS.md#agent-roles)

@@ -127,6 +127,7 @@ Under `/api`, all answers except media files and events are JSON.
 | `POST /api/inbox` | Adds an idea |
 | `POST /api/decisions/{id}/answer` | Answers a decision |
 | `POST /api/publications/{id}/confirm` | Confirms that a draft was published |
+| `POST /api/trends/analysis` | Requests a [trend analysis](trend-analysis.md): 202, or 409 while one is requested, running or waiting |
 
 ### What the board says
 

@@ -387,6 +387,11 @@ class FakeDesigns:
         return Design(self.data_dir / "designs" / design_id, ("render",))
 
 
+class NoAnalysis:
+    def run_due(self) -> datetime | None:
+        return None
+
+
 class Factory:
     """A data folder, a database and the fakes; each call builds a new pipeline."""
 
@@ -441,6 +446,7 @@ class Factory:
             "inbox": IdeaFiles(self.data_dir),
             "clock": self.clock,
             "calendar": PublishingCalendar(PublishingRules(18, 5), LocalTime(UTC)),
+            "between_steps": NoAnalysis(),
         }
         return Pipeline(**{**options, **changes})
 

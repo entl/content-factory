@@ -38,6 +38,8 @@ Verdict = Literal["approve", "reject", "request_changes"]
 AnswerChannel = Literal["telegram", "ui"]
 UsageOutcome = Literal["bought", "not sent", "rejected", "unknown"]
 DraftAttemptState = Literal["started", "refused", "sent", "unknown"]
+AnalysisOrigin = Literal["schedule", "owner"]
+AnalysisStatus = Literal["requested", "running", "waiting", "succeeded", "failed"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -242,3 +244,22 @@ class TelegramMessage(NewTelegramMessage):
     id: int
     sent_at: datetime
     settled_at: datetime | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Analysis:
+    """One analysis of the trends."""
+
+    id: int
+    channel_id: str
+    origin: AnalysisOrigin
+    status: AnalysisStatus
+    instructions: str
+    requested_at: datetime
+    waits_until: datetime | None
+    ended_at: datetime | None
+    result: Any  # the accepted result, as JSON
+    changes: Any  # what it writes, as JSON
+    read_until: Any  # by source, the time of the newest collection read
+    decision_id: int | None
+    answered_at: datetime | None

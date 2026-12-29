@@ -16,8 +16,8 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any, ClassVar
@@ -105,6 +105,8 @@ class _Request:
     result_schema: dict[str, Any]
     access: Access
     program: tuple[str, ...]
+    max_turns: int | None
+    check: Callable[[Any], str | None] | None
 
 
 @dataclass(frozen=True)
@@ -150,6 +152,8 @@ def run_role(
     data_dir: Path,
     program: Sequence[str] | None = None,
     run: str | None = None,
+    max_turns: int | None = None,
+    check: Callable[[Any], str | None] | None = None,
 ) -> Outcome:
     """Run a role, and once more if its result is invalid.
 
@@ -158,6 +162,8 @@ def run_role(
     and applies to each attempt. `program` is the command that stands for `claude`,
     and `run` names the production run the records belong to. A web role can read
     what is in `working_folder`, so one that would expose credentials is refused.
+    `max_turns` limits Claude's turns in each attempt. `check` says why a result
+    that fits the schema is still invalid, or None.
     Raises ValueError for invalid arguments and OSError when the run cannot be
     recorded; neither starts a process.
     """
@@ -185,6 +191,8 @@ def run_role(
         result_schema=result_schema,
         access=access,
         program=tuple(CLAUDE if program is None else program),
+        max_turns=max_turns,
+        check=check,
     )
     outcome = _recorded_attempt(request, data_dir, role, 1, run)
     if isinstance(outcome, InvalidResult):
@@ -202,7 +210,9 @@ def _recorded_attempt(
         # What is recorded when the attempt is interrupted.
         attempt = _Attempt(OtherError("interrupted"))
         try:
+            # Kept before the check, so that a failing check loses no usage.
             attempt = _attempt(request, start + request.time_limit)
+            attempt = _checked(request, attempt)
         finally:
             record = {
                 "started_at": started_at.isoformat(),
@@ -217,6 +227,16 @@ def _recorded_attempt(
             }
             file.write(json.dumps(record) + "\n")
     return attempt.outcome
+
+
+def _checked(request: _Request, attempt: _Attempt) -> _Attempt:
+    outcome = attempt.outcome
+    if request.check is None or not isinstance(outcome, Success):
+        return attempt
+    problem = request.check(outcome.result)
+    if problem is None:
+        return attempt
+    return replace(attempt, outcome=InvalidResult(_message(problem)))
 
 
 def _program(command: Sequence[str]) -> list[str] | OtherError:
@@ -338,6 +358,8 @@ def _run_print(
         "--strict-mcp-config",
         *request.access.arguments,
     ]
+    if request.max_turns is not None:
+        command += ["--max-turns", str(request.max_turns)]
     # Files, not pipes: a child that keeps a pipe open cannot delay the return.
     with (
         task.open("rb") as stdin,
