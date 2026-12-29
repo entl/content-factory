@@ -69,6 +69,7 @@ next backup.
   `.oga`, `.opus`, `.flac`, `.aif`, `.aiff` and `.wma`
 - the saved voice responses in `voice/`, the sound library `sfx/` and
   `agent-runs.jsonl`
+- the collected trend data in `collected/` ([collection.md](collection.md))
 - installed or generated folders inside a design or serial: `node_modules`,
   `.git`, `out`, `dist`, `build`, `.cache` and `__pycache__`
 - lock files, temporary files, and anything reached through a link or junction.

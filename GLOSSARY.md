@@ -84,6 +84,10 @@ _Avoid_: Design assets, episode design
 An observed topic, visual, story, sound, hook or format that is drawing attention now, with its evidence and a stage: rising, peak or fading. A faded one is archived and may return.
 _Avoid_: Hype, hot topic
 
+**Collection**:
+The raw data saved from one source at one time. It is not a Trend: nobody has judged it, and most of it never becomes one.
+_Avoid_: Trend data, scrape, snapshot
+
 **Suggestion**:
 A proposed improvement, with evidence from published Episodes, that the owner has not accepted yet.
 _Avoid_: Feedback, recommendation
