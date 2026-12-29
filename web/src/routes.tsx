@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { BoardPage } from "./board/BoardPage";
 import { InboxPage } from "./inbox/InboxPage";
+import { UsagePage } from "./usage/UsagePage";
 
 interface AppRoute {
   path: string;
@@ -12,4 +13,5 @@ interface AppRoute {
 export const ROUTES: AppRoute[] = [
   { path: "/", title: "Board", Page: BoardPage },
   { path: "/inbox", title: "Inbox", Page: InboxPage },
+  { path: "/usage", title: "Usage", Page: UsagePage },
 ];

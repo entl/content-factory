@@ -2,6 +2,7 @@
 
 import type { Board, IdeaStatus, InboxIdea } from "../factory/model";
 import type { AddResult, FactoryApi } from "../factory/ports";
+import type { Usage } from "../factory/usage";
 
 // What a header may carry: printable Latin-1.
 const SENDABLE = /^[\x20-\x7e\xa0-\xff]+$/;
@@ -19,6 +20,10 @@ export class HttpApi implements FactoryApi {
 
   inbox(): Promise<InboxIdea[]> {
     return this.#read<InboxIdea[]>("/api/inbox");
+  }
+
+  usage(): Promise<Usage> {
+    return this.#read<Usage>("/api/usage");
   }
 
   async addIdea(text: string, secret: string): Promise<AddResult> {

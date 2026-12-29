@@ -1,6 +1,7 @@
 /** What the pages need from outside. */
 
 import type { Board, IdeaStatus, InboxIdea } from "./model";
+import type { Usage } from "./usage";
 
 export type AddResult =
   | { kind: "added" }
@@ -16,6 +17,7 @@ export type AddResult =
 export interface FactoryApi {
   board(): Promise<Board>;
   inbox(): Promise<InboxIdea[]>;
+  usage(): Promise<Usage>;
   /** Says what became of it; never rejects. */
   addIdea(text: string, secret: string): Promise<AddResult>;
 }
