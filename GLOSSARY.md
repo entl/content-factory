@@ -35,7 +35,19 @@ One voicing of all the spoken lines of one Episode, in order. It is what the per
 _Avoid_: Recording, voiceover
 
 **Bible**:
-The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, narrator voice and content limits, copied from the approved Vision, followed by what each Episode with an accepted Script establishes.
+The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, voices and content limits, copied from the approved Vision, followed by what each Episode with an accepted Script establishes.
+
+**Voice list**:
+The voices the factory may use, each with a name. The Director gives every speaker of a Serial one of them.
+_Avoid_: Cast list, voice bank
+
+**Sound library**:
+The sound effects and music the factory keeps and reuses, shared by every Design.
+_Avoid_: Asset folder, sample pack
+
+**Cue**:
+A place in an Episode's lines where a sound effect or music is heard.
+_Avoid_: Marker, trigger
 
 **Shot**:
 One timed stretch of an Episode's picture, listed in the Script's shot table.

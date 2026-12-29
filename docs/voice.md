@@ -38,6 +38,23 @@ UTF-8, in the episode folder:
 
 All of this is checked before any request.
 
+## Voice list
+
+`DATA_DIR/voices.json` lists the voices the pipeline may use, by name:
+
+```json
+{"<name>": {"id": "<voice ID>", "description": "<optional>"}}
+```
+
+Names are unique and not blank, and an ID is ASCII letters and digits. The
+director chooses names from it under `## Voices` in the vision, and the script
+must give each speaker that voice and use no other. The pipeline checks this
+again before every purchase. The `voice` command does not read the list.
+
+A retake in the pipeline changes only audio tags and punctuation. The approved
+lines are kept in the episode's `run/approved-lines.json`; a `lines.json` whose
+speakers, voices or words differ from it gets no retake.
+
 ## Audio tags
 
 Text in square brackets directs the delivery, for example `[whispers]`,
@@ -97,6 +114,9 @@ checks no limit and rebuilds the three files.
 
 Nothing is retried automatically. The first failed request stops the run.
 
+Sound effects bought by the pipeline ([sfx.md](sfx.md)) are saved in the same
+folder as `<key>.mp3`, as received.
+
 ## Credit limits
 
 A row is estimated at one credit per character, tags included. The number of
@@ -119,6 +139,10 @@ ElevenLabs account are not counted**, and the account's balance is not checked.
 written to disk before it is sent (`id`, `time`, `key`, `estimate`) and one
 with its result (`id`, `outcome`, `credits`, and `estimated: true` when the
 estimate stands in for a missing cost).
+
+A sound effect is recorded in the same ledger, with its `episode`
+(`<slug>/ep-NN`), under the same lock. It counts towards the same month, and its
+reserved price is described in [sfx.md](sfx.md).
 
 | What happened | `outcome` | `credits` |
 |---|---|---|
