@@ -186,6 +186,15 @@ def lines_text(*texts: str) -> str:
     return json.dumps({"voices": {"Narrator": "fakeVoice"}, "rows": rows})
 
 
+def write_cues(paths: EpisodePaths) -> None:
+    """Valid `captions.json` and `shots.json`."""
+    paths.public.mkdir(parents=True, exist_ok=True)
+    captions = [{"start": 0.0, "end": 3.0, "text": "Hello."}]
+    shots = [{"id": "s1", "start": 0.0, "end": 3.0}]
+    (paths.public / "captions.json").write_text(json.dumps(captions), "utf-8")
+    (paths.public / "shots.json").write_text(json.dumps(shots), "utf-8")
+
+
 class FakeRoles:
     def __init__(self, world: World) -> None:
         self.world = world
@@ -248,6 +257,7 @@ class FakeRoles:
 
     def animate(self, brief: EpisodeBrief) -> None:
         self._episode("animate", brief)
+        write_cues(brief.paths)
         self.world.done("animate", brief.paths.episode_id)
 
     def finish(self, brief: EpisodeBrief) -> None:

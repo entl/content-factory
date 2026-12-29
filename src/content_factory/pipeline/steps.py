@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from content_factory.episode_files import InputError, load_captions, load_shots
 from content_factory.pipeline import progress
 from content_factory.pipeline.delivery import Delivery
 from content_factory.pipeline.outcome import Outcome, Verdict, storable
@@ -237,6 +238,17 @@ def _film(
     return Outcome()
 
 
+def _cue_problem(paths: EpisodePaths) -> str | None:
+    """What is wrong with the cue files, which would waste a render."""
+    problems = []
+    for load in (load_captions, load_shots):
+        try:
+            load(paths.episode)
+        except InputError as error:
+            problems.append(str(error))
+    return "; ".join(problems) or None
+
+
 class AnimationStep(_EpisodeStep):
     step = "animation"
 
@@ -248,6 +260,9 @@ class AnimationStep(_EpisodeStep):
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
         self._animator.animate(brief)
+        problem = _cue_problem(brief.paths)
+        if problem is not None:
+            return Outcome(Verdict.FIX, problem)
         return _film(self._silent, brief, f"silent-{job.run_id}", Verdict.FIX)
 
 
