@@ -4,7 +4,7 @@ import type { AnswerResult, Decision, Verdict } from "../factory/model";
 import type { WriteFailure } from "../factory/ports";
 import { useServices } from "../live/services";
 import { failureMessage } from "../owner/failureMessage";
-import type { SecretEntry } from "../owner/useSecretEntry";
+import { SECRET_NEEDED, type SecretEntry } from "../owner/useSecretEntry";
 
 const MAX_COMMENT = 4000; // as the API has it
 
@@ -42,8 +42,7 @@ export function AnswerForm({ decision, secret, onAnswered }: Props) {
     }
     const taken = secret.take();
     if (taken === null) {
-      setProblem("Enter the owner secret first.");
-      secret.focus();
+      setProblem(SECRET_NEEDED);
       return;
     }
     inFlight.current = true;

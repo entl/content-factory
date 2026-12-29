@@ -1,8 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
-import type { AddResult } from "../factory/ports";
 import { useServices } from "../live/services";
 import { ReplaceSecretButton, SecretField } from "../owner/SecretControls";
-import { useSecretEntry } from "../owner/useSecretEntry";
+import { SECRET_NEEDED, useSecretEntry } from "../owner/useSecretEntry";
 import { resultMessage } from "./resultMessage";
 
 export function IdeaForm({ onAdded }: { onAdded: () => void }) {
@@ -10,7 +9,7 @@ export function IdeaForm({ onAdded }: { onAdded: () => void }) {
   const secretEntry = useSecretEntry();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<AddResult | null>(null);
+  const [report, setReport] = useState<string | null>(null);
   // State changes too late to stop a second submit in the same moment.
   const inFlight = useRef(false);
   const textField = useRef<HTMLTextAreaElement>(null);
@@ -19,15 +18,18 @@ export function IdeaForm({ onAdded }: { onAdded: () => void }) {
     event.preventDefault();
     if (inFlight.current) return;
     const secret = secretEntry.take(textField.current);
-    // The field is required, but only of something other than blanks.
-    if (secret === null) return;
+    // `required` lets a secret of only blanks through.
+    if (secret === null) {
+      setReport(SECRET_NEEDED);
+      return;
+    }
     inFlight.current = true;
     setSending(true);
-    setResult(null);
+    setReport(null);
     const outcome = await api.addIdea(text, secret);
     inFlight.current = false;
     setSending(false);
-    setResult(outcome);
+    setReport(resultMessage(outcome));
     if (outcome.kind === "added" || outcome.kind === "known") {
       setText("");
       onAdded();
@@ -55,7 +57,7 @@ export function IdeaForm({ onAdded }: { onAdded: () => void }) {
         </button>
         <ReplaceSecretButton entry={secretEntry} />
       </div>
-      <p role="status">{result && resultMessage(result)}</p>
+      <p role="status">{report}</p>
     </form>
   );
 }

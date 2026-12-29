@@ -4,7 +4,7 @@ import type { WriteFailure } from "../factory/ports";
 import { useServices } from "../live/services";
 import { useLiveReading } from "../live/useLiveReading";
 import { failureMessage } from "../owner/failureMessage";
-import type { SecretEntry } from "../owner/useSecretEntry";
+import { SECRET_NEEDED, type SecretEntry } from "../owner/useSecretEntry";
 import { Loaded } from "../ui/Loaded";
 
 type Report = { failed: boolean; text: string };
@@ -75,8 +75,7 @@ function DraftItem({ draft, secret, onSending, onConfirmed, onFailed }: ItemProp
     if (inFlight.current) return;
     const taken = secret.take();
     if (taken === null) {
-      onFailed("Enter the owner secret first.");
-      secret.focus();
+      onFailed(SECRET_NEEDED);
       return;
     }
     inFlight.current = true;

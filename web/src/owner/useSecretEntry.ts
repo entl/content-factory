@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useOwnerSecret } from "./useOwnerSecret";
 
+export const SECRET_NEEDED = "Enter the owner secret first.";
+
 /** Asks for the owner secret when the tab has none, for every write of one page. */
 export function useSecretEntry() {
   const owner = useOwnerSecret();
@@ -17,17 +19,20 @@ export function useSecretEntry() {
     attach: (element: HTMLInputElement | null) => {
       field.current = element;
     },
-    focus: () => field.current?.focus(),
     enter: setEntered,
     toggleReplacing: () => setReplacing(!replacing),
     /**
-     * The secret to send with, keeping a newly typed one; null when none was typed.
-     * The field then goes away, so a focus on it moves to `next`.
+     * The secret to send with, keeping a newly typed one. The field then goes away,
+     * so a focus on it moves to `next`. Null when only blanks or nothing was typed;
+     * the field then gets the focus, and the caller says `SECRET_NEEDED`.
      */
     take(next?: HTMLElement | null): string | null {
       if (!asking) return owner.secret;
       const typed = entered.trim();
-      if (typed === "") return null;
+      if (typed === "") {
+        field.current?.focus();
+        return null;
+      }
       if (document.activeElement === field.current) next?.focus();
       owner.keep(typed);
       setEntered("");
