@@ -2,6 +2,7 @@
 
 import os
 import re
+from pathlib import Path
 
 from content_factory.settings import VARIABLES
 
@@ -38,3 +39,10 @@ def filtered_environment() -> dict[str, str]:
                 continue
         environment[name] = value
     return environment
+
+
+def claude_config_folder(cwd: Path) -> Path:
+    """Where Claude Code, started in `cwd`, keeps its sign-in and its own files."""
+    given = os.environ.get("CLAUDE_CONFIG_DIR")
+    # A relative one is relative to where Claude Code runs.
+    return (cwd / given if given else Path.home() / ".claude").resolve()

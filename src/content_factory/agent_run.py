@@ -1,9 +1,10 @@
 """Run one agent role through `claude -p` (docs/spec.md section 3, "Agent runs").
 
-Every call is approved without asking. A role that reads the web or comments gets
-only the tools in `_WEB_ROLE_TOOLS`, any other role gets every tool (see "Agent
-roles" in AGENTS.md). Neither gets the owner's Claude Code settings. Every attempt
-adds a line to `agent-runs.jsonl` in the data folder.
+No call ever asks for permission. A role that reads the web or comments gets only
+web and reading tools, which reach no file outside its working folder; any other
+role gets every tool, approved in advance (`role_access.py`, and "Agent roles" in
+AGENTS.md). Neither gets the owner's Claude Code settings. Every attempt adds a
+line to `agent-runs.jsonl` in the data folder.
 """
 
 import contextlib
@@ -26,6 +27,7 @@ from jsonschema.validators import validator_for
 
 from content_factory import process_tree
 from content_factory.environment import filtered_environment
+from content_factory.role_access import Access, access_for
 
 CLAUDE: tuple[str, ...] = ("claude",)
 RECORDS_FILE = "agent-runs.jsonl"
@@ -80,11 +82,6 @@ _SET = {
     "MAX_STRUCTURED_OUTPUT_RETRIES": "1",
 }
 
-# All that exists in a run that reads text from strangers: no shell, no writing,
-# and nothing that acts beyond the run. A list of what is allowed, so that tools
-# Claude Code adds later stay out.
-_WEB_ROLE_TOOLS = ("WebSearch", "WebFetch", "Read", "Grep", "Glob")
-
 _SIGN_IN_ERRORS = (
     "Not logged in",
     "Login expired",
@@ -106,7 +103,7 @@ class _Request:
     model: str
     time_limit: float
     result_schema: dict[str, Any]
-    reads_web: bool
+    access: Access
     program: tuple[str, ...]
 
 
@@ -136,9 +133,10 @@ def run_role(
     `reads_web` must be true for a role that reads web pages or viewer comments,
     including text collected or pasted by someone else. `time_limit` is in seconds
     and applies to each attempt. `program` is the command that stands for `claude`,
-    and `run` names the production run the records belong to. Raises ValueError for
-    invalid arguments and OSError when the run cannot be recorded; neither starts a
-    process.
+    and `run` names the production run the records belong to. A web role can read
+    what is in `working_folder`, so one that would expose credentials is refused.
+    Raises ValueError for invalid arguments and OSError when the run cannot be
+    recorded; neither starts a process.
     """
     if not role.strip():
         raise ValueError("the role name is empty")
@@ -148,6 +146,8 @@ def run_role(
         raise ValueError("the time limit must be a positive number of seconds")
     if not working_folder.is_dir():
         raise ValueError(f"the working folder is not a folder: {working_folder}")
+    access = access_for(reads_web)
+    folder = access.folder(working_folder)
     try:
         validator_for(result_schema).check_schema(result_schema)
     except SchemaError as error:
@@ -156,11 +156,11 @@ def run_role(
     request = _Request(
         instructions=instructions,
         task=task,
-        working_folder=working_folder,
+        working_folder=folder,
         model=model,
         time_limit=time_limit,
         result_schema=result_schema,
-        reads_web=reads_web,
+        access=access,
         program=tuple(CLAUDE if program is None else program),
     )
     outcome = _recorded_attempt(request, data_dir, role, 1, run)
@@ -208,7 +208,7 @@ def _attempt(request: _Request, deadline: float) -> _Attempt:
             )
         )
     program = [executable, *request.program[1:]]
-    environment = filtered_environment() | _SET
+    environment = filtered_environment() | _SET | dict(request.access.environment)
     try:
         with tempfile.TemporaryDirectory(prefix="content-factory-agent-") as temporary:
             folder = Path(temporary)
@@ -278,7 +278,7 @@ def _run_print(
     instructions = folder / "instructions.md"
     instructions.write_bytes(request.instructions.encode("utf-8"))
     task = folder / "task.md"
-    task.write_bytes(request.task.encode("utf-8"))
+    task.write_bytes(request.access.task(request.task).encode("utf-8"))
     command = [
         *program,
         "-p",
@@ -296,13 +296,8 @@ def _run_print(
         "--setting-sources",
         "",
         "--strict-mcp-config",
-        "--permission-mode",
-        "bypassPermissions",
-        "--permission-prompts",
-        "none",
+        *request.access.arguments,
     ]
-    if request.reads_web:
-        command += ["--tools", ",".join(_WEB_ROLE_TOOLS)]
     # Files, not pipes: a child that keeps a pipe open cannot delay the return.
     with (
         task.open("rb") as stdin,

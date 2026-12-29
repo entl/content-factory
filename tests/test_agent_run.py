@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from fakes import (
     result,
     run,
 )
+from test_data_dir_location import link_folder
 
 from content_factory import process_tree
 from content_factory.agent_run import (
@@ -28,7 +30,7 @@ from content_factory.agent_run import (
     Timeout,
     run_role,
 )
-from content_factory.settings import VARIABLES
+from content_factory.settings import VARIABLES, repository_roots
 
 SCHEMA = {
     "type": "object",
@@ -400,12 +402,7 @@ def test_command_line_and_input(
     assert value("--model") == "haiku"
     assert json.loads(value("--json-schema")) == SCHEMA
     assert value("--setting-sources") == ""
-    assert value("--permission-mode") == "bypassPermissions"
-    assert value("--permission-prompts") == "none"
-    # Nothing limits the folders, and only `--tools` ever limits the tools.
     for absent in (
-        "--restricted",
-        "--allowedTools",
         "--disallowedTools",
         "--disable-slash-commands",
         "--mcp-config",
@@ -425,23 +422,176 @@ def test_command_line_and_input(
         assert Path(each["cwd"]).samefile(folders[0])
 
 
-def test_web_role_gets_only_reading_and_web_tools(call: Any, fake: Fake) -> None:
-    call(reads_web=True)
-
+def limits(call: Any, fake: Fake, reads_web: bool) -> list[str]:
+    """The arguments after those every role gets."""
+    call(reads_web=reads_web)
     (printed,) = fake.runs()
-    arguments = printed["arguments"]
-    assert arguments.count("--tools") == 1
-    # `--tools` takes every value up to the next flag, so the list must end there.
-    after = arguments[arguments.index("--tools") + 1 :]
-    assert after == ["WebSearch,WebFetch,Read,Grep,Glob"]
+    arguments: list[str] = printed["arguments"]
+    return arguments[arguments.index("--strict-mcp-config") + 1 :]
+
+
+def test_web_role_is_confined_to_reading_its_folder_and_the_web(
+    call: Any, fake: Fake
+) -> None:
+    assert limits(call, fake, reads_web=True) == [
+        "--restricted",
+        "--tools",
+        "WebSearch,WebFetch,Read,Grep,Glob",
+        "--permission-mode",
+        "dontAsk",
+        "--permission-prompts",
+        "none",
+        "--allowedTools",
+        "WebSearch,WebFetch",
+    ]
 
 
 def test_normal_role_keeps_every_tool(call: Any, fake: Fake) -> None:
-    call(reads_web=False)
+    assert limits(call, fake, reads_web=False) == [
+        "--permission-mode",
+        "bypassPermissions",
+        "--permission-prompts",
+        "none",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("task", "sent_to_web_role"),
+    [
+        ("/context", "\n/context"),
+        ("/verify this", "\n/verify this"),
+        # No effect there, or none with attachments off: sent as written.
+        (" /context", " /context"),
+        ('@a.txt and @~/b and @"c d"', '@a.txt and @~/b and @"c d"'),
+        ("me@example.com at https://example.com/@a/b",) * 2,
+    ],
+)
+@pytest.mark.parametrize("reads_web", [False, True])
+def test_task_text_of_a_web_role_runs_no_command(
+    call: Any, fake: Fake, task: str, sent_to_web_role: str, reads_web: bool
+) -> None:
+    call(task=task, reads_web=reads_web)
 
     (printed,) = fake.runs()
-    flags = {"--tools", "--allowedTools", "--disallowedTools"}
-    assert not flags & set(printed["arguments"])
+    assert printed["stdin"] == (sent_to_web_role if reads_web else task)
+    # What keeps `@path` from attaching a file.
+    disabled = printed["environment"].get("CLAUDE_CODE_DISABLE_ATTACHMENTS")
+    assert disabled == ("1" if reads_web else None)
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A made-up home folder, with Claude Code's folder at its default place."""
+    home = tmp_path / "people" / "home"
+    (home / ".claude" / "projects").mkdir(parents=True)
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    return home
+
+
+@pytest.fixture
+def link(tmp_path: Path) -> Iterator[Callable[[Path], Path]]:
+    path = tmp_path / "link"
+
+    def make(target: Path) -> Path:
+        link_folder(path, target)
+        return path
+
+    yield make
+    # Removed here: nothing that cleans up later must follow it.
+    if os.path.lexists(path):
+        path.rmdir() if sys.platform == "win32" else path.unlink()
+
+
+def refused_folder(
+    kind: str, home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    config = tmp_path / "elsewhere" / "config"
+    if "moved config" in kind:
+        (config / "projects").mkdir(parents=True)
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    project = tmp_path / "project"
+    if kind.startswith(".env"):
+        project.mkdir()
+        if kind == ".env file":
+            (project / ".env").write_text("MADE_UP=1")
+        else:
+            (project / ".env").mkdir()
+    if kind == "relative config":
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", "config")
+        project.mkdir()
+    return {
+        "drive root": Path(tmp_path.anchor),
+        "home": home,
+        "around home": home.parent,
+        "config": home / ".claude",
+        "in config": home / ".claude" / "projects",
+        "moved config": config,
+        "around moved config": config.parent,
+        "in moved config": config / "projects",
+        "relative config": project,
+        "checkout": repository_roots()[0],
+        "main checkout": repository_roots()[-1],
+        "around checkout": repository_roots()[0].parent,
+        ".env file": project,
+        ".env folder": project,
+    }[kind]
+
+
+@pytest.mark.parametrize("linked", [False, True], ids=["itself", "a link to it"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "drive root",
+        "home",
+        "around home",
+        "config",
+        "in config",
+        "moved config",
+        "around moved config",
+        "in moved config",
+        "relative config",
+        "checkout",
+        "main checkout",
+        "around checkout",
+        ".env file",
+        ".env folder",
+    ],
+)
+def test_web_role_is_refused_a_folder_that_exposes_credentials(
+    call: Any,
+    fake: Fake,
+    folders: tuple[Path, Path],
+    tmp_path: Path,
+    home: Path,
+    link: Callable[[Path], Path],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    linked: bool,
+) -> None:
+    folder = refused_folder(kind, home, tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="working folder of a web role"):
+        call(reads_web=True, working_folder=link(folder) if linked else folder)
+    assert fake.calls() == []
+    assert not (folders[1] / "agent-runs.jsonl").exists()
+
+
+def test_web_role_gets_the_real_folder_below_the_home_folder(
+    call: Any, fake: Fake, home: Path, link: Callable[[Path], Path]
+) -> None:
+    folder = home / "work"
+    folder.mkdir()
+    assert isinstance(call(reads_web=True, working_folder=link(folder)), Success)
+    (printed,) = fake.runs()
+    assert Path(printed["cwd"]) == folder.resolve()
+
+
+def test_shell_role_may_start_beside_a_env_file(
+    call: Any, folders: tuple[Path, Path]
+) -> None:
+    (folders[0] / ".env").write_text("MADE_UP=1")
+    assert isinstance(call(reads_web=False), Success)
 
 
 def test_reads_web_must_be_given(fake: Fake, folders: tuple[Path, Path]) -> None:
@@ -463,7 +613,11 @@ def test_reads_web_must_be_given(fake: Fake, folders: tuple[Path, Path]) -> None
 
 @pytest.mark.parametrize("reads_web", [False, True])
 def test_environment(
-    call: Any, fake: Fake, monkeypatch: pytest.MonkeyPatch, reads_web: bool
+    call: Any,
+    fake: Fake,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    reads_web: bool,
 ) -> None:
     removed = [
         "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS",
@@ -496,7 +650,8 @@ def test_environment(
     }
     for name, value in kept.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "config")
+    config = str(tmp_path / "config")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", config)
     monkeypatch.setenv("CLAUDE_CODE_GIT_BASH_PATH", "bash")
 
     assert isinstance(call(reads_web=reads_web), Success)
@@ -507,7 +662,7 @@ def test_environment(
         assert not set(removed) & set(environment)
         assert not {"INDEX_URL", "SOMETHING"} & set(environment)
         assert kept.items() <= environment.items()
-        assert environment["CLAUDE_CONFIG_DIR"] == "config"
+        assert environment["CLAUDE_CONFIG_DIR"] == config
         assert environment["CLAUDE_CODE_GIT_BASH_PATH"] == "bash"
         assert environment["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
         assert environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
