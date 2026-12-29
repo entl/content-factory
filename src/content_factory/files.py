@@ -81,12 +81,13 @@ def write_atomically(path: Path, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = write_temporary(path, content)
     try:
-        _replace(temporary, path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def _replace(source: Path, target: Path) -> None:
+def replace_file(source: Path, target: Path) -> None:
+    """Move `source` over `target` in one step, waiting a moment for its readers."""
     for wait in _REPLACE_WAITS:
         try:
             os.replace(source, target)

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from content_factory import elevenlabs
 from content_factory.errors import VoiceError
-from content_factory.files import write_atomically, write_temporary
+from content_factory.files import replace_file, write_atomically, write_temporary
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.lines import Row, read_lines
 from content_factory.settings import (
@@ -224,7 +224,7 @@ def _write(folder: Path, files: dict[str, bytes]) -> None:
         for name, data in files.items():
             written.append((write_temporary(folder / name, data), folder / name))
         for temporary, path in written:
-            temporary.replace(path)
+            replace_file(temporary, path)
     finally:
         for temporary, _ in written:
             temporary.unlink(missing_ok=True)
