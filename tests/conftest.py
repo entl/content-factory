@@ -8,6 +8,7 @@ from typing import NoReturn
 import pytest
 from fake_telegram import FakeTelegram, World
 from fakes import Fake
+from pipeline_fakes import KeptConnections
 from postgres_server import TestDatabases, running_databases
 
 from content_factory import agent_run
@@ -23,6 +24,12 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(variable.name, raising=False)
     monkeypatch.setattr(agent_run, "CLAUDE", ("no-claude-in-tests",))
     monkeypatch.chdir(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def closed_connections() -> Iterator[None]:
+    yield
+    KeptConnections.close_all()
 
 
 @pytest.fixture

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Iterator, MutableMapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.production.episode import serial_slug
 from content_factory.settings import Secret
-from content_factory.storage.records import NewEpisode, NewSerial
+from content_factory.storage.records import NewEpisode, NewSerial, NewUsage
 
 SECRET = "owner-secret-" + "x" * 32
 BASE = "http://127.0.0.1:8765"
@@ -192,6 +193,19 @@ def test_reads_with_data(client: TestClient, api: Api) -> None:
     episode = client.get("/api/serials/fox/episodes/2").json()
     assert episode["publications"][0]["platform"] == "tiktok"
     assert (episode["draft_attempt"], episode["render"]) == (None, None)
+    with api.factory.open_store() as store:
+        store.usage.record(
+            NewUsage(
+                provider="elevenlabs",
+                request_id="1",
+                requested_at=datetime.now(UTC),
+                key="line",
+                estimate=7,
+            )
+        )
+    usage = client.get("/api/usage").json()
+    assert usage["credits"] == {"elevenlabs": 7}
+    assert usage["rows"][0]["request_id"] == "1"
     api.ideas.post(IDEA)
     (idea,) = client.get("/api/inbox").json()
     assert (idea["text"], idea["current_step"]["step"]) == (IDEA, "idea")
