@@ -52,9 +52,14 @@ class MediaLibrary:
         found = []
         for file in _files_below(folder):
             content_type = _CONTENT_TYPES.get(file.suffix.lower())
-            if content_type is not None:
-                path = file.relative_to(folder).as_posix()
-                found.append(MediaFile(path, file.stat().st_size, content_type))
+            if content_type is None:
+                continue
+            try:
+                size = file.stat().st_size
+            except FileNotFoundError:  # a render replaces its files
+                continue
+            path = file.relative_to(folder).as_posix()
+            found.append(MediaFile(path, size, content_type))
         return sorted(found, key=lambda each: each.path)
 
     def find(self, slug: str, number: int, path: str) -> ServedFile | None:

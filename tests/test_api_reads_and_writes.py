@@ -91,7 +91,7 @@ def test_posted_idea_and_answer_reach_the_pipeline(api: Api, channel: str) -> No
     (decision,) = api.decisions.list_open()
     (serial,) = api.board.board().serials
     assert serial.slug == posted.idea.slug
-    assert serial.progress.waiting == WaitingForDecision(decision.id, decision.subject)
+    assert serial.waiting == WaitingForDecision(decision.id, decision.subject)
     assert api.board.inbox() == []
 
     if channel == "ui":
@@ -115,7 +115,7 @@ def test_posted_idea_and_answer_reach_the_pipeline(api: Api, channel: str) -> No
     (serial,) = api.board.board().serials
     first = serial.episodes[0]
     assert first.status == "draft_sent"
-    current = first.progress.current_step
+    current = first.current_step
     assert current is not None and current.step == "publishing"
 
 
@@ -291,23 +291,23 @@ def test_activity_paused_and_details(api: Api) -> None:
     seeded(api)
     (serial,) = api.board.board().serials
     first, second = serial.episodes
-    assert isinstance(first.progress.waiting, WaitingForDecision)
-    assert second.progress.waiting == Paused()
-    assert [run.step for run in second.progress.activity] == ["sfx", "animation"]
-    assert len(serial.progress.activity) == 2
-    assert serial.progress.current_step is not None
-    assert serial.progress.current_step.step == "vision"
+    assert isinstance(first.waiting, WaitingForDecision)
+    assert second.waiting == Paused()
+    assert [run.step for run in second.activity] == ["sfx", "animation"]
+    assert len(serial.activity) == 2
+    assert serial.current_step is not None
+    assert serial.current_step.step == "vision"
 
     detail = api.board.serial("fox")
     assert detail is not None
-    assert detail.serial == serial
+    assert (detail.slug, detail.episodes) == (serial.slug, serial.episodes)
     assert [run.step for run in detail.step_runs] == ["vision"]
     assert "raw result" not in str(asdict(detail))
     assert len(detail.decisions) == 1
 
     episode = api.board.episode("fox", 2)
     assert episode is not None
-    assert episode.episode == second
+    assert (episode.number, episode.activity) == (second.number, second.activity)
     assert [each.platform for each in episode.publications] == ["tiktok"]
     assert [run.step for run in episode.step_runs] == ["sfx", "animation"]
     assert episode.decisions == []
@@ -321,9 +321,9 @@ def test_no_activity_without_a_worker(api: Api, worker: WorkerState) -> None:
     api.worker = worker
     board = api.board.board()
     assert board.worker == worker
-    assert board.serials[0].progress.activity == []
-    assert board.serials[0].episodes[1].progress.activity == []
-    assert board.serials[0].episodes[1].progress.current_step is not None
+    assert board.serials[0].activity == []
+    assert board.serials[0].episodes[1].activity == []
+    assert board.serials[0].episodes[1].current_step is not None
 
 
 def write_progress(api: Api, content: str) -> None:
@@ -401,7 +401,7 @@ def test_plan_wait(api: Api) -> None:
         )
         store.step_runs.mark_waiting(run.id, "the plan is used up", until)
     (waiting,) = api.board.inbox()
-    assert waiting.progress.waiting == WaitingStep("the plan is used up", until)
+    assert waiting.waiting == WaitingStep("the plan is used up", until)
 
 
 def test_usage_of_this_month(api: Api) -> None:

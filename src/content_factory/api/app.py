@@ -1,0 +1,111 @@
+"""Builds the web application from what it depends on."""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.telemetry import TelemetryConfig
+from starlette.types import ASGIApp
+
+from content_factory.api.access import OwnerOnlyWrites, OwnOrigin
+from content_factory.api.board import BoardReader
+from content_factory.api.changes import ChangeFeed, Fingerprint
+from content_factory.api.decisions import OwnerDecisions
+from content_factory.api.ideas import IdeaPosting
+from content_factory.api.inputs import InvalidInput
+from content_factory.api.media import MediaLibrary
+from content_factory.api.middleware import AccessControl, NoSniff
+from content_factory.api.renders import RenderFiles
+from content_factory.api.routes import Endpoints, api_router
+from content_factory.api.usage import UsageReader
+from content_factory.api.views import WorkerState
+from content_factory.decisions import DecisionService
+from content_factory.errors import StorageError
+from content_factory.pipeline.idea_files import IdeaFiles
+from content_factory.pipeline.intake import IdeaIntake
+from content_factory.pipeline.ports import Clock, IdeaConflict
+from content_factory.settings import Secret
+from content_factory.storage.repositories import OpenStore
+
+# Nothing about the requests or their failures leaves this PC.
+_NO_TELEMETRY: TelemetryConfig = {
+    "tracing": False,
+    "metrics": False,
+    "logs": False,
+    "operation_spans": False,
+    "auto_configure": False,
+}
+
+_log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Api:
+    app: ASGIApp
+    changes: ChangeFeed  # to be closed before the server waits for its requests
+
+
+def build_app(
+    *,
+    open_store: OpenStore,
+    data_dir: Path,
+    intake: IdeaIntake,
+    decisions: DecisionService,
+    owner_secret: Secret | None,
+    port: int,
+    worker_state: Callable[[], WorkerState],
+    clock: Clock,
+) -> Api:
+    changes = ChangeFeed(Fingerprint(open_store, worker_state))
+    endpoints = Endpoints(
+        board=BoardReader(
+            open_store,
+            worker_state,
+            IdeaFiles(data_dir).read,
+            RenderFiles(data_dir).unfinished,
+        ),
+        decisions=OwnerDecisions(open_store, decisions),
+        ideas=IdeaPosting(open_store, intake),
+        usage=UsageReader(open_store, clock),
+        media=MediaLibrary(open_store, data_dir),
+        changes=changes,
+    )
+    # The interactive docs load scripts from a CDN.
+    app = FastAPI(
+        title="content-factory",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+        telemetry=_NO_TELEMETRY,
+    )
+    app.include_router(api_router(endpoints))
+    _answer_errors(app)
+    guarded = AccessControl(app, OwnOrigin(port), OwnerOnlyWrites(owner_secret))
+    return Api(NoSniff(guarded), changes)
+
+
+def _answer_errors(app: FastAPI) -> None:
+    def fixed(status: int, detail: str) -> JSONResponse:
+        return JSONResponse({"detail": detail}, status)
+
+    @app.exception_handler(RequestValidationError)
+    def malformed(request: Request, error: RequestValidationError) -> JSONResponse:
+        # The default repeats what was sent, which may not even be encodable.
+        return fixed(422, "the request is not of the expected form")
+
+    @app.exception_handler(InvalidInput)
+    def invalid(request: Request, error: InvalidInput) -> JSONResponse:
+        return fixed(422, str(error))
+
+    @app.exception_handler(IdeaConflict)
+    def conflict(request: Request, error: IdeaConflict) -> JSONResponse:
+        return fixed(409, str(error))
+
+    @app.exception_handler(StorageError)
+    def unavailable(request: Request, error: StorageError) -> JSONResponse:
+        _log.error("a request failed: %s", type(error).__name__)
+        return fixed(503, "the database cannot be used")

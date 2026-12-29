@@ -118,3 +118,20 @@ def test_refuses_an_episode_folder_that_is_a_link(
     link_folder(episodes / "ep-03", episodes / "ep-02")
     assert library.find("fox", 3, "out/episode.mp4") is None
     assert library.files("fox", 3) is None
+
+
+@pytest.mark.parametrize(
+    "target", ["../ep-02/out/episode.mp4", "../../../../../outside/secret.mp4"]
+)
+def test_refuses_a_file_link_leading_away(
+    library: MediaLibrary, data_dir: Path, target: str
+) -> None:
+    folder = data_dir / "serials" / "fox" / "episodes" / "ep-01"
+    try:
+        (folder / "linked.mp4").symlink_to(folder / target)
+    except OSError:
+        pytest.skip("this account may not make file links")
+    assert library.find("fox", 1, "linked.mp4") is None
+    found = library.files("fox", 1)
+    assert found is not None
+    assert "linked.mp4" not in [each.path for each in found]

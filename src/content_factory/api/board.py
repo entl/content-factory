@@ -40,10 +40,10 @@ class _SerialWork:
     def entry(self, worker: WorkerState) -> SerialEntry:
         paused = {episode.id for episode in paused_among(self.episodes, self.decisions)}
         return SerialEntry(
+            **vars(progress_of(self.runs, self.decisions, worker)),
             slug=self.serial.slug,
             status=self.serial.status,
             design_id=self.serial.design_id,
-            progress=progress_of(self.runs, self.decisions, worker),
             episodes=[
                 self.episode_entry(episode, worker, paused=episode.id in paused)
                 for episode in self.episodes
@@ -53,15 +53,14 @@ class _SerialWork:
     def episode_entry(
         self, episode: Episode, worker: WorkerState, *, paused: bool
     ) -> EpisodeEntry:
+        progress = progress_of(
+            self.runs_of(episode.id),
+            self.decisions_of(episode.id),
+            worker,
+            paused=paused,
+        )
         return EpisodeEntry(
-            number=episode.number,
-            status=episode.status,
-            progress=progress_of(
-                self.runs_of(episode.id),
-                self.decisions_of(episode.id),
-                worker,
-                paused=paused,
-            ),
+            **vars(progress), number=episode.number, status=episode.status
         )
 
     def runs_of(self, episode_id: int | None) -> list[StepRun]:
@@ -109,7 +108,7 @@ class BoardReader:
         if work is None:
             return None
         return SerialDetail(
-            serial=work.entry(self._worker()),
+            **vars(work.entry(self._worker())),
             step_runs=[StepRunView.of(run) for run in work.runs_of(None)],
             decisions=list(work.decisions),
         )
@@ -129,7 +128,7 @@ class BoardReader:
         paused = episode in paused_among(work.episodes, work.decisions)
         entry = work.episode_entry(episode, self._worker(), paused=paused)
         return EpisodeDetail(
-            episode=entry,
+            **vars(entry),
             step_runs=[StepRunView.of(run) for run in work.runs_of(episode.id)],
             decisions=work.decisions_of(episode.id),
             publications=publications,
@@ -139,9 +138,7 @@ class BoardReader:
                 else DraftAttemptView(attempt.state, attempt.started_at)
             ),
             # Without activity, what the file says is left over from a cut-off run.
-            render=(
-                self._read_render(slug, number) if entry.progress.activity else None
-            ),
+            render=(self._read_render(slug, number) if entry.activity else None),
         )
 
     def inbox(self) -> list[InboxIdea]:
@@ -159,10 +156,10 @@ class BoardReader:
             asked = [each for each in decisions if each.step_run_id in ids]
             found.append(
                 InboxIdea(
+                    **vars(progress_of(own, asked, worker)),
                     slug=idea.slug,
                     text=self._read_idea(idea.path),
                     created_at=idea.created_at,
-                    progress=progress_of(own, asked, worker),
                 )
             )
         return found

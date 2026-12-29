@@ -83,18 +83,16 @@ class Progress:
 
 
 @dataclass(frozen=True)
-class EpisodeEntry:
+class EpisodeEntry(Progress):
     number: int
     status: EpisodeStatus
-    progress: Progress
 
 
 @dataclass(frozen=True)
-class SerialEntry:
+class SerialEntry(Progress):
     slug: str
     status: SerialStatus
     design_id: str | None
-    progress: Progress
     episodes: list[EpisodeEntry]
 
 
@@ -105,8 +103,7 @@ class Board:
 
 
 @dataclass(frozen=True)
-class SerialDetail:
-    serial: SerialEntry
+class SerialDetail(SerialEntry):
     step_runs: list[StepRunView]  # the serial's own, not its episodes'
     decisions: list[Decision]  # open
 
@@ -133,8 +130,7 @@ class RenderView:
 
 
 @dataclass(frozen=True)
-class EpisodeDetail:
-    episode: EpisodeEntry
+class EpisodeDetail(EpisodeEntry):
     step_runs: list[StepRunView]
     decisions: list[Decision]  # open
     publications: list[Publication]  # one per platform
@@ -143,11 +139,10 @@ class EpisodeDetail:
 
 
 @dataclass(frozen=True)
-class InboxIdea:
+class InboxIdea(Progress):
     slug: str
     text: str | None  # None: the idea's file is missing
     created_at: datetime
-    progress: Progress
 
 
 @dataclass(frozen=True)

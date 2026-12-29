@@ -9,8 +9,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from content_factory.agent_run import RECORDS_FILE, PlanLimit, Success, run_role
+from content_factory.api.command import DEFAULT_PORT, run_serve
 from content_factory.data_dir import create_layout
-from content_factory.errors import StorageError, TelegramBotError, VoiceError
+from content_factory.errors import (
+    ServeError,
+    StorageError,
+    TelegramBotError,
+    VoiceError,
+)
 from content_factory.import_design import ImportRefused, import_design
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.measure_episode import measure_episode
@@ -43,6 +49,12 @@ def _idea(value: str) -> str:
     if not value.strip():
         raise argparse.ArgumentTypeError("the idea is blank")
     return value
+
+
+def _port(value: str) -> int:
+    if not (value.isascii() and value.isdigit() and 0 < int(value) < 65536):
+        raise argparse.ArgumentTypeError("a port is a number from 1 to 65535")
+    return int(value)
 
 
 def _init(args: argparse.Namespace) -> int:
@@ -137,6 +149,11 @@ def _telegram_bot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _serve(args: argparse.Namespace) -> int:
+    run_serve(args.port)
+    return 0
+
+
 def _import_voice_usage(args: argparse.Namespace) -> int:
     settings = load_settings(DATABASE_URL, DATA_DIR)
     folder = settings[DATA_DIR] / LEDGER_FOLDER
@@ -208,6 +225,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         "telegram-bot", help="send open decisions to Telegram and take the answers"
     )
     telegram.set_defaults(run=_telegram_bot)
+    serve = commands.add_parser(
+        "serve", help="serve the local API and run the pipeline worker"
+    )
+    serve.add_argument(
+        "--port", type=_port, default=DEFAULT_PORT, help="default: %(default)s"
+    )
+    serve.set_defaults(run=_serve)
     args = parser.parse_args(argv)
 
     try:
@@ -217,6 +241,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ImportRefused,
         NotReady,
         RunRefused,
+        ServeError,
         SettingsError,
         StorageError,
         TelegramBotError,
