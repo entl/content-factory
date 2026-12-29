@@ -1,7 +1,7 @@
 """A real Postgres for the tests, from the `pixeltable-pgserver` dev dependency.
 
 Each test process runs its own server on its own data folder and port, so
-parallel jobs share nothing.
+parallel workers and parallel jobs share nothing.
 """
 
 import os
@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import psycopg
@@ -17,6 +18,7 @@ import pytest
 from psycopg import sql
 
 from content_factory.settings import Secret
+from content_factory.storage.postgres import migrate
 
 # Teardown does not run when the test process is killed, and the server is not
 # its child. This separate process outlives it and stops the server.
@@ -28,6 +30,19 @@ try:
 except psutil.NoSuchProcess:
     pass
 subprocess.run(sys.argv[2:], capture_output=True)
+"""
+# The migrations insert no rows, so an emptied database is like a new one. The
+# `*_migrations` tables say what was applied and stay.
+_EMPTY = """
+DO $$ DECLARE tables text; BEGIN
+    SELECT string_agg(quote_ident(tablename), ', ') INTO tables FROM pg_tables
+    WHERE schemaname = 'public' AND tablename NOT LIKE '%migrations';
+    EXECUTE 'TRUNCATE ' || tables || ' RESTART IDENTITY';
+END $$
+"""
+_END_OTHER_SESSIONS = """
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+WHERE datname = current_database() AND pid <> pg_backend_pid()
 """
 
 
@@ -41,6 +56,28 @@ class TestDatabases:
         with psycopg.connect(self.address_of("postgres"), autocommit=True) as server:
             server.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         return Secret(self.address_of(name))
+
+    def create_migrated(self, name: str) -> Secret:
+        address = self.create(name)
+        migrate(address)
+        return address
+
+    def emptied(self) -> Secret:
+        """The server's one reused database: migrated, and emptied by this call.
+
+        Creating a database takes several times as long as emptying one. Only for
+        tests that change rows; anything else they change would stay.
+        """
+        address = self._reused
+        with psycopg.connect(address.get_secret_value(), autocommit=True) as database:
+            # A connection a test left behind would block the TRUNCATE.
+            database.execute(_END_OTHER_SESSIONS)
+            database.execute(_EMPTY)
+        return address
+
+    @cached_property
+    def _reused(self) -> Secret:
+        return self.create_migrated("reused")
 
 
 @contextmanager

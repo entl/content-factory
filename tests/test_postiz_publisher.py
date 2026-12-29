@@ -509,11 +509,13 @@ def test_a_sent_draft_is_recorded_and_can_be_confirmed(line: Line) -> None:
     assert line.factory.statuses()[2][0] == "published"
 
 
-@pytest.mark.parametrize("reply", UNKNOWN_REPLIES.values(), ids=UNKNOWN_REPLIES)
+# Which replies are unknown is the publisher's to say, above; the pipeline treats
+# them all the same way.
+@pytest.mark.parametrize("reply", ["timeout", "server error"])
 def test_an_unknown_post_is_never_repeated_without_an_answer(
-    line: Line, postiz: FakePostiz, reply: Reply | str
+    line: Line, postiz: FakePostiz, reply: str
 ) -> None:
-    postiz.replies["POST /posts"] = [reply]
+    postiz.replies["POST /posts"] = [UNKNOWN_REPLIES[reply]]
     line.start()
     line.run_once()
     line.factory.clock.advance(3 * 24 * 3600)

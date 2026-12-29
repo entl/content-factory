@@ -436,6 +436,7 @@ def test_an_undelivered_decision_stays_due(
     assert stored(database, opened.id).asked_at is not None
 
 
+@pytest.mark.own_database
 def test_open_returns_the_decision_when_asked_at_cannot_be_saved(
     database: Secret,
     data_dir: Path,
@@ -454,6 +455,7 @@ def test_open_returns_the_decision_when_asked_at_cannot_be_saved(
     assert "StorageError" in record.getMessage()
 
 
+@pytest.mark.own_database
 def test_a_problem_with_one_decision_does_not_stop_the_repeat(
     database: Secret, data_dir: Path, first: Recorder
 ) -> None:

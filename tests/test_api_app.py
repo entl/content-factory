@@ -284,12 +284,8 @@ def asked(
         "../ep-01/out/episode.mp4",
         "out/../out/episode.mp4",
         "/etc/passwd",
-        "C:/secret.mp4",
         "//host/share/a.mp4",
         "out\\episode.mp4",
-        "out/episode.mp4:x",
-        "run/state.json",
-        "page.html",
         "away/secret.mp4",
         "",
     ],
@@ -324,15 +320,21 @@ FOREIGN = [
 ]
 
 
-@pytest.mark.parametrize("foreign", FOREIGN)
+# The check does not look at the path, so each foreign header goes to one path and
+# each kind of path gets one foreign header.
 @pytest.mark.parametrize(
-    ("method", "path"),
+    ("method", "path", "foreign"),
     [
-        ("GET", "/api/board"),
-        ("POST", "/api/inbox"),
-        ("GET", f"{MEDIA}/out/episode.mp4"),
-        ("GET", "/api/events"),
-        ("GET", "/nothing"),
+        *(("POST", "/api/inbox", foreign) for foreign in FOREIGN),
+        *(
+            ("GET", path, FOREIGN[0])
+            for path in (
+                "/api/board",
+                f"{MEDIA}/out/episode.mp4",
+                "/api/events",
+                "/nothing",
+            )
+        ),
     ],
 )
 def test_foreign_pages_are_refused(

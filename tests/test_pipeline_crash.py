@@ -26,23 +26,26 @@ from postgres_server import TestDatabases
 from content_factory.pipeline.pipeline import PipelineBusy
 from content_factory.pipeline.ports import DraftState, DraftStatus
 from content_factory.settings import Secret
-from content_factory.storage.postgres import migrate
+
+# One worker takes the whole file, so that `cases` runs once.
+pytestmark = pytest.mark.xdist_group("pipeline_crash")
 
 CHILD = Path(__file__).with_name("pipeline_child.py")
 AT_A_TIME = max(2, min(8, (os.cpu_count() or 2) // 2))
 
 # By step: the points where its work starts, where the work is done and nothing
-# is saved yet, and where the result is saved but not the graph's position.
+# is saved yet, and where the result is saved but not the graph's position. A
+# start is left out where nothing tells it apart from the end of the same step.
 POINTS = {
     "idea": ("before:idea", "written:idea", "saved:idea"),
-    "safety_check": ("start:safety", "end:safety", "saved:safety_check"),
-    "vision": ("start:vision", "end:vision", "saved:vision"),
-    "script": ("start:write", "end:review_script", "saved:script"),
+    "safety_check": ("end:safety", "saved:safety_check"),
+    "vision": ("end:vision", "saved:vision"),
+    "script": ("end:review_script", "saved:script"),
     "voice": ("start:voice", "end:judge_take", "saved:voice"),
     "sfx": ("start:sfx", "end:sfx", "saved:sfx"),
     "animation": ("start:animate", "end:silent_check", "saved:animation"),
-    "post_production": ("start:post", "end:final_check", "saved:post_production"),
-    "final_review": ("start:review_video", "end:review_video", "saved:final_review"),
+    "post_production": ("end:final_check", "saved:post_production"),
+    "final_review": ("end:review_video", "saved:final_review"),
     "publishing": ("start:find_draft", "end:send_draft", "saved:publishing"),
 }
 # The call that does a step's work.
@@ -89,7 +92,8 @@ class Restarted:
     calls: list[str]  # before the restart
 
 
-def kill_and_restart(database: Secret, folder: Path, point: str) -> Restarted:
+def kill_and_restart(databases: TestDatabases, folder: Path, point: str) -> Restarted:
+    database = databases.create_migrated(f"test_{uuid.uuid4().hex}")
     episode = ("ep-01",) if point in ONE_LEFT else ()
     assert child(database, folder, "exit", point, *episode) == EXITED, point
     factory = Factory(database, folder)
@@ -106,10 +110,8 @@ def cases(
         running = {}
         for points in POINTS.values():
             for point in points:
-                database = databases.create(f"test_{uuid.uuid4().hex}")
-                migrate(database)
                 folder = tmp_path_factory.mktemp("killed")
-                running[point] = pool.submit(kill_and_restart, database, folder, point)
+                running[point] = pool.submit(kill_and_restart, databases, folder, point)
         yield running
 
 

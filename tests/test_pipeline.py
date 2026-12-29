@@ -82,10 +82,7 @@ def only_decision(factory: Factory) -> str:
 # The order of the line
 
 
-def test_a_serial_runs_from_an_idea_to_three_drafts(
-    database: Secret, tmp_path: Path
-) -> None:
-    factory = Factory(database, tmp_path, open_store_with=partial(open_store, database))
+def test_a_serial_runs_from_an_idea_to_three_drafts(factory: Factory) -> None:
     factory.submit()
     assert factory.run() is None
     (question,) = factory.open_decisions()

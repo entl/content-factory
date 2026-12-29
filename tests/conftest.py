@@ -13,7 +13,6 @@ from postgres_server import TestDatabases, running_databases
 
 from content_factory import agent_run
 from content_factory.settings import VARIABLES, Secret
-from content_factory.storage.postgres import migrate
 from content_factory.telegram import https_client
 
 
@@ -74,10 +73,14 @@ def empty_database(databases: TestDatabases) -> Secret:
 
 
 @pytest.fixture
-def database(empty_database: Secret) -> Secret:
-    """The address of a new, migrated database."""
-    migrate(empty_database)
-    return empty_database
+def database(databases: TestDatabases, request: pytest.FixtureRequest) -> Secret:
+    """The address of a migrated database with no rows.
+
+    A test that changes more than rows marks itself `own_database`.
+    """
+    if request.node.get_closest_marker("own_database"):
+        return databases.create_migrated(f"test_{uuid.uuid4().hex}")
+    return databases.emptied()
 
 
 @pytest.fixture
