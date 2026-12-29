@@ -50,8 +50,14 @@ def run_failing(
     return err
 
 
-@pytest.mark.parametrize("address", [UNREACHABLE, *MALFORMED])
-@pytest.mark.parametrize("command", COMMANDS)
+# Giving up on a closed port takes Windows 2 s, so only one command tries it.
+@pytest.mark.parametrize(
+    ("command", "address"),
+    [
+        ("migrate", UNREACHABLE),
+        *((command, address) for command in COMMANDS for address in MALFORMED),
+    ],
+)
 def test_no_connection(
     command: str,
     address: str,
