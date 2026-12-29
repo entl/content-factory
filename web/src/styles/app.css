@@ -169,6 +169,10 @@ button[aria-disabled="true"] {
   white-space: pre-wrap;
 }
 
+section + section {
+  margin-top: var(--space-4);
+}
+
 .material {
   list-style: none;
   margin: 0 0 var(--space-3);
