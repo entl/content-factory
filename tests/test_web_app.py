@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from ready_line import ready_data_folder
 from starlette.testclient import TestClient
 from test_api_app import FOREIGN, OWNER, SECRET, asked, web
 from test_api_media import link_folder, put
@@ -145,7 +146,7 @@ def test_a_later_build_is_picked_up(api: Api, tmp_path: Path) -> None:
 @pytest.fixture
 def settings(database: Secret, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", database.get_secret_value())
-    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("DATA_DIR", str(ready_data_folder(tmp_path / "data")))
     monkeypatch.setenv("API_OWNER_SECRET", SECRET)
     monkeypatch.setenv("PYTHONUNBUFFERED", "1")
 

@@ -226,6 +226,7 @@ def test_a_post_of_2000_characters_is_sent(episode: Episode) -> None:
         "https://postiz.example.com#a",
         "http://localhost:port",
         "https://",
+        "https://postiz example.com",
     ],
 )
 def test_an_unsafe_address_is_refused(url: str) -> None:

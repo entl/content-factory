@@ -16,6 +16,7 @@ from content_factory.data_dir import create_layout
 from content_factory.errors import (
     BackupError,
     ServeError,
+    StartupRefused,
     StorageError,
     TelegramBotError,
     VoiceError,
@@ -23,6 +24,7 @@ from content_factory.errors import (
 from content_factory.import_design import ImportRefused, import_design
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.measure_episode import measure_episode
+from content_factory.pipeline.command import run_pipeline_worker
 from content_factory.production.console import Console
 from content_factory.production.designs import ID_RULE, is_design_id
 from content_factory.production.keyboard import TerminalKeyboard
@@ -152,8 +154,13 @@ def _telegram_bot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pipeline_worker(args: argparse.Namespace) -> int:
+    run_pipeline_worker()
+    return 0
+
+
 def _serve(args: argparse.Namespace) -> int:
-    run_serve(args.port)
+    run_serve(args.port, api_only=args.api_only)
     return 0
 
 
@@ -194,7 +201,7 @@ def _import_voice_usage(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    # Redirected output on Windows cannot encode every character of a path.
+    # Redirected output on Windows cannot encode every character of a path or word.
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="backslashreplace")
 
@@ -246,11 +253,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         "telegram-bot", help="send open decisions to Telegram and take the answers"
     )
     telegram.set_defaults(run=_telegram_bot)
+    worker = commands.add_parser(
+        "pipeline-worker", help="run the pipeline alone; `serve` starts it"
+    )
+    worker.set_defaults(run=_pipeline_worker)
     serve = commands.add_parser(
-        "serve", help="serve the local API and run the pipeline worker"
+        "serve",
+        help="run the factory: the API, the pipeline worker and the Telegram bot",
     )
     serve.add_argument(
         "--port", type=_port, default=DEFAULT_PORT, help="default: %(default)s"
+    )
+    serve.add_argument(
+        "--api-only",
+        action="store_true",
+        help="serve the API and web UI only: no steps run and Telegram is off",
     )
     serve.set_defaults(run=_serve)
     backup = commands.add_parser("backup", help="back up DATA_DIR and the database")
@@ -275,6 +292,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         return int(args.run(args))
+    except StartupRefused as refused:
+        for problem in refused.problems:
+            print(f"error: {problem}", file=sys.stderr)
+        return 1
     except (
         BackupError,
         CheckError,

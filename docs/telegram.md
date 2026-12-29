@@ -18,9 +18,14 @@ takes your answers, and asks you to confirm published drafts.
 
 ## Run it
 
+`uv run content-factory serve` runs the bot beside the factory
+([api.md](api.md)). To run the bot alone:
+
 ```
 uv run content-factory telegram-bot
 ```
+
+It cannot run beside `serve` on one `DATA_DIR`: only one bot runs on it.
 
 It runs until you press Ctrl+C. While it is off nothing is lost: at the next
 start it sends what is still open. Telegram keeps your taps and replies for 24

@@ -53,6 +53,8 @@ def _address(url: str) -> tuple[str, str, int]:
     if (
         parts.scheme not in ("http", "https")
         or not host
+        # http.client refuses it with an error that quotes the host.
+        or any(each.isspace() or not each.isprintable() for each in host)
         or "@" in parts.netloc
         or parts.path not in ("", "/")
         or "?" in url

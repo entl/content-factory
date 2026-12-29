@@ -39,8 +39,9 @@ tries again about an hour later. A good backup dated in the future does not coun
 A notice goes to you on Telegram when a backup fails, in `serve` or in the
 `backup` command, and when `serve` runs without `BACKUP_DIR`. It repeats at most
 once in 24 hours while there is no good backup, and gives the time of the last
-one. Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_ID`, `serve` writes it to
-its log. The time of the last notice is in `DATA_DIR/backup-notice.json`.
+one. Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_ID`, and with
+`serve --api-only`, `serve` writes it to its log. The time of the last notice is
+in `DATA_DIR/backup-notice.json`.
 
 **While `serve` is not running, no backup is taken and no notice is sent.** A
 backup that hangs, for example on a dead network drive, is not noticed either.

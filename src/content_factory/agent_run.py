@@ -114,6 +114,29 @@ class _Attempt:
     model_usage: Any = None
 
 
+def sign_in_problem(time_limit: float) -> str | None:
+    """Why no role could be run now, or None.
+
+    It runs no role and uses nothing of the plan.
+    """
+    program = _program(CLAUDE)
+    if isinstance(program, OtherError):
+        return program.message
+    try:
+        with tempfile.TemporaryDirectory(prefix="content-factory-check-") as folder:
+            refused = _check_sign_in(
+                program,
+                _environment(),
+                Path(folder),
+                Path(folder),
+                time.monotonic() + time_limit,
+                time_limit,
+            )
+    except OSError as error:
+        return _other(f"could not run {CLAUDE[0]}: {error}").message
+    return None if refused is None else refused.message
+
+
 def run_role(
     *,
     role: str,
@@ -196,28 +219,44 @@ def _recorded_attempt(
     return attempt.outcome
 
 
-def _attempt(request: _Request, deadline: float) -> _Attempt:
-    name = request.program[0]
+def _program(command: Sequence[str]) -> list[str] | OtherError:
+    """The command with the program's absolute path, or why it cannot be run."""
+    name = command[0]
     executable = _resolve(name)
     if executable is None or Path(executable).suffix.lower() in (".cmd", ".bat"):
         found = "was not found" if executable is None else "is a batch file"
-        return _Attempt(
-            _other(
-                f"{name} {found}. Install the native build of Claude Code: "
-                "https://code.claude.com/docs/en/setup"
-            )
+        return _other(
+            f"{name} {found}. Install the native build of Claude Code: "
+            "https://code.claude.com/docs/en/setup"
         )
-    program = [executable, *request.program[1:]]
-    environment = filtered_environment() | _SET | dict(request.access.environment)
+    return [executable, *command[1:]]
+
+
+def _environment() -> dict[str, str]:
+    return filtered_environment() | _SET
+
+
+def _attempt(request: _Request, deadline: float) -> _Attempt:
+    program = _program(request.program)
+    if isinstance(program, OtherError):
+        return _Attempt(program)
+    environment = _environment() | dict(request.access.environment)
     try:
         with tempfile.TemporaryDirectory(prefix="content-factory-agent-") as temporary:
             folder = Path(temporary)
-            refused = _check_sign_in(program, request, environment, folder, deadline)
+            refused = _check_sign_in(
+                program,
+                environment,
+                request.working_folder,
+                folder,
+                deadline,
+                request.time_limit,
+            )
             if refused is not None:
                 return _Attempt(refused)
             return _run_print(program, request, environment, folder, deadline)
     except OSError as error:
-        return _Attempt(_other(f"could not run {name}: {error}"))
+        return _Attempt(_other(f"could not run {request.program[0]}: {error}"))
 
 
 def _resolve(name: str) -> str | None:
@@ -235,16 +274,17 @@ def _resolve(name: str) -> str | None:
 
 def _check_sign_in(
     program: list[str],
-    request: _Request,
     environment: dict[str, str],
+    working_folder: Path,
     folder: Path,
     deadline: float,
-) -> Outcome | None:
+    time_limit: float,
+) -> NotSignedIn | OtherError | Timeout | None:
     """Why the role must not be run, or None when it would use the plan."""
     with (folder / "auth").open("w+b") as output:
         code = process_tree.run(
             [*program, "auth", "status"],
-            cwd=request.working_folder,
+            cwd=working_folder,
             env=environment,
             stdin=subprocess.DEVNULL,
             stdout=output,
@@ -252,7 +292,7 @@ def _check_sign_in(
             deadline=deadline,
         )
         if code is None:
-            return _timeout(request)
+            return _timeout(time_limit)
         try:
             method = json.loads(_read(output))["authMethod"]
         except (ValueError, KeyError, TypeError):
@@ -318,7 +358,7 @@ def _run_print(
     results = [message for message in messages if message.get("type") == "result"]
     final = results[-1] if results else {}
     if code is None:
-        outcome: Outcome = _timeout(request)
+        outcome: Outcome = _timeout(request.time_limit)
     else:
         outcome = _judge(request, messages, final, code, errors)
     return _Attempt(outcome, final.get("usage"), final.get("modelUsage"))
@@ -441,5 +481,5 @@ def _other(text: str) -> OtherError:
     return OtherError(_message(text))
 
 
-def _timeout(request: _Request) -> Timeout:
-    return Timeout(f"no result within {request.time_limit:g} seconds")
+def _timeout(time_limit: float) -> Timeout:
+    return Timeout(f"no result within {time_limit:g} seconds")

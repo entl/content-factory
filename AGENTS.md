@@ -10,6 +10,8 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   command.
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
+- `src/content_factory/startup_check.py`: what `serve` checks before it starts
+  the worker and the bot. `__main__.py` is how it starts them.
 - `src/content_factory/agent_run.py`: `run_role`, the one way to run an agent
   role through `claude -p`. `role_access.py` holds what a run may reach,
   `process_tree.py` stops the processes it started.
@@ -35,16 +37,17 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   (order, rounds, limits), `answers.py` (the owner's answers) and `choice.py`
   (priority) are pure. `graph.py`, `scheduler.py`, `executor.py`, `steps.py`,
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
-  needs from outside, and `worker.py` runs it again and again; no command wires
-  a real pipeline yet. The real safety checker
+  needs from outside, and `worker.py` runs it again and again. `command.py` is
+  the one place that builds the real pipeline, for the `pipeline-worker` command
+  that `serve` starts. The safety checker
   (`safety_checker.py`), the director's vision and script review
   (`director.py`, which also reviews the final video), the script writer
   (`script_writer.py`), the sound producer (`sound_producer.py`), the animator
-  (`animator.py`) and the post-producer (`post_producer.py`) exist, as do the
-  voice service (`voice_service.py`) and the sound service (`episode_sounds.py`,
-  with `sfx_planner.py`, `sfx_plan.py`, `sound_library.py` and
-  `free_sounds.py`), but no command wires them. `script_checks.py` checks a
-  script before the director does. `casting.py` and
+  (`animator.py`) and the post-producer (`post_producer.py`) are its roles, and
+  the voice service (`voice_service.py`) and the sound service
+  (`episode_sounds.py`, with `sfx_planner.py`, `sfx_plan.py`, `sound_library.py`
+  and `free_sounds.py`) its buyers. `script_checks.py` checks a script before the
+  director does. `casting.py` and
   `voice_list.py` hold the voice list and each serial's voices, and `delivery.py`
   what a retake may change.
   `intake.py` takes in ideas, submitted or found as files
@@ -57,7 +60,7 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `src/content_factory/postiz/`: the pipeline's publisher, described in
   [docs/publishing.md](docs/publishing.md). `publisher.py` decides, `client.py`
   is what it needs from Postiz and `http_client.py` the only code that talks to
-  it. No command wires it yet.
+  it.
 - `src/content_factory/roles/`: the instructions of the six roles: `director.md`,
   `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`,
   and `safety-checker.md`, the only one that runs as a web role.
@@ -101,8 +104,9 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   knows nothing of the web framework. `file_rules.py` says which files may be
   shown, for `media.py` (an episode's) and `material_library.py` (a decision's).
   `publications.py` lists and confirms drafts. `web_build.py` finds the UI's files.
-  `command.py` wires the command and names the worker to run (`WORKER_COMMAND`,
-  none yet). Tests replace it from `tests/serve_fake.py`.
+  `command.py` wires the command and names its child processes
+  (`WORKER_COMMAND`, `BOT_COMMAND`), which `child_process.py` runs. Tests replace
+  them from `tests/serve_fake.py`.
 - `src/content_factory/serials.py`: paused episodes, open serials and the only
   way production code starts a serial.
 - `web/`: the web UI, described in [docs/api.md](docs/api.md#web-ui). `src/` has
@@ -325,7 +329,9 @@ setting) marks itself `@pytest.mark.own_database` and gets a new one.
 | Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
 | Bring the database up to date | `uv run content-factory migrate` |
 | Send decisions to Telegram and take the answers, until Ctrl+C ([docs/telegram.md](docs/telegram.md)) | `uv run content-factory telegram-bot` |
-| Serve the local API and run the pipeline worker, until Ctrl+C ([docs/api.md](docs/api.md)) | `uv run content-factory serve [--port N]` |
+| Run the factory: the API, the web UI, the pipeline worker and the Telegram bot, until Ctrl+C ([docs/api.md](docs/api.md); uses the Claude plan and spends ElevenLabs credits) | `uv run content-factory serve [--port N]` |
+| Serve the API and web UI only: no steps, no Telegram | `uv run content-factory serve --api-only [--port N]` |
+| Run the pipeline alone, as `serve` does in a child process (spends like `serve`) | `uv run content-factory pipeline-worker` |
 | Back up `DATA_DIR` and the database ([docs/backup.md](docs/backup.md)) | `uv run content-factory backup` |
 | List what the cleanup would delete ([docs/cleanup.md](docs/cleanup.md)) | `uv run content-factory cleanup-preview` |
 | Restore a backup, or list them | `uv run content-factory restore [--from <name>] [--overwrite]`, `restore --list` |
@@ -398,13 +404,16 @@ In this order. Run every command from the repo root.
 
 ## Dev server
 
-`uv run content-factory serve --port N` serves the local API and the built web UI
-on `http://127.0.0.1:N` until Ctrl+C (the factory gives each job its own port from
-`factory/config.json` `ports`). It needs `DATA_DIR` and a migrated database; see
-[docs/api.md](docs/api.md). Run `npm run build` first, or only the API answers.
+`uv run content-factory serve --api-only --port N` serves the local API and the
+built web UI on `http://127.0.0.1:N` until Ctrl+C (the factory gives each job its
+own port from `factory/config.json` `ports`). It needs `DATA_DIR` and a migrated
+database; see [docs/api.md](docs/api.md). Run `npm run build` first, or only the
+API answers. Never leave out `--api-only` here: without it `serve` runs the real
+factory, which spends credits and messages the owner.
 
-To work on the web UI, run `serve` and next to it `npm run dev -- --port B`. It
-listens on `127.0.0.1` only, fails if the port is taken, and passes `/api` to
+To work on the web UI, run `serve --api-only` and next to it
+`npm run dev -- --port B`. It listens on `127.0.0.1` only, fails if the port is
+taken, and passes `/api` to
 `http://127.0.0.1:<API_PORT>`. `API_PORT` is an environment variable, 8765 when
 not set; it is not read from `.env`. When `serve` runs on port A:
 

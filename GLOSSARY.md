@@ -171,7 +171,7 @@ The Step runs that are running now. Without a running Worker there is none.
 _Avoid_: Progress
 
 **Worker**:
-The process that runs the pipeline again and again while the local API is served. The Render worker is something else.
+The process that runs the pipeline again and again, started by `serve` beside the local API. The Render worker is something else.
 _Avoid_: Daemon, scheduler
 
 **Owner secret**:

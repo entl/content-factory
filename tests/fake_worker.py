@@ -12,8 +12,9 @@ for each voice it buys.
 To try it behind the API, with a migrated database and the web UI built, use a
 new folder outside the repository and set in the environment `DATA_DIR` to
 `<folder>/data` (as an absolute path), `DATABASE_URL`, `API_OWNER_SECRET` and,
-for the Usage page, `ELEVENLABS_MONTHLY_CREDITS` to a made-up number. Then, from
-the repository:
+for the Usage page, `ELEVENLABS_MONTHLY_CREDITS` to a made-up number. Put a
+made-up `policy/content.md` and `voices.json` in `<folder>/data`, which the
+startup check asks for. Then, from the repository:
 
     uv run python tests/serve_fake.py <port> tests/fake_worker.py <folder>
 

@@ -166,9 +166,16 @@ def run_restore(name: str | None, *, overwrite: bool) -> None:
     print(_LEFT_BEHIND)
 
 
-def daily_backup(data_dir: Path, database_url: Secret) -> DailyBackup:
+def owner_notices() -> NoticeSender:
+    """To Telegram, or to the log when its settings are not usable."""
+    return _telegram() or LoggedNotices()
+
+
+def daily_backup(
+    data_dir: Path, database_url: Secret, sender: NoticeSender
+) -> DailyBackup:
     """What `serve` runs beside the web server. An invalid BACKUP_DIR raises."""
-    notices = Notices(_telegram() or LoggedNotices(), NoticeFile(data_dir), _now)
+    notices = Notices(sender, NoticeFile(data_dir), _now)
     stop = threading.Event()
     if not is_set(BACKUP_DIR):
         return DailyBackup(NoBackupFolder(notices), stop)

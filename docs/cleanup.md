@@ -7,11 +7,11 @@ back, because backups leave rendered media out.
 
 ## When it runs
 
-While `serve` runs: once soon after it starts, then every 24 hours. After a run
-that failed as a whole, for example because the database could not be reached,
-it tries again after 1 hour. A failure is written to the log and does not stop
-`serve`. When `serve` stops, the cleanup stops between two files, and a later run
-deletes the rest.
+While `serve` runs, with `--api-only` too: once soon after it starts, then every
+24 hours. After a run that failed as a whole, for example because the database
+could not be reached, it tries again after 1 hour. A failure is written to the
+log and does not stop `serve`. When `serve` stops, the cleanup stops between
+two files, and a later run deletes the rest.
 
 ## Which episodes
 

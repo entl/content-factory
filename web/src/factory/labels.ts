@@ -52,7 +52,7 @@ export const EPISODE_STATUS_LABELS: Record<EpisodeStatus, string> = {
 export const WORKER_NOTICES: Record<WorkerState, string | null> = {
   running: null,
   stopped: "The pipeline worker has stopped. Start serve again to run steps.",
-  not_connected: "No pipeline worker is connected, so no steps run.",
+  not_connected: "serve runs with --api-only here, so no steps run.",
 };
 
 export function stepRunLabel(run: StepRun): string {

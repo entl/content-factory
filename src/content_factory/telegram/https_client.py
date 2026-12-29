@@ -93,6 +93,10 @@ class HttpsTelegramClient:
     def bot_id(self) -> str:
         return self._token.get_secret_value().partition(":")[0]
 
+    def get_me(self) -> None:
+        """Ask who the bot is, which changes nothing and shows the token works."""
+        self._call("getMe", {})
+
     def get_updates(self, offset: int | None) -> list[object]:
         params: dict[str, object] = {
             "timeout": POLL_SECONDS,
