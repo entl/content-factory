@@ -49,6 +49,10 @@ _Avoid_: Asset folder, sample pack
 A place in an Episode's lines where a sound effect or music is heard.
 _Avoid_: Marker, trigger
 
+**Silent render**:
+A render of an Episode's picture alone, without sound, made and checked while its sound effects are not ready.
+_Avoid_: Preview, draft render
+
 **Shot**:
 One timed stretch of an Episode's picture, listed in the Script's shot table.
 _Avoid_: Scene, cut

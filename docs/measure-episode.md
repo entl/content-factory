@@ -72,6 +72,7 @@ The run folder, `serials/<slug>/episodes/ep-01/run/`, holds:
 |---|---|
 | `state.json` | The next step, rounds, renders, plan-limit waits and latest checks. Saved after every step, script round, render and check |
 | `render-<id>.log` | The output of one render |
+| `render-progress.json` | What the latest render is doing ([episode-files.md](episode-files.md)) |
 | `report.json`, `report.txt` | The report |
 
 Run the same command to continue. Finished steps are not repeated.
@@ -87,14 +88,23 @@ Run the same command to continue. Finished steps are not repeated.
 `DATA_DIR/designs/<id>/render.json`:
 
 ```json
-{"command": ["C:/path/to/program", "{design}/tool", "{episode}", "{name}"]}
+{"command": ["C:/path/to/program", "{design}/tool", "{episode}", "{name}", "{mode}"]}
 ```
 
-In each argument, `{design}` and `{episode}` are replaced by the absolute folders
-and `{name}` by an output name, new for every render. The command must create
-`<episode>/out/<name>.mp4` with sound and exit 0. It is run as an argument list,
+In each argument, `{design}` and `{episode}` are replaced by the absolute folders,
+`{name}` by an output name, new for every render, and `{mode}`, which may be left
+out, by `silent` or `final`. The command must create `<episode>/out/<name>.mp4`
+and exit 0. A `final` render has sound; `measure-episode` renders only those. A
+`silent` render, the animation alone, needs no sound and must not need any SFX
+file, because the sounds may not exist yet.
+
+This command is the one interface to every kind of kit. It is run as an argument list,
 never through a shell, in the episode folder, with the environment agents get
 (without what looks like a credential), and is stopped after 1 hour.
+
+Only one render runs at a time in a `DATA_DIR`, so a render may wait first; the
+wait does not count towards the hour. While it waits or runs, its progress is in
+`run/render-progress.json` ([episode-files.md](episode-files.md)).
 
 On success the file becomes `out/episode.mp4`. Otherwise it is removed, and the
 end of the log goes into the fix round's feedback. A program that cannot be

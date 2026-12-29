@@ -23,7 +23,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   and `run_report.py` know nothing of the command line. `ports.py` is what they
   need from outside; `claude_agent.py`, `voice_shop.py`, `render_command.py`,
   `video_checker.py`, `run_store.py`, `report_files.py`, `preflight.py` and
-  `console.py` provide it. `episode.py` names the files; `roles.py` sets each
+  `console.py` provide it. `exclusive.py` gives one render at a time per
+  `DATA_DIR` and `render_progress.py` writes its progress file. `episode.py` names the files; `roles.py` sets each
   role's model, time limit and whether it reads the web, `designs.py` what makes
   a design usable.
 - `src/content_factory/pipeline/`: the resumable pipeline for steps 1 to 9, a
@@ -35,9 +36,9 @@ A Python 3.12 project managed with `uv`. The product is specified in
   needs from outside; no command runs it yet. The real safety checker
   (`safety_checker.py`), the director's vision and script review
   (`director.py`), the script writer (`script_writer.py`) and the sound producer
-  (`sound_producer.py`) exist, as do the voice service (`voice_service.py`) and
+  (`sound_producer.py`) and the animator (`animator.py`) exist, as do the voice service (`voice_service.py`) and
   the sound service (`episode_sounds.py`, with `sfx_planner.py`, `sfx_plan.py`,
-  `sound_library.py` and `free_sounds.py`), but no command wires them; the animator, the
+  `sound_library.py` and `free_sounds.py`), but no command wires them; the
   post-producer and the director's video review have no real implementation.
   `script_checks.py` checks a script before the director does. `casting.py` and
   `voice_list.py` hold the voice list and each serial's voices, and `delivery.py`
@@ -53,7 +54,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   and `safety-checker.md`, the only one that runs as a web role.
 - `environment.py`, `files.py` and `locking.py`: the filtered environment,
   atomic writes and the file lock.
-- `src/content_factory/video_check.py`: the checks behind `check-video`, with
+- `src/content_factory/video_check.py`: the checks behind `check-video`, and the
+  picture-only silent check, with
   `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
   and writes are described in `docs/episode-files.md`.
 - `src/content_factory/storage/`: pipeline state in Postgres. `records.py` (what
