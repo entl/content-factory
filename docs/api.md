@@ -1,7 +1,7 @@
 # Local API
 
-`content-factory serve` serves the factory to programs on this PC and runs the
-pipeline worker. It listens on `127.0.0.1` only, which nothing changes.
+`content-factory serve` serves the factory to programs on this PC, with a
+[web UI](#web-ui), and runs the pipeline worker. It listens on `127.0.0.1` only, which nothing changes.
 
 The worker does not run steps yet: the real roles, voice, rendering and
 publishing are not wired into a pipeline. The command says so, and ideas you add
@@ -38,7 +38,7 @@ it next to this one if you want it.
 
 ## Endpoints
 
-All answers except media files and events are JSON.
+Under `/api`, all answers except media files and events are JSON.
 
 | Request | Answer |
 |---|---|
@@ -122,6 +122,43 @@ event says only that something changed: read again what you show.
 The database is read every 2 seconds, so changes by the worker and the Telegram
 bot are seen too. The stream stays open while the database is unreachable.
 Changes of files, such as a render's progress or a new media file, send no event.
+
+## Web UI
+
+`serve` gives the built app on the API's own address: the Board at `/` (every
+serial with its episodes) and the Inbox at `/inbox` (the ideas not yet started,
+and a form to add one). Both update themselves over the event stream. Answering a
+decision is not part of it yet.
+
+Build it once, and again after a change, from the repository's root:
+
+```
+npm ci
+npm run build
+```
+
+Without `web/dist`, `serve` says so at its start and only the API answers. A
+build made while it runs is picked up.
+
+- Every path outside `/api` without a file extension gives the app, which shows
+  "Page not found" for a page it does not have. A file that does not exist is 404.
+- Only files inside `web/dist` are served, and no link leads out of it.
+- The app's page is sent with `Cache-Control: no-cache`. Everything outside `/api`
+  has a Content-Security-Policy that allows only the own origin and no framing.
+
+To add an idea, type the owner secret into the form. It is kept in the tab's
+`sessionStorage`: it survives a reload, goes when the tab closes, and is sent only
+in the `Authorization` header of writes. A wrong one is forgotten and asked for
+again; "Replace secret" changes it.
+
+The rules under [Who may ask](#who-may-ask) cover the app too. So a link to it on
+another site is refused with 403, while a typed address or a bookmark works.
+
+Each open tab holds one connection for live updates, and a browser allows one
+server six, so with about six tabs open further loads wait.
+
+The dev server ([AGENTS.md](../AGENTS.md#dev-server)) applies the same rules with
+its own port before it passes a request on.
 
 ## Who may ask
 
