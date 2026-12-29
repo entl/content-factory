@@ -84,6 +84,11 @@ h3 {
   padding: var(--space-3);
 }
 
+/* Its default margin would add to the card's padding. */
+.card > p:first-child {
+  margin-top: 0;
+}
+
 .episodes > li {
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-3);
