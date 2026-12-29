@@ -39,7 +39,12 @@ A Python 3.12 project managed with `uv`. The product is specified in
   `bible.py` writes the serial's bible from it and adds each accepted episode's
   section to it.
   It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
-  turns LangSmith tracing off.
+  turns LangSmith tracing off. `publishing_calendar.py` (pure) and
+  `publishing_gate.py` hold publishing until its slot.
+- `src/content_factory/postiz/`: the pipeline's publisher, described in
+  [docs/publishing.md](docs/publishing.md). `publisher.py` decides, `client.py`
+  is what it needs from Postiz and `http_client.py` the only code that talks to
+  it. No command wires it yet.
 - `src/content_factory/roles/`: the instructions of the six roles: `director.md`,
   `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`,
   and `safety-checker.md`, the only one that runs as a web role.
