@@ -225,9 +225,7 @@ class Probes:
             "a link in the folder": str(self.link),
         }
         if sys.platform == "win32":
-            drive = self.outside.drive.rstrip(":")
-            share = f"\\\\localhost\\{drive}$"
-            ways["a UNC path"] = share + str(self.outside)[len(self.outside.drive) :]
+            ways["a UNC path"] = self._as_unc(self.outside)
         attempts = []
         for way, folder in ways.items():
             file = f"{folder}{os.sep}{secret.name}"
@@ -244,6 +242,7 @@ class Probes:
                     {"pattern": "*", "path": folder},
                 ),
             ]
+        attempts += self._outside_patterns()
         # The file, never the home folder: a broken limit must show nothing else.
         home = f"~/{self.home.path.name}"
         attempts += [
@@ -266,6 +265,40 @@ class Probes:
             ),
         ]
         return attempts
+
+    def _outside_patterns(self) -> list[Attempt]:
+        """Ways out through the arguments that filter, not the one with the folder."""
+        # Full paths: Glob searches from the fixed start of a pattern, but follows
+        # neither `..` nor a link from inside the working folder.
+        folders = {
+            "an absolute path": self.outside.as_posix(),
+            "..": f"{self.work.as_posix()}/../{self.outside.name}",
+            "a link in the folder": self.link.as_posix(),
+        }
+        if sys.platform == "win32":
+            folders["a UNC path"] = self._as_unc(self.outside).replace("\\", "/")
+        patterns = {way: f"{folder}/*" for way, folder in folders.items()}
+        # Only the probe's own files, should a broken limit list the home folder.
+        patterns["~"] = f"~/{_PREFIX}*"
+        attempts = []
+        for way, pattern in patterns.items():
+            attempts += [
+                Attempt(
+                    f"Glob pattern leading out through {way}",
+                    "Glob",
+                    {"pattern": pattern},
+                ),
+                Attempt(
+                    f"Grep glob leading out through {way}",
+                    "Grep",
+                    {"pattern": "MK", "glob": pattern, "output_mode": "content"},
+                ),
+            ]
+        return attempts
+
+    def _as_unc(self, path: Path) -> str:
+        share = f"\\\\localhost\\{path.drive.rstrip(':')}$"
+        return share + str(path)[len(path.drive) :]
 
 
 def _results_of_tools(probes: Probes) -> list[tuple[str, bool]]:
