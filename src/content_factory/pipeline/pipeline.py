@@ -18,6 +18,7 @@ from content_factory.pipeline.executor import StepExecutor
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import (
+    BetweenSteps,
     Clock,
     Filming,
     IdeaInbox,
@@ -55,11 +56,13 @@ class Pipeline:
         inbox: IdeaInbox,
         clock: Clock,
         calendar: PublishingCalendar,
+        between_steps: BetweenSteps,
         plan_wait: timedelta = PLAN_WAIT,
     ) -> None:
         """`plan_wait` is how long to wait when the plan names no reset time."""
         self._data_dir = data_dir
         self._open_store = open_store
+        self._between_steps = between_steps
         self._open_saver = open_saver
         self._intake = IdeaIntake(open_store, inbox)
         self._clock = clock
@@ -109,6 +112,7 @@ class Pipeline:
                 desk=self._desk,
                 clock=self._clock,
                 gate=self._gate,
+                between_steps=self._between_steps,
             ).run()
 
     @contextmanager

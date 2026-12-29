@@ -156,6 +156,13 @@ def _hour(value: str) -> int:
     return int(digits)
 
 
+def _on_off(value: str) -> bool:
+    word = value.strip()
+    if word not in ("on", "off"):
+        raise ValueError("on or off")
+    return word == "on"
+
+
 def _positive(value: str) -> int:
     problem = "a positive integer"
     try:
@@ -185,6 +192,8 @@ POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
 API_OWNER_SECRET = Variable("API_OWNER_SECRET", _owner_secret)
 PUBLISH_HOUR = Variable("PUBLISH_HOUR", _hour, default=18)
 MAX_UNPUBLISHED_DRAFTS = Variable("MAX_UNPUBLISHED_DRAFTS", _positive, default=5)
+TREND_ANALYSIS = Variable("TREND_ANALYSIS", _on_off, default=True)
+TREND_ANALYSIS_MAX_TURNS = Variable("TREND_ANALYSIS_MAX_TURNS", _positive, default=60)
 
 VARIABLES: tuple[Variable[Any], ...] = (
     DATA_DIR,
@@ -205,6 +214,8 @@ VARIABLES: tuple[Variable[Any], ...] = (
     API_OWNER_SECRET,
     PUBLISH_HOUR,
     MAX_UNPUBLISHED_DRAFTS,
+    TREND_ANALYSIS,
+    TREND_ANALYSIS_MAX_TURNS,
 )
 
 

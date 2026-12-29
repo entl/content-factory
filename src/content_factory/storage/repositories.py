@@ -1,12 +1,14 @@
 """The interfaces of the store. Every method raises StorageError when it fails."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import datetime, timedelta
 from typing import Protocol
 
 from content_factory.storage.records import (
     AgentRun,
+    Analysis,
+    AnalysisOrigin,
     Answer,
     AnswerResult,
     BotChat,
@@ -239,6 +241,56 @@ class ChangeRepository(Protocol):
         ...
 
 
+class AnalysisRepository(Protocol):
+    def request(
+        self, origin: AnalysisOrigin, instructions: str, at: datetime
+    ) -> Analysis | None:
+        """None, and nothing saved, when one is unfinished."""
+        ...
+
+    def unfinished(self) -> Analysis | None: ...
+
+    def start(self, analysis_id: int) -> None: ...
+
+    def wait(self, analysis_id: int, until: datetime) -> None: ...
+
+    def accept(
+        self, analysis_id: int, result: object, read_until: Mapping[str, datetime]
+    ) -> Analysis: ...
+
+    def keep_changes(
+        self, analysis_id: int, changes: Sequence[Mapping[str, object]]
+    ) -> None: ...
+
+    def succeed(self, analysis_id: int, at: datetime) -> None: ...
+
+    def fail(self, analysis_id: int, at: datetime, decision_id: int | None) -> None:
+        """`decision_id` is the question this failure opened, if it did."""
+        ...
+
+    def discard_scheduled(self) -> None:
+        """Delete an unfinished scheduled one that has no accepted result."""
+        ...
+
+    def last_ended(self) -> datetime | None: ...
+
+    def last_read(self) -> dict[str, datetime]:
+        """What the last successful analysis read up to, by source."""
+        ...
+
+    def latest_wait(self) -> datetime | None:
+        """The latest end of any wait, also a past one."""
+        ...
+
+    def has_open_question(self) -> bool: ...
+
+    def next_answered(self) -> tuple[int, Decision] | None:
+        """An analysis and its answered question, not yet acted on."""
+        ...
+
+    def mark_answered(self, analysis_id: int, at: datetime) -> None: ...
+
+
 class Store(Protocol):
     @property
     def serials(self) -> SerialRepository: ...
@@ -269,6 +321,9 @@ class Store(Protocol):
 
     @property
     def telegram_messages(self) -> TelegramMessageRepository: ...
+
+    @property
+    def analyses(self) -> AnalysisRepository: ...
 
     @property
     def changes(self) -> ChangeRepository: ...

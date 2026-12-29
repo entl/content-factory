@@ -27,6 +27,8 @@ from content_factory.settings import (
     DATA_DIR,
     DATABASE_URL,
     ELEVENLABS_MONTHLY_CREDITS,
+    TREND_ANALYSIS,
+    TREND_ANALYSIS_MAX_TURNS,
     Variable,
     is_set,
     load_settings,
@@ -79,6 +81,8 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
         data_dir, address = checked.data_dir, checked.database_url
         secret = checked.owner_secret
         monthly_credits = checked.limits.monthly
+    # The turn limit is the worker's, but a bad value is refused at every start.
+    analysis = load_settings(TREND_ANALYSIS, TREND_ANALYSIS_MAX_TURNS)
     open_database = partial(open_store, address)
     with open_database():
         pass  # fails here, not later, if it cannot be reached or is not migrated
@@ -125,6 +129,7 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
             clock=partial(datetime.now, UTC),
             web=web,
             monthly_credits=monthly_credits,
+            scheduled_analysis=analysis[TREND_ANALYSIS],
         )
         if checked is not None:
             _say_what_is_spent(checked.limits)

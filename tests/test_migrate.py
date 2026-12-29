@@ -23,6 +23,7 @@ TABLES = {
     "ideas",
     "telegram_messages",
     "draft_attempts",
+    "trend_analyses",
 }
 # Created by the pipeline's checkpoint saver, not by a numbered file.
 SAVER_TABLES = {

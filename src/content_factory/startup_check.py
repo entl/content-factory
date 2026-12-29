@@ -37,6 +37,8 @@ from content_factory.settings import (
     SFX_MAX_CREDITS_PER_EPISODE,
     TELEGRAM_BOT_TOKEN,
     TELEGRAM_OWNER_ID,
+    TREND_ANALYSIS,
+    TREND_ANALYSIS_MAX_TURNS,
     VOICE_MAX_CREDITS_PER_TAKE,
     InvalidSetting,
     Secret,
@@ -66,6 +68,8 @@ _NEEDED: tuple[Variable[Any], ...] = (
     # Optional, with a default, but the worker stops on an invalid one.
     PUBLISH_HOUR,
     MAX_UNPUBLISHED_DRAFTS,
+    TREND_ANALYSIS,
+    TREND_ANALYSIS_MAX_TURNS,
 )
 
 

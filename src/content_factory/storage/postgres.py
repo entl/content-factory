@@ -2,7 +2,7 @@
 
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -21,7 +21,10 @@ from content_factory.errors import StorageError
 from content_factory.settings import Secret
 from content_factory.storage import migrator
 from content_factory.storage.records import (
+    DEFAULT_CHANNEL,
     AgentRun,
+    Analysis,
+    AnalysisOrigin,
     Answer,
     AnswerResult,
     BotChat,
@@ -722,6 +725,155 @@ class _TelegramMessages(_Table):
 
 
 @dataclass(frozen=True)
+class _ReadUntil:
+    read_until: dict[str, str]
+
+
+@dataclass(frozen=True)
+class _AnalysisId:
+    id: int
+    decision_id: int
+
+
+class _Analyses(_Table):
+    def request(
+        self, origin: AnalysisOrigin, instructions: str, at: datetime
+    ) -> Analysis | None:
+        return self._first(
+            Analysis,
+            "INSERT INTO trend_analyses "
+            "(channel_id, origin, status, instructions, requested_at) "
+            "VALUES (%(channel_id)s, %(origin)s, 'requested', %(instructions)s, "
+            "%(at)s) "
+            "ON CONFLICT (channel_id) WHERE ended_at IS NULL DO NOTHING RETURNING *",
+            {
+                "channel_id": DEFAULT_CHANNEL,
+                "origin": origin,
+                "instructions": instructions,
+                "at": at,
+            },
+        )
+
+    def unfinished(self) -> Analysis | None:
+        return self._first(
+            Analysis, "SELECT * FROM trend_analyses WHERE ended_at IS NULL", {}
+        )
+
+    def start(self, analysis_id: int) -> None:
+        self._run(
+            "UPDATE trend_analyses SET status = 'running' WHERE id = %(id)s",
+            {"id": analysis_id},
+        )
+
+    def wait(self, analysis_id: int, until: datetime) -> None:
+        self._run(
+            "UPDATE trend_analyses SET status = 'waiting', waits_until = %(until)s "
+            "WHERE id = %(id)s",
+            {"id": analysis_id, "until": until},
+        )
+
+    def accept(
+        self, analysis_id: int, result: object, read_until: Mapping[str, datetime]
+    ) -> Analysis:
+        times = {source: time.isoformat() for source, time in read_until.items()}
+        return self._one(
+            Analysis,
+            "UPDATE trend_analyses SET result = %(result)s, "
+            "read_until = %(read_until)s WHERE id = %(id)s RETURNING *",
+            {"id": analysis_id, "result": Jsonb(result), "read_until": Jsonb(times)},
+            f"there is no analysis {analysis_id}",
+        )
+
+    def keep_changes(
+        self, analysis_id: int, changes: Sequence[Mapping[str, object]]
+    ) -> None:
+        self._run(
+            "UPDATE trend_analyses SET changes = %(changes)s WHERE id = %(id)s",
+            {"id": analysis_id, "changes": Jsonb(changes)},
+        )
+
+    def succeed(self, analysis_id: int, at: datetime) -> None:
+        self._run(
+            "UPDATE trend_analyses SET status = 'succeeded', ended_at = %(at)s "
+            "WHERE id = %(id)s",
+            {"id": analysis_id, "at": at},
+        )
+
+    def fail(self, analysis_id: int, at: datetime, decision_id: int | None) -> None:
+        self._run(
+            "UPDATE trend_analyses SET status = 'failed', ended_at = %(at)s, "
+            "decision_id = %(decision_id)s WHERE id = %(id)s",
+            {"id": analysis_id, "at": at, "decision_id": decision_id},
+        )
+
+    def discard_scheduled(self) -> None:
+        self._run(
+            "DELETE FROM trend_analyses WHERE ended_at IS NULL "
+            "AND origin = 'schedule' AND result IS NULL",
+            {},
+        )
+
+    def last_ended(self) -> datetime | None:
+        return self._one(
+            _Until, "SELECT max(ended_at) AS until FROM trend_analyses", {}
+        ).until
+
+    def last_read(self) -> dict[str, datetime]:
+        found = self._first(
+            _ReadUntil,
+            "SELECT read_until FROM trend_analyses WHERE status = 'succeeded' "
+            "ORDER BY id DESC LIMIT 1",
+            {},
+        )
+        if found is None:
+            return {}
+        return {
+            source: datetime.fromisoformat(time)
+            for source, time in found.read_until.items()
+        }
+
+    def latest_wait(self) -> datetime | None:
+        return self._one(
+            _Until, "SELECT max(waits_until) AS until FROM trend_analyses", {}
+        ).until
+
+    def has_open_question(self) -> bool:
+        return bool(
+            self._fetch(
+                _AnalysisId,
+                "SELECT a.id, a.decision_id FROM trend_analyses a "
+                "JOIN decisions d ON d.id = a.decision_id WHERE d.answer IS NULL",
+                {},
+            )
+        )
+
+    def next_answered(self) -> tuple[int, Decision] | None:
+        # Locked: a second worker could not act on the same answer.
+        found = self._first(
+            _AnalysisId,
+            "SELECT a.id, a.decision_id FROM trend_analyses a "
+            "JOIN decisions d ON d.id = a.decision_id "
+            "WHERE d.answer IS NOT NULL AND a.answered_at IS NULL "
+            "ORDER BY a.id LIMIT 1 FOR UPDATE OF a",
+            {},
+        )
+        if found is None:
+            return None
+        decision = self._one(
+            Decision,
+            "SELECT * FROM decisions WHERE id = %(id)s",
+            {"id": found.decision_id},
+        )
+        return found.id, decision
+
+    def mark_answered(self, analysis_id: int, at: datetime) -> None:
+        self._run(
+            "UPDATE trend_analyses SET answered_at = %(at)s WHERE id = %(id)s",
+            {"id": analysis_id, "at": at},
+        )
+
+
+@dataclass(frozen=True)
 class _Fingerprint:
     value: str
 
@@ -760,6 +912,7 @@ class _PostgresStore:
         self.publications = _Publications(connection)
         self.draft_attempts = _DraftAttempts(connection)
         self.telegram_messages = _TelegramMessages(connection)
+        self.analyses = _Analyses(connection)
         self.changes = _Changes(connection)
 
 

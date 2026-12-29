@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.telemetry import TelemetryConfig
 from starlette.types import ASGIApp
 
+from content_factory.analysis.asking import AnalysisPending, AnalysisRequests
 from content_factory.api.access import OwnerOnlyWrites, OwnOrigin
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, Fingerprint
@@ -68,6 +69,7 @@ def build_app(
     clock: Clock,
     web: WebBuild,
     monthly_credits: int | None,
+    scheduled_analysis: bool,
 ) -> Api:
     usage_files = UsageFiles(data_dir)
     stamps = FileStamps(usage_files.records_file, usage_files.ledger_file)
@@ -89,6 +91,7 @@ def build_app(
             open_store, StorePublishConfirmation(open_store)
         ),
         changes=changes,
+        analyses=AnalysisRequests(open_store, clock, scheduled_analysis),
     )
     # The interactive docs load scripts from a CDN.
     app = FastAPI(
@@ -120,6 +123,10 @@ def _answer_errors(app: FastAPI) -> None:
 
     @app.exception_handler(IdeaConflict)
     def conflict(request: Request, error: IdeaConflict) -> JSONResponse:
+        return fixed(409, str(error))
+
+    @app.exception_handler(AnalysisPending)
+    def pending(request: Request, error: AnalysisPending) -> JSONResponse:
         return fixed(409, str(error))
 
     @app.exception_handler(StorageError)

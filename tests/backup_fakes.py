@@ -101,6 +101,9 @@ INSERT INTO telegram_messages (bot_id, chat_id, message_id, decision_id,
     VALUES ('1', 2, 3, 1, true);
 INSERT INTO draft_attempts (channel_id, episode_id, started_at, state)
     VALUES ('c', 1, now(), 'sent');
+INSERT INTO trend_analyses (channel_id, origin, status, instructions,
+        requested_at, ended_at, read_until, decision_id)
+    VALUES ('c', 'owner', 'failed', 'i', now(), now(), '{"s": "t"}', 1);
 INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint)
     VALUES ('t', '1', '{"v": 1}');
 INSERT INTO checkpoint_blobs (thread_id, channel, version, type, blob)

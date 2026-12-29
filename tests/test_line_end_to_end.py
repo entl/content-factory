@@ -89,6 +89,8 @@ def line(
         "POSTIZ_API_KEY": POSTIZ_API_KEY,
         "FREESOUND_API_KEY": "fs_fake-key",
         "API_OWNER_SECRET": SECRET,
+        # The stand-in for Claude plays the pipeline's roles only.
+        "TREND_ANALYSIS": "off",
     }
     for name, value in settings.items():
         monkeypatch.setenv(name, value)
