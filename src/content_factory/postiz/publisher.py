@@ -54,7 +54,8 @@ def _check_video(paths: EpisodePaths) -> None:
         raise StepFailed("out/episode.mp4 is missing or empty")
 
 
-def _only_channel(channels: list[Channel]) -> Channel:
+def only_tiktok_channel(channels: list[Channel]) -> Channel:
+    """The channel drafts go to. Raises `StepFailed` saying why there is none."""
     usable = [
         each for each in channels if each.platform == PLATFORM and not each.disabled
     ]
@@ -120,7 +121,7 @@ class PostizPublisher:
     def _upload(self, paths: EpisodePaths) -> tuple[Channel, Media]:
         """Nothing here can create a draft, so every failure is an ordinary one."""
         try:
-            channel = _only_channel(self._client.channels())
+            channel = only_tiktok_channel(self._client.channels())
             return channel, self._client.upload_video(paths.video)
         except PostizError as error:
             raise StepFailed(str(error)) from None

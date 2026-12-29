@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from ready_line import ready_data_folder
 from test_agent_run import alive
 
 from content_factory.api.server import bind
@@ -30,6 +31,9 @@ assert kernel32.AttachConsole(int(sys.argv[1]))
 kernel32.SetConsoleCtrlHandler(None, True)
 assert kernel32.GenerateConsoleCtrlEvent(0, 0)
 """
+# The same with Ctrl+Break. No process can switch that off for itself, so the
+# event ends the sender too, and its exit code says nothing.
+CTRL_BREAK = CTRL_C.replace("(0, 0)", "(1, 0)")
 
 
 def free_port() -> int:
@@ -117,7 +121,7 @@ def served(folder: Path, *worker: str) -> Iterator[Served]:
 @pytest.fixture
 def settings(database: Secret, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", database.get_secret_value())
-    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("DATA_DIR", str(ready_data_folder(tmp_path / "data")))
     monkeypatch.setenv("API_OWNER_SECRET", SECRET)
     monkeypatch.setenv("PYTHONUNBUFFERED", "1")
 
@@ -128,7 +132,7 @@ def test_ctrl_c_stops_everything_and_a_restart_resumes(tmp_path: Path) -> None:
     (tmp_path / "hang").touch()
     stream = tmp_path / "events"
     with served(tmp_path, *worker) as first:
-        assert "The pipeline worker is running." in first.output()
+        assert "worker and the Telegram bot are running." in first.output()
         first.request("POST", "/api/inbox", {"text": "a fox"})
         wait_until((tmp_path / "step.pid").exists)
         listener = subprocess.Popen(
@@ -169,32 +173,111 @@ def test_ctrl_c_stops_everything_and_a_restart_resumes(tmp_path: Path) -> None:
         assert again.interrupt() == 0, again.output()
 
 
-@pytest.mark.usefixtures("settings")
-def test_as_shipped_no_step_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_api_only_needs_no_credentials_and_runs_no_step(
+    database: Secret, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for name in ("ELEVENLABS_MONTHLY_CREDITS", "ELEVENLABS_API_KEY"):
-        monkeypatch.delenv(name, raising=False)
-    with served(tmp_path) as shipped:
-        assert "The worker is not running steps" in shipped.output()
-        shipped.request("POST", "/api/inbox", {"text": "a fox"})
-        assert shipped.request("GET", "/api/board")["worker"] == "not_connected"
-        (idea,) = shipped.request("GET", "/api/inbox")
+    monkeypatch.setenv("DATABASE_URL", database.get_secret_value())
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("API_OWNER_SECRET", SECRET)
+    with served(tmp_path) as running:
+        output = running.output()
+        assert "No steps run: --api-only" in output
+        assert "Telegram is off" in output
+        assert "spent without asking" not in output
+        running.request("POST", "/api/inbox", {"text": "a fox"})
+        assert running.request("GET", "/api/board")["worker"] == "not_connected"
+        (idea,) = running.request("GET", "/api/inbox")
         assert idea["text"] == "a fox"
-        assert shipped.request("GET", "/api/usage")["elevenlabs"]["limit"] is None
-        assert shipped.interrupt() == 0, shipped.output()
-    assert "Traceback" not in shipped.output()
+        assert running.request("GET", "/api/usage")["elevenlabs"]["limit"] is None
+        assert running.interrupt() == 0, running.output()
+    assert "Traceback" not in running.output()
 
 
+def stand_in(folder: Path, name: str) -> list[str]:
+    return [str(TESTS / "stand_in.py"), str(folder), name]
+
+
+def pid_files(folder: Path) -> list[Path]:
+    return [
+        folder / f"{name}{end}"
+        for name in ("worker", "bot")
+        for end in (".pid", ".child.pid")
+    ]
+
+
+@pytest.mark.parametrize("sent", ["interrupt", "terminate"])
 @pytest.mark.usefixtures("settings")
-def test_worker_that_ends_and_no_secret(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_stopping_ends_both_children_and_what_they_started(
+    sent: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_BOT", json.dumps(stand_in(tmp_path, "bot")))
+    with served(tmp_path, *stand_in(tmp_path, "worker")) as running:
+        wait_until(lambda: all(path.exists() for path in pid_files(tmp_path)))
+        pids = [int(path.read_text()) for path in pid_files(tmp_path)]
+        assert all(alive(pid) for pid in pids)
+        if sent == "interrupt":
+            assert running.interrupt() == 0, running.output()
+        elif sys.platform == "win32":
+            # Ctrl+Break: the one other signal Windows delivers to a console.
+            subprocess.run(
+                [sys.executable, "-c", CTRL_BREAK, str(running.process.pid)],
+                check=False,
+                timeout=30,
+            )
+            assert running.process.wait(timeout=10) == 0, running.output()
+        else:
+            running.process.send_signal(signal.SIGTERM)
+            assert running.process.wait(timeout=10) == 0, running.output()
+    assert not any(alive(pid) for pid in pids)
+
+
+@pytest.mark.parametrize(
+    ("ended", "said"),
+    [("worker", "The pipeline worker ended."), ("bot", "The Telegram bot ended.")],
+)
+@pytest.mark.usefixtures("settings")
+def test_a_child_that_ends_is_named_and_the_rest_goes_on(
+    ended: str, said: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("API_OWNER_SECRET")
-    with served(tmp_path, "-c", "pass") as running:
-        wait_until(lambda: "The pipeline worker ended." in running.output())
+    monkeypatch.setenv("FAKE_BOT", json.dumps(stand_in(tmp_path, "bot")))
+    (tmp_path / f"end-{ended}").touch()
+    other = "bot" if ended == "worker" else "worker"
+    with served(tmp_path, *stand_in(tmp_path, "worker")) as running:
+        wait_until(lambda: said in running.output())
+        wait_until((tmp_path / f"{other}.pid").exists)
+        assert alive(int((tmp_path / f"{other}.pid").read_text()))
         assert "API_OWNER_SECRET is not set" in running.output()
-        assert running.request("GET", "/api/board")["worker"] == "stopped"
+        state = running.request("GET", "/api/board")["worker"]
+        assert state == ("stopped" if ended == "worker" else "running")
+        assert running.interrupt() == 0, running.output()
+
+
+@pytest.mark.usefixtures("settings")
+def test_the_limits_shown_stay_in_force_and_come_before_the_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limits = {
+        "ELEVENLABS_MONTHLY_CREDITS": 54321,
+        "VOICE_MAX_CREDITS_PER_TAKE": 765,
+        "SFX_MAX_CREDITS_PER_EPISODE": 876,
+    }
+    env_file = tmp_path / ".env"
+    env_file.write_text("".join(f"{name}={value}\n" for name, value in limits.items()))
+    # stdin is closed: `served` gives the command none.
+    with served(tmp_path, *stand_in(tmp_path, "worker")) as running:
+        wait_until(lambda: "stand-in worker started" in running.output())
+        output = running.output()
+        notice = output.index("spent without asking")
+        for name, value in limits.items():
+            assert notice < output.index(f"{name}={value}")
+            assert output.index(f"{name}={value}") < output.index("stand-in worker")
+
+        env_file.write_text("".join(f"{name}=1\n" for name in limits))
+        (tmp_path / "go").touch()
+        seen = tmp_path / "worker.limits"
+        wait_until(seen.exists)
+        assert json.loads(seen.read_text()) == limits
         assert running.interrupt() == 0, running.output()
 
 
@@ -242,6 +325,7 @@ def test_help_offers_no_host(capsys: pytest.CaptureFixture[str]) -> None:
         main(["serve", "--help"])
     shown = capsys.readouterr().out
     assert "--port" in shown
+    assert "--api-only" in shown
     assert "--host" not in shown
 
 
@@ -266,7 +350,7 @@ def test_cannot_start(
         monkeypatch.setenv("DATABASE_URL", "postgresql://a:b@127.0.0.1:1/c")
     for name, value in variables.items():
         monkeypatch.setenv(name, value)
-    assert main(["serve"]) == 1
+    assert main(["serve", "--api-only"]) == 1
     error = capsys.readouterr().err
     assert error.startswith("error: ")
     assert expected in error
@@ -281,5 +365,5 @@ def test_not_migrated(
 ) -> None:
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("DATABASE_URL", empty_database.get_secret_value())
-    assert main(["serve"]) == 1
+    assert main(["serve", "--api-only"]) == 1
     assert "not migrated" in capsys.readouterr().err

@@ -48,6 +48,11 @@ class Speech:
     words: tuple[Word, ...]
 
 
+def is_api_key(value: str) -> bool:
+    """Whether it can be sent: http.client puts an invalid one into its errors."""
+    return all("!" <= character <= "~" for character in value)
+
+
 def _cost(value: str | None) -> int | None:
     digits = (value or "").strip()
     return int(digits) if digits.isascii() and digits.isdigit() else None

@@ -56,7 +56,7 @@ describe("the board", () => {
 
   it.each([
     ["stopped", "The pipeline worker has stopped. Start serve again to run steps."],
-    ["not_connected", "No pipeline worker is connected, so no steps run."],
+    ["not_connected", "serve runs with --api-only here, so no steps run."],
   ] as const)("says when the worker is %s", async (worker, message) => {
     const server = new FakeServer();
     server.board = { worker, serials: [] };

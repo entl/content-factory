@@ -165,6 +165,8 @@ class FakeTelegram:
             if offset is not None:
                 self.updates = [u for u in self.updates if u["update_id"] >= offset]
             return list(self.updates)
+        if method == "getMe":
+            return {"id": int(BOT_ID), "is_bot": True}
         if method == "answerCallbackQuery":
             self.tap_answers.append(params["text"])
             return True

@@ -70,8 +70,7 @@ def _load_limits() -> _Limits:
         ELEVENLABS_API_KEY, ELEVENLABS_MONTHLY_CREDITS, SFX_MAX_CREDITS_PER_EPISODE
     )
     api_key = settings[ELEVENLABS_API_KEY].get_secret_value()
-    # http.client puts an invalid header value into its error message.
-    if not all("!" <= character <= "~" for character in api_key):
+    if not elevenlabs.is_api_key(api_key):
         raise VoiceError(
             "ELEVENLABS_API_KEY must be printable ASCII characters without spaces"
         )

@@ -148,26 +148,11 @@ class _Server(ThreadingHTTPServer):
 
 
 @contextmanager
-def serving(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePostiz]:
-    """A running fake, the one address the test may also reach."""
+def listening() -> Iterator[FakePostiz]:
+    """A running fake for a process that has no network guard."""
     fake = FakePostiz()
     server = _Server(fake)
-    host, port = "127.0.0.1", server.server_address[1]
-    fake.url = f"http://{host}:{port}"
-    refuse_connect = socket.socket.connect
-    refuse_lookup = socket.getaddrinfo
-
-    def connect(sock: socket.socket, address: Any) -> None:
-        allowed = address == (host, port)
-        (_CONNECT if allowed else refuse_connect)(sock, address)
-
-    def lookup(name: Any, service: Any, *args: Any, **kwargs: Any) -> Any:
-        allowed = (name, service) == (host, port)
-        resolve = _GETADDRINFO if allowed else refuse_lookup
-        return resolve(name, service, *args, **kwargs)
-
-    monkeypatch.setattr(socket.socket, "connect", connect)
-    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    fake.url = f"http://127.0.0.1:{server.server_address[1]}"
     # shutdown() waits for the next poll, and every test stops a server.
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
@@ -175,3 +160,25 @@ def serving(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePostiz]:
         yield fake
     finally:
         server.stop()
+
+
+@contextmanager
+def serving(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePostiz]:
+    """A running fake, the one address the test may also reach."""
+    with listening() as fake:
+        host, port = "127.0.0.1", urlsplit(fake.url).port
+        refuse_connect = socket.socket.connect
+        refuse_lookup = socket.getaddrinfo
+
+        def connect(sock: socket.socket, address: Any) -> None:
+            allowed = address == (host, port)
+            (_CONNECT if allowed else refuse_connect)(sock, address)
+
+        def lookup(name: Any, service: Any, *args: Any, **kwargs: Any) -> Any:
+            allowed = (name, service) == (host, port)
+            resolve = _GETADDRINFO if allowed else refuse_lookup
+            return resolve(name, service, *args, **kwargs)
+
+        monkeypatch.setattr(socket.socket, "connect", connect)
+        monkeypatch.setattr(socket, "getaddrinfo", lookup)
+        yield fake
