@@ -283,3 +283,25 @@ def test_not_migrated(
     monkeypatch.setenv("DATABASE_URL", empty_database.get_secret_value())
     assert main(["serve"]) == 1
     assert "not migrated" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("settings")
+def test_takes_a_backup_soon_after_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    monkeypatch.setenv("BACKUP_DIR", str(backups))
+    with served(tmp_path) as running:
+        wait_until(lambda: bool(list(backups.glob("*.zip"))))
+        assert running.interrupt() == 0, running.output()
+    assert "Traceback" not in running.output()
+
+
+@pytest.mark.usefixtures("settings")
+def test_refused_backup_folder_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("BACKUP_DIR", "relative")
+    assert main(["serve", "--port", str(free_port())]) == 1
+    assert "BACKUP_DIR must be an absolute path" in capsys.readouterr().err

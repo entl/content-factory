@@ -85,7 +85,7 @@ class KeptConnections:
         try:
             connection = self._idle.pop()
         except IndexError:
-            connection = postgres._connect(self._database)
+            connection = postgres.connect(self._database)
             connection.execute("SET TIME ZONE 'UTC'")
         try:
             with connection.transaction():
