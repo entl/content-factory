@@ -11,6 +11,7 @@ from pathlib import Path
 
 from content_factory.api.app import build_app
 from content_factory.api.server import HOST, bind, serve
+from content_factory.api.web_build import WebBuild
 from content_factory.api.worker_process import WorkerProcess
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.idea_files import IdeaFiles
@@ -29,6 +30,9 @@ DEFAULT_PORT = 8765
 # The command that runs the pipeline worker, and the one place to name it. There
 # is none yet: the pipeline's roles and services are not wired together.
 WORKER_COMMAND: Sequence[str] | None = None
+
+# Where `npm run build` puts the web UI, in the checkout this runs from.
+WEB_DIR = Path(__file__).resolve().parents[3] / "web" / "dist"
 
 # Ctrl+Break and a polite kill stop it as Ctrl+C does.
 _ALSO_INTERRUPTS = ("SIGBREAK", "SIGTERM")
@@ -50,6 +54,7 @@ def run_serve(port: int) -> None:
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
     # Bound before anything starts, so that a taken port starts no worker.
     with bind(port) as listener:
+        web = WebBuild(WEB_DIR)
         worker = WorkerProcess(
             WORKER_COMMAND,
             cwd=Path.cwd(),
@@ -65,18 +70,24 @@ def run_serve(port: int) -> None:
             port=port,
             worker_state=worker.state,
             clock=partial(datetime.now, UTC),
+            web=web,
         )
         try:
             with _interrupted_by(_ALSO_INTERRUPTS), worker:
-                _announce(port, has_secret=secret is not None)
+                _announce(port, has_secret=secret is not None, has_web=web.is_built())
                 serve(api, listener)
         except KeyboardInterrupt:
             pass
     print("Stopped.", flush=True)
 
 
-def _announce(port: int, *, has_secret: bool) -> None:
+def _announce(port: int, *, has_secret: bool, has_web: bool) -> None:
     print(f"Serving on http://{HOST}:{port}. Press Ctrl+C to stop.")
+    if not has_web:
+        print(
+            "The web UI is not built, so only the API answers. To build it, run "
+            "`npm ci` and `npm run build` in the repository's root."
+        )
     if WORKER_COMMAND is None:
         print(
             "The worker is not running steps: the real roles, voice, rendering and "

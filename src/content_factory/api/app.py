@@ -21,8 +21,10 @@ from content_factory.api.media import MediaLibrary
 from content_factory.api.middleware import AccessControl, NoSniff
 from content_factory.api.renders import RenderFiles
 from content_factory.api.routes import Endpoints, api_router
+from content_factory.api.site import WebSite
 from content_factory.api.usage import UsageReader
 from content_factory.api.views import WorkerState
+from content_factory.api.web_build import WebBuild
 from content_factory.decisions import DecisionService
 from content_factory.errors import StorageError
 from content_factory.pipeline.idea_files import IdeaFiles
@@ -59,6 +61,7 @@ def build_app(
     port: int,
     worker_state: Callable[[], WorkerState],
     clock: Clock,
+    web: WebBuild,
 ) -> Api:
     changes = ChangeFeed(Fingerprint(open_store, worker_state))
     endpoints = Endpoints(
@@ -84,7 +87,8 @@ def build_app(
     )
     app.include_router(api_router(endpoints))
     _answer_errors(app)
-    guarded = AccessControl(app, OwnOrigin(port), OwnerOnlyWrites(owner_secret))
+    site = WebSite(app, web)
+    guarded = AccessControl(site, OwnOrigin(port), OwnerOnlyWrites(owner_secret))
     return Api(NoSniff(guarded), changes)
 
 

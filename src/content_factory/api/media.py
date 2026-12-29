@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from content_factory.api.inputs import is_episode_number, is_slug
+from content_factory.api.plain_paths import is_plain
 from content_factory.errors import MaterialError
 from content_factory.material import path_in_data_dir
 from content_factory.production.episode import EpisodePaths
@@ -65,7 +66,7 @@ class MediaLibrary:
     def find(self, slug: str, number: int, path: str) -> ServedFile | None:
         """The file to serve, or None for every reason not to."""
         folder = self._folder(slug, number)
-        if folder is None or not _is_plain(path):
+        if folder is None or not is_plain(path):
             return None
         root = self._data_dir.resolve()
         try:
@@ -99,14 +100,6 @@ class MediaLibrary:
         except (OSError, RuntimeError):  # RuntimeError: a symlink loop
             return None
         return None if linked else folder
-
-
-def _is_plain(path: str) -> bool:
-    """A path downwards, written one way only."""
-    # A colon names a drive or, on Windows, another data stream of a file.
-    if any(character in path for character in "\\:\0"):
-        return False
-    return all(segment not in ("", ".", "..") for segment in path.split("/"))
 
 
 def _is_hidden(folders: tuple[str, ...]) -> bool:
