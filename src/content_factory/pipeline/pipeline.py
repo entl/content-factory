@@ -1,6 +1,5 @@
 """The pipeline's two operations: submit an idea and run the available work."""
 
-import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import replace
@@ -15,7 +14,6 @@ from content_factory.locking import Locked, file_lock
 from content_factory.pipeline import graph
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.desk import Desk
-from content_factory.pipeline.exclusive import ExclusiveRenderer
 from content_factory.pipeline.executor import StepExecutor
 from content_factory.pipeline.intake import IdeaIntake, is_slug
 from content_factory.pipeline.journal import Journal
@@ -29,6 +27,7 @@ from content_factory.pipeline.ports import (
 )
 from content_factory.pipeline.scheduler import Scheduler
 from content_factory.pipeline.steps import step_handlers
+from content_factory.production.exclusive import ExclusiveRenderer
 from content_factory.serials import Serials
 from content_factory.storage.repositories import OpenStore
 
@@ -57,7 +56,6 @@ class Pipeline:
         plan_wait: timedelta = PLAN_WAIT,
     ) -> None:
         """`plan_wait` is how long to wait when the plan names no reset time."""
-        turn = threading.Lock()
         self._data_dir = data_dir
         self._open_store = open_store
         self._open_saver = open_saver
@@ -72,7 +70,7 @@ class Pipeline:
             open_store=open_store,
             serials=self._serials,
             journal=self._journal,
-            handlers=step_handlers(roles, _one_render_at_a_time(services, turn)),
+            handlers=step_handlers(roles, _one_render_at_a_time(services)),
             clock=clock,
             plan_wait=plan_wait,
         )
@@ -137,9 +135,9 @@ class Pipeline:
             ) from None
 
 
-def _one_render_at_a_time(services: Services, turn: threading.Lock) -> Services:
+def _one_render_at_a_time(services: Services) -> Services:
     def queued(filming: Filming) -> Filming:
-        return replace(filming, renderer=ExclusiveRenderer(filming.renderer, turn))
+        return replace(filming, renderer=ExclusiveRenderer(filming.renderer))
 
     return replace(
         services, silent=queued(services.silent), final=queued(services.final)
