@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from content_factory.production.episode import Design, EpisodePaths
-from content_factory.production.ports import Agent, Renderer, VideoChecker
+from content_factory.production.ports import Agent, Quote, Renderer, VideoChecker
 
 
 class UnknownPurchase(Exception):
@@ -118,6 +118,10 @@ class VoiceService(Protocol):
         """
         ...
 
+    def price(self, paths: EpisodePaths) -> Quote:
+        """What `voice.quote_voice` says of the episode's take. It buys nothing."""
+        ...
+
 
 class DraftState(StrEnum):
     SENT = "sent"
@@ -179,6 +183,13 @@ class BibleKeeper(Protocol):
         """
         ...
 
+    def add_episode(self, paths: EpisodePaths, number: int) -> None:
+        """Add what the episode establishes to the bible, unless it is there.
+
+        Raises `StepFailed`, and then writes nothing.
+        """
+        ...
+
 
 class IdeaInbox(Protocol):
     def save(self, slug: str, text: str) -> str:
@@ -229,3 +240,4 @@ class Services:
     final: Filming
     publisher: Publisher
     designs: DesignCatalog
+    bibles: BibleKeeper

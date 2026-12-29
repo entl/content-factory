@@ -30,11 +30,14 @@ A Python 3.12 project managed with `uv`. The product is specified in
   (priority) are pure. `graph.py`, `scheduler.py`, `executor.py`, `steps.py`,
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
   needs from outside; no command runs it yet. The real safety checker
-  (`safety_checker.py`) and the director's vision (`director.py`) exist, but no
+  (`safety_checker.py`), the director's vision and script review
+  (`director.py`) and the script writer (`script_writer.py`) exist, but no
   command wires them; the other roles have no real implementation in the
-  pipeline. `intake.py` takes in ideas, submitted or found as files
+  pipeline. `script_checks.py` checks a script before the director does.
+  `intake.py` takes in ideas, submitted or found as files
   (`idea_files.py`). `vision_document.py` holds the format of `vision.md`, and
-  `bible.py` writes the serial's bible from it.
+  `bible.py` writes the serial's bible from it and adds each accepted episode's
+  section to it.
   It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
   turns LangSmith tracing off.
 - `src/content_factory/roles/`: the instructions of the six roles: `director.md`,

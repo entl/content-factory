@@ -19,6 +19,7 @@ import psycopg
 
 from content_factory.decisions import DecisionService
 from content_factory.errors import StorageError
+from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.pipeline import Pipeline
 from content_factory.pipeline.ports import (
@@ -45,6 +46,7 @@ from content_factory.storage import postgres
 from content_factory.storage.postgres import open_saver
 from content_factory.storage.records import Answer, Decision, Verdict
 from content_factory.storage.repositories import OpenStore, Store
+from content_factory.voice import Quote
 
 
 class KeptConnections:
@@ -174,6 +176,12 @@ def vision_text(episodes: int = 3, design_id: str = "v6") -> str:
     return "\n".join(("# Vision\n", *sections))
 
 
+def lines_text(*texts: str) -> str:
+    """A valid `lines.json` with these spoken lines."""
+    rows = [{"type": "VO", "speaker": "Narrator", "text": text} for text in texts]
+    return json.dumps({"voices": {"Narrator": "fakeVoice"}, "rows": rows})
+
+
 class FakeRoles:
     def __init__(self, world: World) -> None:
         self.world = world
@@ -208,6 +216,8 @@ class FakeRoles:
     def write(self, brief: EpisodeBrief) -> None:
         self._episode("write", brief)
         brief.paths.script.write_text("script", encoding="utf-8")
+        brief.paths.lines.write_text(lines_text("Hello."), encoding="utf-8")
+        brief.paths.bible_section.write_text("A fox appears.", encoding="utf-8")
         self.world.done("write", brief.paths.episode_id)
 
     def review_script(self, brief: EpisodeBrief) -> ScriptReview:
@@ -261,6 +271,10 @@ class FakeVoice:
             self.world.hook("sent:voice", episode)
             self.world.purchases.add({**entry, "state": "bought"})
         self.world.done("voice", episode)
+
+    def price(self, paths: EpisodePaths) -> Quote:
+        """Free: every take is within the limit."""
+        return Quote(frozenset(), frozenset(), 0, 0, (), 1000, 1000)
 
 
 class FakeRenderer:
@@ -343,28 +357,34 @@ class Factory:
         self.open_store: OpenStore = open_store_with or KeptConnections(database)
         self.decisions = DecisionService(self.open_store, self.data_dir, ())
         self.roles = FakeRoles(self.world)
+        self.voice = FakeVoice(self.world)
+
+    def pipeline_services(self, **changes: Any) -> Services:
+        world = self.world
+        services: dict[str, Any] = {
+            "voice": self.voice,
+            "silent": Filming(
+                FakeRenderer(world, "silent_render"),
+                FakeChecker(world, "silent_check"),
+            ),
+            "final": Filming(
+                FakeRenderer(world, "final_render"),
+                FakeChecker(world, "final_check"),
+            ),
+            "publisher": FakePublisher(world),
+            "designs": FakeDesigns(self.data_dir),
+            "bibles": Bibles(self.data_dir),
+        }
+        return Services(**{**services, **changes})
 
     def pipeline(self, **changes: Any) -> Pipeline:
-        world = self.world
         options: dict[str, Any] = {
             "data_dir": self.data_dir,
             "open_store": self.open_store,
             "open_saver": partial(open_saver, self.database),
             "decisions": self.decisions,
             "roles": self.roles.all(),
-            "services": Services(
-                voice=FakeVoice(world),
-                silent=Filming(
-                    FakeRenderer(world, "silent_render"),
-                    FakeChecker(world, "silent_check"),
-                ),
-                final=Filming(
-                    FakeRenderer(world, "final_render"),
-                    FakeChecker(world, "final_check"),
-                ),
-                publisher=FakePublisher(world),
-                designs=FakeDesigns(self.data_dir),
-            ),
+            "services": self.pipeline_services(),
             "inbox": IdeaFiles(self.data_dir),
             "clock": self.clock,
         }
