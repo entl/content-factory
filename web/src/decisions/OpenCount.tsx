@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { openDecisionsLabel } from "../factory/labels";
 import { useServices } from "../live/services";
 import { useLiveReading } from "../live/useLiveReading";
@@ -9,8 +10,11 @@ export function OpenCount() {
   if (data === null || failed) return null;
   return (
     <>
-      <span aria-hidden="true"> ({data.length})</span>
-      <span className="visually-hidden">, {openDecisionsLabel(data.length)}</span>
+      <Badge aria-hidden="true" variant={data.length > 0 ? "default" : "outline"}>
+        {" "}
+        ({data.length})
+      </Badge>
+      <span className="sr-only">, {openDecisionsLabel(data.length)}</span>
     </>
   );
 }

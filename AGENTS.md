@@ -103,14 +103,41 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `web/`: the web UI, described in [docs/api.md](docs/api.md#web-ui). `src/` has
   `factory/` (the API's shapes, labels and what the pages need from outside),
   `adapters/` (HTTP and the tab's storage), `live/` (the event stream and
-  reading again), `ui/` (shared parts), `owner/` (asking for the owner secret),
-  `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the one list of
-  pages) and `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the
-  dev server's request check and proxy, `test/` the tests of the app. The build
-  goes to `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
-  `tsconfig.json` are in the root.
+  reading again), `ui/` (shared parts of this app), `components/ui/` (shadcn/ui
+  components), `lib/utils.ts` (their class helper), `owner/` (asking for the
+  owner secret), `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the
+  one list of pages) and `styles/theme.css` (the theme: colours of both schemes,
+  radius and focus ring). `@/` means `web/src/`. `dev/` is the dev server's
+  request check and proxy, `test/` the tests of the app. The build goes to
+  `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js`,
+  `tsconfig.json` and `components.json` (shadcn/ui) are in the root.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
+
+## UI work
+
+Follow the skill in `.claude/skills/no-slop-ui/`, a copy of
+[no-slop-ui](https://github.com/LeoStehlik/no-slop-ui) (MIT) at commit
+`50a6a729f009597b3d1b992af475c455bec777ba`; do not edit it. Accessibility,
+security and what a page must do win over it.
+
+- Build from shadcn/ui components and the variables of
+  `web/src/styles/theme.css`, never from hard-coded or palette colours. Light and
+  dark follow the system setting through CSS alone.
+- Take components from the official shadcn/ui registry only. Add one only when
+  the UI uses it.
+- Use the `shadcn` MCP server in `.mcp.json`. It starts through `cmd`, so
+  elsewhere than Windows, or without MCP tools, use the command line tool at the
+  same version: `npx shadcn@4.24.1 add <component>` (also `search`, `view` and
+  `docs`).
+- Read every file it writes before keeping it. Make it import `cn` from
+  `@/lib/utils`, and bring it in line with the skill and the theme as the
+  components already there are (no rings, shadows, pills or press movement).
+  Install the packages it imports that are missing.
+- The Content-Security-Policy refuses injected `<style>` elements, so do not use
+  components that add them, such as Dialog, Sheet, Select, Scroll Area, Sonner
+  and Sidebar. The dev server sends no policy: check the built app through
+  `serve`.
 
 ## Data folder
 

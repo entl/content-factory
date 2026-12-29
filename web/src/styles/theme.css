@@ -1,0 +1,119 @@
+/* The theme of every page. Dark follows the system setting; there is no switch. */
+@import "tailwindcss" source("..");
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  color-scheme: light dark;
+  --background: #fafafa;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --muted: #f0f0f0;
+  --muted-foreground: #525252;
+  --primary: #171717;
+  --primary-hover: #404040;
+  --primary-foreground: #fafafa;
+  --destructive: #b91c1c;
+  --destructive-muted: #fef2f2;
+  --warning: #92400e;
+  --warning-muted: #fef3c7;
+  --border: #e0e0e0;
+  --input: #808080;
+  --ring: #525252;
+  --radius: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #fafafa;
+    --card: #171717;
+    --card-foreground: #fafafa;
+    --muted: #262626;
+    --muted-foreground: #a3a3a3;
+    --primary: #e5e5e5;
+    --primary-hover: #c4c4c4;
+    --primary-foreground: #171717;
+    --destructive: #fca5a5;
+    --destructive-muted: #3f1212;
+    --warning: #fcd34d;
+    --warning-muted: #33260a;
+    --border: #2e2e2e;
+    --input: #737373;
+    --ring: #a3a3a3;
+  }
+}
+
+@theme inline {
+  /* Only the theme's colours, so no page can use a palette colour. */
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    /* Long slugs and unbroken text must not widen the page. */
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  h3 {
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button[aria-disabled="true"] {
+    cursor: progress;
+  }
+}
