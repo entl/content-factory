@@ -1,6 +1,10 @@
 import { STEP_LABELS } from "../factory/labels";
 import type { PlanWait, RunRecords, Usage } from "../factory/usage";
+import { Hint } from "../ui/Hint";
 import { LocalTime } from "../ui/LocalTime";
+import { Notice } from "../ui/Notice";
+import { Section } from "../ui/Section";
+import { Figures } from "./Figures";
 import { count, duration, tokens } from "./format";
 import { OUTCOME_LABELS } from "./labels";
 import { RunTable } from "./RunTable";
@@ -12,22 +16,23 @@ interface Props {
 
 export function ClaudeSection({ claude, readAt }: Props) {
   return (
-    <section className="card usage-section" aria-labelledby="usage-claude">
-      <h2 id="usage-claude">Claude</h2>
+    <Section title="Claude">
       <Waits waits={claude.waits} readAt={readAt} />
       {claude.records === null ? (
-        <p className="notice notice-error">The record of agent runs cannot be read.</p>
+        <Notice tone="error">
+          <p>The record of agent runs cannot be read.</p>
+        </Notice>
       ) : (
         <Records records={claude.records} />
       )}
-    </section>
+    </Section>
   );
 }
 
 function Waits({ waits, readAt }: { waits: PlanWait[]; readAt: number }) {
-  if (waits.length === 0) return <p>The pipeline is not waiting on the plan limit.</p>;
+  if (waits.length === 0) return <Hint>The pipeline is not waiting on the plan limit.</Hint>;
   return (
-    <div className="notice">
+    <Notice tone="warning">
       <p>The pipeline is waiting on the plan limit.</p>
       <ul>
         {waits.map((wait, index) => (
@@ -46,7 +51,7 @@ function Waits({ waits, readAt }: { waits: PlanWait[]; readAt: number }) {
           </li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }
 
@@ -55,19 +60,21 @@ function Records({ records }: { records: RunRecords }) {
   return (
     <>
       {skipped > 0 && (
-        <p className="notice">
-          Lines of the run record that cannot be used: {count(skipped)}. The totals leave them out.
-        </p>
+        <Notice tone="warning">
+          <p>
+            Lines of the run record that cannot be used: {count(skipped)}. The totals leave them out.
+          </p>
+        </Notice>
       )}
       {totals.runs === 0 ? (
-        <p>No agent runs this month.</p>
+        <Hint>No agent runs this month.</Hint>
       ) : (
         <>
           <Totals totals={totals} />
           {runs.length < totals.runs && (
-            <p>
+            <Hint>
               Showing the newest {count(runs.length)} of {count(totals.runs)} runs.
-            </p>
+            </Hint>
           )}
           <RunTable runs={runs} />
         </>
@@ -89,19 +96,12 @@ function Totals({ totals }: { totals: RunRecords["totals"] }) {
   ];
   return (
     <>
-      <dl className="usage-figures">
-        {figures.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Figures figures={figures} />
       {totals.runs_without_tokens > 0 && (
-        <p className="muted">
+        <Hint>
           Runs without token figures, not included in the token totals:{" "}
           {count(totals.runs_without_tokens)}.
-        </p>
+        </Hint>
       )}
     </>
   );

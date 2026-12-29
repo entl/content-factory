@@ -203,6 +203,10 @@ and plan waits, ElevenLabs credits and disk space of this UTC month). All update
 themselves over the event stream, Usage also reads again every minute, and the
 navigation shows how many decisions are open.
 
+The UI is built from shadcn/ui components and follows the system's light or dark
+setting. It has no switch of its own. The Content-Security-Policy below rules out
+components that inject styles.
+
 Decisions lists each open decision with its material and takes the answer. Text
 is shown as written, without Markdown. A decision answered there or in Telegram
 stays on the page as decided until you leave it. Material is read when a decision

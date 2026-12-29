@@ -41,7 +41,8 @@ def project(tmp_path: Path) -> Path:
     shutil.copytree(
         ROOT / "scripts",
         root / "scripts",
-        ignore=shutil.ignore_patterns("__pycache__"),
+        # Not a helper, and it needs the package, which the project does not have.
+        ignore=shutil.ignore_patterns("__pycache__", "check_web_role.py"),
     )
     shutil.copy(ROOT / "pyproject.toml", root)
     write(root / "src" / "app.py", CLEAN)

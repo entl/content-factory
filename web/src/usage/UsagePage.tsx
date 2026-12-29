@@ -1,5 +1,6 @@
 import { useServices } from "../live/services";
 import { useLiveReading } from "../live/useLiveReading";
+import { Hint } from "../ui/Hint";
 import { Loaded } from "../ui/Loaded";
 import { Page } from "../ui/Page";
 import { ClaudeSection } from "./ClaudeSection";
@@ -7,7 +8,6 @@ import { CreditsSection } from "./CreditsSection";
 import { DiskSection } from "./DiskSection";
 import { monthName } from "./format";
 import { useEvery } from "./useEvery";
-import "./usage.css";
 
 // Free disk space, an ended wait and a new month send no `changed` event.
 export const READ_AGAIN_MS = 60_000;
@@ -22,7 +22,7 @@ export function UsagePage({ title }: { title: string }) {
       <Loaded reading={reading}>
         {({ usage, readAt }) => (
           <>
-            <p>Figures for {monthName(usage.month)}. The month is counted in UTC.</p>
+            <Hint>Figures for {monthName(usage.month)}. The month is counted in UTC.</Hint>
             <ClaudeSection claude={usage.claude} readAt={readAt} />
             <CreditsSection credits={usage.elevenlabs} />
             <DiskSection disk={usage.disk} />

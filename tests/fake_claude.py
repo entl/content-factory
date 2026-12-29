@@ -29,6 +29,7 @@ def main() -> int:
     earlier = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
 
     call = {"arguments": arguments, "environment": dict(os.environ), "cwd": os.getcwd()}
+    call["files"] = os.listdir()
     if "-p" in arguments:
         path = arguments[arguments.index("--system-prompt-file") + 1]
         call["instructions_path"] = path

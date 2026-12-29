@@ -11,7 +11,8 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `src/content_factory/settings.py`: the settings module, the only code that
   reads configuration.
 - `src/content_factory/agent_run.py`: `run_role`, the one way to run an agent
-  role through `claude -p`. `process_tree.py` stops the processes it started.
+  role through `claude -p`. `role_access.py` holds what a run may reach,
+  `process_tree.py` stops the processes it started.
 - `src/content_factory/voice.py`: the `voice` command; input, output, ledger
   and limits are described in `docs/voice.md`.
 - `src/content_factory/sound_buying.py`: sound effects bought from ElevenLabs
@@ -107,14 +108,41 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `web/`: the web UI, described in [docs/api.md](docs/api.md#web-ui). `src/` has
   `factory/` (the API's shapes, labels and what the pages need from outside),
   `adapters/` (HTTP and the tab's storage), `live/` (the event stream and
-  reading again), `ui/` (shared parts), `owner/` (asking for the owner secret),
-  `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the one list of
-  pages) and `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the
-  dev server's request check and proxy, `test/` the tests of the app. The build
-  goes to `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
-  `tsconfig.json` are in the root.
+  reading again), `ui/` (shared parts of this app), `components/ui/` (shadcn/ui
+  components), `lib/utils.ts` (their class helper), `owner/` (asking for the
+  owner secret), `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the
+  one list of pages) and `styles/theme.css` (the theme: colours of both schemes,
+  radius and focus ring). `@/` means `web/src/`. `dev/` is the dev server's
+  request check and proxy, `test/` the tests of the app. The build goes to
+  `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js`,
+  `tsconfig.json` and `components.json` (shadcn/ui) are in the root.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.
+
+## UI work
+
+Follow the skill in `.claude/skills/no-slop-ui/`, a copy of
+[no-slop-ui](https://github.com/LeoStehlik/no-slop-ui) (MIT) at commit
+`50a6a729f009597b3d1b992af475c455bec777ba`; do not edit it. Accessibility,
+security and what a page must do win over it.
+
+- Build from shadcn/ui components and the variables of
+  `web/src/styles/theme.css`, never from hard-coded or palette colours. Light and
+  dark follow the system setting through CSS alone.
+- Take components from the official shadcn/ui registry only. Add one only when
+  the UI uses it.
+- Use the `shadcn` MCP server in `.mcp.json`. It starts through `cmd`, so
+  elsewhere than Windows, or without MCP tools, use the command line tool at the
+  same version: `npx shadcn@4.24.1 add <component>` (also `search`, `view` and
+  `docs`).
+- Read every file it writes before keeping it. Make it import `cn` from
+  `@/lib/utils`, and bring it in line with the skill and the theme as the
+  components already there are (no rings, shadows, pills or press movement).
+  Install the packages it imports that are missing.
+- The Content-Security-Policy refuses injected `<style>` elements, so do not use
+  components that add them, such as Dialog, Sheet, Select, Scroll Area, Sonner
+  and Sidebar. The dev server sends no policy: check the built app through
+  `serve`.
 
 ## Data folder
 
@@ -136,12 +164,36 @@ web pages or viewer comments, including text collected or pasted by someone else
 
 | Role | Tools |
 |---|---|
-| `reads_web=True` | `WebSearch`, `WebFetch`, `Read`, `Grep`, `Glob`: no shell, no writing or editing files, nothing else |
+| `reads_web=True` | `WebSearch`, `WebFetch`, and `Read`, `Grep`, `Glob` inside the working folder only: no shell, no writing or editing files, nothing else |
 | `reads_web=False` | every built-in tool |
 
-No role is ever asked for permission: every tool call of either kind is approved
-without asking (`bypassPermissions`). A web role cannot save anything itself. It
-returns its result, and the pipeline saves it.
+No role is ever asked for permission. A role with a shell has every tool call
+approved without asking (`bypassPermissions`). A web role runs in Claude Code's
+`--restricted` mode with `dontAsk`: web calls and reading inside the folder are
+approved, everything else is denied at once and the run goes on. A web role
+cannot save anything itself. It returns its result, and the pipeline saves it.
+
+For a web role, the working folder is all it can read, so `run_role` raises
+`ValueError` and starts nothing when the real location of that folder:
+
+- is a drive or filesystem root;
+- is, or contains, the home folder, Claude Code's configuration folder
+  (`CLAUDE_CONFIG_DIR`, else `~/.claude`) or the repository (also the main
+  checkout of a worktree);
+- is inside Claude Code's configuration folder; or
+- has a `.env` entry directly in it.
+
+Give it a folder that holds only what it may read, and may send out: files deeper
+inside, credentials included, are readable. Other folders below the home folder
+are allowed. The safety checker gets a new empty temporary folder.
+
+In the task of a web role, `@path` attaches no file
+(`CLAUDE_CODE_DISABLE_ATTACHMENTS`), and a task that starts with `/` is sent after
+a blank line, so it runs no command or skill.
+
+`uv run python scripts/check_web_role.py` proves all of this on the real Claude
+Code with made-up files. Run it after an update of Claude Code: the limit is
+Claude Code's own, and the tests only check what is passed to it.
 
 Claude Code's guard on deleting critical paths, such as the home folder or a drive
 root, is on for every role. It covers only such paths. It is not a general
@@ -155,14 +207,16 @@ protection against deletion.
   cloud agents on the owner's claude.ai account or messaging other Claude Code
   sessions.
 - **A web role can still be tricked** by text it reads (prompt injection). It can
-  then read any file the account can, including files that hold credentials, such
-  as `.env` or Claude Code's sign-in, send their content out through a web
-  request, and return a misleading result.
+  then send out what is in its task and its working folder, reach any web
+  address, and return a misleading result.
+- **Managed settings**, set by an administrator of the PC, still apply to a web
+  role and could widen what it reaches. This has not been tried.
 - **A result from a web role is therefore still untrusted** when it is passed to a
   role with a shell, which it can trick in turn.
 
 Telling a role to treat what it reads as data lowers the risk but does not remove
-it. A role's working folder is where it starts, not a boundary.
+it. For a role with a shell, the working folder is where it starts, not a
+boundary.
 
 Roles still run without the owner's Claude Code settings, CLAUDE.md files,
 plugins and MCP servers, and only with the claude.ai plan sign-in. Variables
@@ -265,6 +319,7 @@ setting) marks itself `@pytest.mark.own_database` and gets a new one.
 |---|---|
 | CLI | `uv run content-factory --help` |
 | Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
+| Check what a web role can reach (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run python scripts/check_web_role.py` |
 | Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
@@ -292,7 +347,7 @@ setting) marks itself `@pytest.mark.own_database` and gets a new one.
 | Web UI lint | `npm run lint` |
 | Web UI type check | `npm run typecheck` |
 
-The `scripts/` helpers cover Python only.
+The lint, format, type check and test helpers in `scripts/` cover Python only.
 
 Tests run in parallel by default, on 4 workers, set by `addopts` under
 `[tool.pytest.ini_options]` in `pyproject.toml`. To run everything in one

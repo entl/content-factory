@@ -6,8 +6,7 @@ import { SessionSecrets } from "./adapters/sessionSecrets";
 import { App } from "./App";
 import { ChangeFeed } from "./live/changeFeed";
 import type { Services } from "./live/services";
-import "./styles/tokens.css";
-import "./styles/app.css";
+import "./styles/theme.css";
 
 const services: Services = {
   api: new HttpApi(window.fetch.bind(window)),
