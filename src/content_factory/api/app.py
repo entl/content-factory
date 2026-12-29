@@ -15,6 +15,7 @@ from content_factory.api.access import OwnerOnlyWrites, OwnOrigin
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, Fingerprint
 from content_factory.api.decisions import OwnerDecisions
+from content_factory.api.file_stamps import FileStamps
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
 from content_factory.api.media import MediaLibrary
@@ -23,6 +24,7 @@ from content_factory.api.renders import RenderFiles
 from content_factory.api.routes import Endpoints, api_router
 from content_factory.api.site import WebSite
 from content_factory.api.usage import UsageReader
+from content_factory.api.usage_files import UsageFiles
 from content_factory.api.views import WorkerState
 from content_factory.api.web_build import WebBuild
 from content_factory.decisions import DecisionService
@@ -62,8 +64,11 @@ def build_app(
     worker_state: Callable[[], WorkerState],
     clock: Clock,
     web: WebBuild,
+    monthly_credits: int | None,
 ) -> Api:
-    changes = ChangeFeed(Fingerprint(open_store, worker_state))
+    usage_files = UsageFiles(data_dir)
+    stamps = FileStamps(usage_files.records_file, usage_files.ledger_file)
+    changes = ChangeFeed(Fingerprint(open_store, worker_state, stamps))
     endpoints = Endpoints(
         board=BoardReader(
             open_store,
@@ -73,7 +78,7 @@ def build_app(
         ),
         decisions=OwnerDecisions(open_store, decisions),
         ideas=IdeaPosting(open_store, intake),
-        usage=UsageReader(open_store, clock),
+        usage=UsageReader(open_store, clock, usage_files, monthly_credits),
         media=MediaLibrary(open_store, data_dir),
         changes=changes,
     )

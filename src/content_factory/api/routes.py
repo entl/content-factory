@@ -12,11 +12,11 @@ from content_factory.api.decisions import OwnerDecisions
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.media import MediaFile, MediaLibrary
 from content_factory.api.usage import UsageReader
+from content_factory.api.usage_views import Usage
 from content_factory.api.views import (
     Board,
     EpisodeDetail,
     InboxIdea,
-    MonthlyUsage,
     SerialDetail,
 )
 from content_factory.storage.records import AnswerResult, Decision, IdeaStatus
@@ -81,7 +81,7 @@ def _reads(api: APIRouter, endpoints: Endpoints) -> None:
         return endpoints.board.inbox()
 
     @api.get("/usage")
-    def usage() -> MonthlyUsage:
+    def usage() -> Usage:
         return endpoints.usage.this_month()
 
 

@@ -25,7 +25,7 @@ QUIET = 0.5
 def test_fingerprint_follows_every_change(database: Secret, tmp_path: Path) -> None:
     factory = Factory(database, tmp_path)
     state = WorkerState.RUNNING
-    read = Fingerprint(factory.open_store, lambda: state)
+    read = Fingerprint(factory.open_store, lambda: state, lambda: "")
     seen = [read()]
 
     def changed() -> None:
