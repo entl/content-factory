@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 from fake_telegram import OWNER, TOKEN, Failure, FakeTelegram
-from postgres_server import TestDatabases
 
 from content_factory.cli import main
 from content_factory.locking import file_lock
@@ -79,14 +78,12 @@ def test_bad_settings_stop_it_before_any_request(
 
 def test_a_database_that_is_not_migrated_stops_it(
     settings: Path,
-    databases: TestDatabases,
+    empty_database: Secret,
     telegram: FakeTelegram,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Not `empty_database`: that is the one `settings` has migrated.
-    empty = databases.create("not_migrated")
-    monkeypatch.setenv("DATABASE_URL", empty.get_secret_value())
+    monkeypatch.setenv("DATABASE_URL", empty_database.get_secret_value())
 
     assert main(["telegram-bot"]) == 1
 
