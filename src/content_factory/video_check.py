@@ -4,7 +4,7 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from content_factory import episode_files, ffmpeg
@@ -41,6 +41,19 @@ EXPECTED = {
     "burned_in_captions": "captions visible in the picture",
     "sample_frames": "3 frames of every shot",
 }
+# What can be checked before the episode has its sound.
+SILENT_CHECKS = (
+    "resolution",
+    "frame_rate",
+    "video_codec",
+    "length",
+    "speech_end",
+    "blank_frames",
+    "frozen_picture",
+    "caption_coverage",
+    "burned_in_captions",
+    "sample_frames",
+)
 
 
 class CheckError(Exception):
@@ -55,6 +68,15 @@ class Video:
 
 def check_video(episode: Path) -> bool:
     """Check an episode, print and save the reports, return whether it passed."""
+    return _report(episode, _Episode)
+
+
+def check_silent_video(episode: Path) -> bool:
+    """`check_video` for a render without sound: the picture's checks only."""
+    return _report(episode, _SilentEpisode)
+
+
+def _report(episode: Path, kind: type["_Episode"]) -> bool:
     if not episode.is_dir():
         raise CheckError(f"not a folder: {escape(str(episode))}")
     output = episode / "out" / "check"
@@ -64,7 +86,7 @@ def check_video(episode: Path) -> bool:
     except ffmpeg.ToolMissingError as error:
         raise CheckError(str(error)) from None
 
-    checks, frames = _Episode(episode, tools).run()
+    checks, frames = kind(episode, tools).run()
     passed = all(check.status != "fail" for check in checks)
     text = to_text(checks, passed)
     output.mkdir(parents=True, exist_ok=True)
@@ -138,6 +160,8 @@ class _Episode:
         }
         checks = []
         for name, method in methods.items():
+            if not self._applies(name):
+                continue
             try:
                 checks.append(method(name))
             except InputError as error:
@@ -145,6 +169,12 @@ class _Episode:
                     Check(name, "fail", None, EXPECTED[name], message=str(error))
                 )
         return checks, self.frames
+
+    def _applies(self, name: str) -> bool:
+        return True
+
+    def _duration(self) -> float:
+        return self.video.get().probe.duration
 
     # Inputs
 
@@ -223,7 +253,7 @@ class _Episode:
 
     def _length(self, name: str) -> Check:
         self._video_stream()
-        length = self.video.get().probe.duration
+        length = self._duration()
         voice = self.voice.get()
         passed = abs(length - voice) <= 0.1 * voice
         message = f"Video {length:.2f} s, voice track {voice:.2f} s."
@@ -328,6 +358,35 @@ class _Episode:
                     Frame(shot.id, time, f"out/check/frames/{file_name}")
                 )
         return _check(name, not problems, len(self.frames), " ".join(problems))
+
+
+class _SilentEpisode(_Episode):
+    """An episode whose video has no sound yet; an audio stream is ignored."""
+
+    def run(self) -> tuple[list[Check], list[Frame]]:
+        checks, frames = super().run()
+        expected = "video lasts until speech ends, within 0.05 s"
+        return [
+            replace(check, expected=expected) if check.id == "speech_end" else check
+            for check in checks
+        ], frames
+
+    def _applies(self, name: str) -> bool:
+        return name in SILENT_CHECKS
+
+    def _duration(self) -> float:
+        # The container's duration would include an audio stream.
+        return self._stream("video")[1].end
+
+    def _speech_end(self, name: str) -> Check:
+        _, video = self._video_stream()
+        speech_end = max(word.end for word in self.words.get())
+        passed = video.end >= speech_end - 0.05
+        message = (
+            f"Video lasts until {video.end:.2f} s, speech until {speech_end:.2f} s."
+        )
+        at = [] if passed else [Span(video.end, speech_end)]
+        return _check(name, passed, round(video.end, 3), message, at)
 
 
 def _check(
