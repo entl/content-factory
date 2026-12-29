@@ -1,0 +1,158 @@
+# Local API
+
+`content-factory serve` serves the factory to programs on this PC and runs the
+pipeline worker. It listens on `127.0.0.1` only, which nothing changes.
+
+The worker does not run steps yet: the real roles, voice, rendering and
+publishing are not wired into a pipeline. The command says so, and ideas you add
+stay in the inbox.
+
+## Set it up
+
+1. The database must be running and migrated, and `DATA_DIR` set (see
+   [AGENTS.md](../AGENTS.md)).
+2. To add ideas and answer decisions, make an owner secret:
+
+   ```
+   uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+   Set it as `API_OWNER_SECRET` in `.env`. It has at least 32 characters. Without
+   it everything can be read and nothing written.
+
+An agent role with a shell can read `.env`, and so use the secret
+([spec.md](spec.md) section 3 accepts this for such roles).
+
+## Run it
+
+```
+uv run content-factory serve [--port N]
+```
+
+The port is 8765 unless you name another. It runs until you press Ctrl+C. That
+also stops the worker and everything it started, within 10 seconds. A step that
+was cut off resumes at the next start, and may repeat the work it had done.
+
+The command does not start the Telegram bot; see [telegram.md](telegram.md). Run
+it next to this one if you want it.
+
+## Endpoints
+
+All answers except media files and events are JSON.
+
+| Request | Answer |
+|---|---|
+| `GET /api/board` | The worker's state and every serial with its episodes |
+| `GET /api/serials/{slug}` | A serial's board entry, its own `step_runs` and its open `decisions` |
+| `GET /api/serials/{slug}/episodes/{number}` | An episode's board entry, `step_runs`, open `decisions`, `publications`, `draft_attempt` and `render` |
+| `GET /api/serials/{slug}/episodes/{number}/media` | The files that can be previewed: path, size, content type |
+| `GET /api/serials/{slug}/episodes/{number}/media/{path}` | One of them; byte ranges work |
+| `GET /api/decisions` | The open decisions |
+| `GET /api/decisions/{id}` | One decision, open or answered |
+| `GET /api/inbox` | The ideas not yet started, oldest first |
+| `GET /api/usage` | This UTC month: credits by provider and every request, newest first |
+| `GET /api/events` | Live updates |
+| `GET /api/openapi.json` | The exact form of every request and answer |
+| `POST /api/inbox` | Adds an idea |
+| `POST /api/decisions/{id}/answer` | Answers a decision |
+
+### What the board says
+
+The worker is `running`, `stopped` (it ended by itself; start `serve` again) or
+`not_connected` (there is none to run). Each serial, episode and idea has:
+
+- `current_step`: the step run started last, or null.
+- `activity`: the step runs that are running, at most two. Empty without a
+  running worker, so a step that was cut off is not shown as active.
+- `waiting`: null, or what it waits for, by `kind`: `decision` (with
+  `decision_id` and `subject`), `step` (with `waiting_reason` and
+  `waits_until`, as when the Claude plan is used up) or `paused` (a question
+  about an earlier episode is open).
+
+An approved episode that the publishing calendar holds
+([publishing.md](publishing.md)) is `approved` and waits for nothing here.
+
+An episode also has:
+
+- `draft_attempt`: the state and start of the latest try to send its draft, or
+  null. Unless it is `refused`, the draft may be in TikTok, also while there is no
+  publication.
+- `render`: the render that waits for its turn or runs, from
+  `run/render-progress.json` ([episode-files.md](episode-files.md)), without the
+  log. Null when the episode has no activity. An old `updated_at` means the
+  render was killed.
+
+### Adding an idea
+
+```
+POST /api/inbox
+{"text": "A fox who keeps a lighthouse"}
+```
+
+The text is trimmed, its line endings become LF, and it has at most 4000
+characters. The answer holds the idea's `slug` and `status`: 201 when it was
+added, 200 when it was there already, also when only its whitespace differs.
+
+### Answering a decision
+
+```
+POST /api/decisions/12/answer
+{"answer": "request_changes", "instructions": "Make the fox older"}
+```
+
+`answer` is `approve`, `reject` or `request_changes`. `instructions`, at most
+4000 characters, goes with `request_changes` and only with it. The answer holds
+the `decision` as stored and `recorded`. The first answer wins, from here or from
+Telegram: `recorded` is false when it was decided before, and `decision` shows the
+answer that counts.
+
+### Media
+
+Only `.mp4`, `.webm`, `.wav`, `.mp3`, `.png`, `.jpg`, `.jpeg` and `.webp` files of
+an episode in the database are served. HTML and SVG are not, because they could
+run scripts on the service's origin. Nothing under `run/` or `node_modules/` is
+served, and no link is followed out of the episode's folder.
+
+## Live updates
+
+`GET /api/events` is a server-sent event stream. It sends a `changed` event when
+it connects and after every change, and a comment while nothing changes. The
+event says only that something changed: read again what you show.
+
+The database is read every 2 seconds, so changes by the worker and the Telegram
+bot are seen too. The stream stays open while the database is unreachable.
+Changes of files, such as a render's progress or a new media file, send no event.
+
+## Who may ask
+
+Every request is checked, and refused with 403 unless:
+
+- `Host` is `127.0.0.1:<port>` or `localhost:<port>`,
+- `Origin`, when sent, is `http://` and one of those, and
+- `Sec-Fetch-Site`, when sent, is `same-origin` or `none`.
+
+So a web page of another origin can neither read nor write. No CORS header is
+ever sent, and the interactive API pages are off.
+
+Every method but GET and HEAD needs `Authorization: Bearer <API_OWNER_SECRET>`:
+401 without it or with a wrong one, 403 when no secret is configured. There is no
+sign-in and no HTTPS, so this is for this PC only.
+
+## Errors
+
+| Status | Meaning |
+|---|---|
+| 401, 403 | See "Who may ask" |
+| 404 | There is no such thing, or the file may not be served |
+| 409 | An idea file with this name holds another text |
+| 422 | The request is not of the expected form, or a text is blank, too long or holds what cannot be stored |
+| 503 | The database cannot be used; the log names the kind of error |
+
+The command ends with one `error:` line when:
+
+| Message | What to do |
+|---|---|
+| `missing settings: ...` | Set the named variables in `.env` |
+| `API_OWNER_SECRET must be at least 32 characters` | Make a longer one, or remove it |
+| `cannot connect: ...` or `the database is not migrated` | Start the database, or run `migrate` |
+| `cannot use port ...` | Stop what uses the port, or give another with `--port` |
