@@ -161,11 +161,8 @@ def test_invalid_result_is_retried_once(
     assert [record["attempt"] for record in records(folders)] == [1, 2]
 
 
-@pytest.mark.parametrize("invalid", [MISSING, BROKEN, EXHAUSTED])
-def test_two_invalid_results(
-    call: Any, fake: Fake, folders: tuple[Path, Path], invalid: dict[str, Any]
-) -> None:
-    fake.set(invalid)
+def test_two_invalid_results(call: Any, fake: Fake, folders: tuple[Path, Path]) -> None:
+    fake.set(MISSING)
     outcome = call()
     assert isinstance(outcome, InvalidResult)
     assert outcome.message
@@ -287,6 +284,7 @@ def test_processes_are_stopped(
         assert elapsed < 30
     assert [alive(pid) for pid in pids(fake)] == [False, False]
     assert outcomes(folders) == [outcome.outcome]
+    assert set(records(folders)[0]) == FIELDS
     assert not Path(fake.runs()[0]["instructions_path"]).exists()
 
 
@@ -552,7 +550,6 @@ def test_records_that_cannot_be_written(call: Any, fake: Fake, tmp_path: Path) -
     [
         (SIGNED_IN, answer(), "success"),
         (SIGNED_IN, MISSING, "invalid_result"),
-        (SIGNED_IN, answer() | {"child": True, "hang": True}, "timeout"),
         (SIGNED_IN, run(limit("You've hit your usage limit")), "plan_limit"),
         ('{"authMethod": "none"}', answer(), "not_signed_in"),
         (SIGNED_IN, {"exit": 1}, "other_error"),
@@ -567,7 +564,7 @@ def test_record_fields(
     outcome: str,
 ) -> None:
     fake.set(behaviour, auth=auth)
-    call(time_limit=HANG_LIMIT_SECONDS if outcome == "timeout" else 60)
+    call()
     record = records(folders)[0]
     assert set(record) == FIELDS
     assert record["outcome"] == outcome

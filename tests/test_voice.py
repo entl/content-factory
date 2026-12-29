@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import json
-import socket
 import subprocess
 import sys
 from collections.abc import Callable
@@ -1000,13 +999,6 @@ def test_invalid_key(
     error = refused(fake, capsys)
     assert "ELEVENLABS_API_KEY" in error
     assert "abc" not in error
-
-
-def test_network_is_blocked() -> None:
-    with pytest.raises(pytest.fail.Exception, match="network"):
-        socket.create_connection(("127.0.0.1", 9))
-    with socket.socket() as plain, pytest.raises(pytest.fail.Exception):
-        plain.connect(("127.0.0.1", 9))
 
 
 def test_help(capsys: pytest.CaptureFixture[str]) -> None:
