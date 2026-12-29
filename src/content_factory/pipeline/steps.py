@@ -262,10 +262,13 @@ class AnimationStep(_EpisodeStep):
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
         self._animator.animate(brief)
+        name = f"silent-{job.run_id}"
         problem = _cue_problem(brief.paths)
         if problem is not None:
+            # An interrupted run of this step may have left a half-made render.
+            self._silent.renderer.discard(brief.paths, name)
             return Outcome(Verdict.FIX, problem)
-        return _film(self._silent, brief, f"silent-{job.run_id}", Verdict.FIX)
+        return _film(self._silent, brief, name, Verdict.FIX)
 
 
 class PostProductionStep(_EpisodeStep):

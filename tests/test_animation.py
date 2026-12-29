@@ -9,7 +9,13 @@ from typing import Any
 
 import pytest
 from fakes import Fake, answer
-from pipeline_fakes import Factory, FakeRoles, FakeVoice
+from pipeline_fakes import (
+    Factory,
+    FakeChecker,
+    FakeRenderer,
+    FakeRoles,
+    FakeVoice,
+)
 
 from content_factory import agent_run
 from content_factory.agent_run import run_role
@@ -139,6 +145,32 @@ class BadCues(FakeRoles):
                 (brief.paths.public / name).unlink()
             for name in self.invalid:
                 (brief.paths.public / name).write_text("{}", encoding="utf-8")
+
+
+class RecordingRenderer(FakeRenderer):
+    def discard(self, paths: EpisodePaths, name: str) -> None:
+        self.world.log.add({"call": "discard", "episode": paths.episode_id})
+
+
+def test_bad_cue_files_still_remove_a_half_made_render(factory: Factory) -> None:
+    roles = BadCues(factory.world)
+    roles.missing = ("captions.json",)
+    factory.roles = roles
+    stop_after_episode_one(factory)
+    silent = Filming(
+        RecordingRenderer(factory.world, "silent_render"),
+        FakeChecker(factory.world, "silent_check"),
+    )
+    factory.approve_vision()
+    factory.pipeline(services=factory.pipeline_services(silent=silent)).run()
+
+    assert calls_of_episode_one(factory, "animate", "discard", "silent_render") == [
+        "animate",
+        "discard",
+        "animate",
+        "discard",
+        "silent_render",
+    ]
 
 
 @pytest.mark.parametrize(
