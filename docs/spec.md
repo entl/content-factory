@@ -108,7 +108,7 @@ serials/<slug>/
 
 Steps 4 to 9 run per episode. Steps 6a and 6b run in parallel. The next episode starts at step 4 once the previous one passes step 8.
 
-A failed render or a failed automatic check uses a fix round and goes back to the role with the reason; when the rounds are used up, it escalates. A fix round never buys a new voice. A serial is **finished** once every episode that was not dropped has its draft sent.
+A failed render or a failed automatic check uses a fix round and goes back to the role with the reason; when the rounds are used up, it escalates. A fix round never buys a new voice. A missing or blank `post.md` fails post-production before the final render; the owner is asked and no fix round is used. When the director returns a video, the fix names what to redo: SFX, animation or post-production. A serial is **finished** once every episode that was not dropped has its draft sent.
 
 A finished step is never run again. One step runs at a time, except SFX with animation, and only one render at a time. On a plan limit no role starts until the reset, or for 30 minutes when none is named; publishing goes on.
 
