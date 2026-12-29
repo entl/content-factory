@@ -130,8 +130,13 @@ Checked on 2026-12-29.
 | Hacker News API ([README](https://github.com/HackerNews/API)) | Public, no key, "There is currently no rate limit" | used |
 | Google Trends "Trending now" RSS ([help page](https://support.google.com/trends/answer/3076011)) | Offered as an export; `robots.txt` does not disallow the feed. The information may be used under Google's terms, with attribution ([help page](https://support.google.com/trends/answer/4365538)) | used |
 | YouTube Data API ([developer policies](https://developers.google.com/youtube/terms/developer-policies), III.E.4) | Free key. Statistics and other public data may be stored for at most 30 days. Using the data "to create new or derived data or metrics" needs a separate approval | used, raw data only |
-| Reddit | The pages with its terms refused automated reading, so permitted free access is not confirmed. This does not say that access is forbidden | left out |
+| Reddit | By secondary sources only, found on 2026-12-29: since November 2025 every API client needs explicit approval, commercial use needs a contract, and, by [one trade article](https://www.cpomagazine.com/digital/reddits-2026-api-changes-what-enterprise-data-and-privacy-teams-need-to-know/), new requests for public API access closed on 2026-10-31. Reddit's own pages were not read. So there is no free access that the factory can simply use | left out |
 | GDELT | Its terms could not be found, its API answered 429, and GDELT itself advised using other files instead of its search APIs for now | left out |
+
+About news: Hacker News is the only source that is there for news, and it leans
+to technology. The headlines in the Google Trends feed add some general news. A
+general news source can be added through the same adapter interface (see
+[Adding a source](#adding-a-source)).
 
 About YouTube:
 

@@ -3,8 +3,9 @@
 `serve` saves raw data every day from Hacker News (as news), the Google Trends
 "Trending now" RSS feed and, with an optional key, the YouTube Data API. These
 are the sources whose terms permit free automated access as far as could be
-checked. Reddit is left out because its terms could not be read, and GDELT
-because its terms could not be found. The terms are listed in
+checked. Reddit is left out because, by secondary sources, its API needs explicit
+approval, so there is no free access that can simply be used, and GDELT because
+its terms could not be found. The terms are listed in
 [collection.md](../collection.md#terms).
 
 YouTube's developer policies forbid deriving data or metrics from what its API
