@@ -35,7 +35,7 @@ All values are settings.
 | Pipeline | LangGraph state machine, state saved in Postgres after every step |
 | Agents | One `claude -p` run per role and step |
 | Rendering | Render worker: each render in its own process, one at a time per `DATA_DIR` ([adr/0011](adr/0011-render-worker-is-a-file-lock.md)) |
-| UI | React, live updates, reachable only on the PC |
+| UI | React with shadcn/ui, live updates, reachable only on the PC |
 | Owner messages | Telegram bot, polling, so no public address is needed |
 | Posting | Existing Postiz setup, called through its API |
 | Media address | Cloudflare tunnel exposing only Postiz |
