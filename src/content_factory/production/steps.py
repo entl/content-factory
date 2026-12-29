@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from content_factory.episode_files import CUE_FORMATS
 from content_factory.errors import VoiceError
 from content_factory.files import write_atomically
 from content_factory.lines import CUES, Row, read_lines
@@ -25,14 +26,6 @@ from content_factory.production.roles import (
 from content_factory.production.schema import object_schema
 
 SOUND_SOURCES = ("library", "code")
-
-# What the automatic checks read (docs/episode-files.md).
-_CUE_FORMATS = (
-    "captions.json is an array of "
-    '{"start": <seconds>, "end": <seconds>, "text": <spoken words>} and '
-    'shots.json an array of {"id": <text>, "start": <seconds>, "end": <seconds>}.'
-)
-
 
 _TEXT = {"type": "string"}
 _SUMMARY = object_schema(summary=_TEXT)
@@ -232,7 +225,7 @@ class AnimationStep:
             f"Sound cues: {paths.sfx_cues}",
             f"Write the caption cues to: {paths.public / 'captions.json'}",
             f"Write the shot timings to: {paths.public / 'shots.json'}",
-            _CUE_FORMATS,
+            CUE_FORMATS,
             feedback=feedback,
         )
         self._agent.run(ANIMATOR, task, _SUMMARY)

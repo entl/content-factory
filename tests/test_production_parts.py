@@ -9,7 +9,7 @@ import pytest
 from content_factory.environment import filtered_environment
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import RenderNotStarted
-from content_factory.production.render_command import CommandRenderer
+from content_factory.production.render_command import CommandRenderer, RenderMode
 from content_factory.production.roles import ROLES, Role
 
 
@@ -54,7 +54,7 @@ def test_a_render_fills_the_placeholders_and_hides_secrets(
     monkeypatch.setenv("MY_PAT", "secret")
     the_design = design(paths, "good")
 
-    result = CommandRenderer().render(paths, the_design, "one")
+    result = CommandRenderer(RenderMode.FINAL).render(paths, the_design, "one")
 
     assert result.succeeded
     assert videos(paths) == ["episode.mp4"]
@@ -72,7 +72,9 @@ def test_a_render_fills_the_placeholders_and_hides_secrets(
 def test_a_failed_render_leaves_no_file_and_ends_with_its_log(
     paths: EpisodePaths, mode: str, limit: float, why: str
 ) -> None:
-    result = CommandRenderer(limit).render(paths, design(paths, mode), "one")
+    result = CommandRenderer(RenderMode.FINAL, limit).render(
+        paths, design(paths, mode), "one"
+    )
 
     assert not result.succeeded
     assert why in result.feedback
@@ -84,7 +86,9 @@ def test_a_failed_render_leaves_no_file_and_ends_with_its_log(
 
 def test_a_render_that_makes_no_video_fails(paths: EpisodePaths) -> None:
     command = (sys.executable, "-c", "pass")
-    result = CommandRenderer().render(paths, Design(paths.data_dir, command), "one")
+    result = CommandRenderer(RenderMode.FINAL).render(
+        paths, Design(paths.data_dir, command), "one"
+    )
 
     assert not result.succeeded
     assert "did not create out/one.mp4" in result.feedback
@@ -94,7 +98,7 @@ def test_a_program_that_does_not_exist(paths: EpisodePaths) -> None:
     the_design = Design(paths.data_dir, ("no-such-program-anywhere",))
 
     with pytest.raises(RenderNotStarted, match="no-such-program-anywhere"):
-        CommandRenderer().render(paths, the_design, "one")
+        CommandRenderer(RenderMode.FINAL).render(paths, the_design, "one")
 
 
 @pytest.mark.parametrize(

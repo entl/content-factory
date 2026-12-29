@@ -40,8 +40,24 @@ class EpisodePaths:
         return self.serial / "episodes" / self.episode_id
 
     @property
+    def assets(self) -> Path:
+        """The serial's characters, places and props, shared by its episodes."""
+        return self.serial / "assets"
+
+    @property
+    def is_first_episode(self) -> bool:
+        return self.episode_id == "ep-01"
+
+    @property
     def run(self) -> Path:
         return self.episode / "run"
+
+    @property
+    def render_progress(self) -> Path:
+        return self.run / "render-progress.json"
+
+    def render_log(self, name: str) -> Path:
+        return self.run / f"{name}.log"
 
     @property
     def vision(self) -> Path:

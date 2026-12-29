@@ -34,7 +34,7 @@ All values are settings.
 | Backend | Python, FastAPI |
 | Pipeline | LangGraph state machine, state saved in Postgres after every step |
 | Agents | One `claude -p` run per role and step |
-| Rendering | Separate worker, one render at a time |
+| Rendering | Render worker: each render in its own process, one at a time per `DATA_DIR` ([adr/0011](adr/0011-render-worker-is-a-file-lock.md)) |
 | UI | React, live updates, reachable only on the PC |
 | Owner messages | Telegram bot, polling, so no public address is needed |
 | Posting | Existing Postiz setup, called through its API |
@@ -154,6 +154,14 @@ Before the director reviews a script, code checks that `script.md`, `lines.json`
 - A retake changes only the delivery: audio tags and punctuation, never the words.
 - Episode 1 starts with the serial assets. Later episodes reuse them.
 - Animation is code only and uses the serial's one design.
+
+### Render worker
+
+The render worker is a component, not a service: it runs each render as its own process, one at a time per `DATA_DIR`, between threads and between processes, by holding `DATA_DIR/render.lock`. A render waits for the lock without limit; a running one is stopped after 1 hour, with every process it started.
+
+The one interface to a design's kit is the command in `render.json`. It may use `{mode}`, which is `silent` (the animation alone, without sound or SFX files) or `final` ([measure-episode.md](measure-episode.md#renderjson)). The silent render is checked as picture only, without the sound checks. While a render waits or runs, `run/render-progress.json` in the episode folder says how far it is ([episode-files.md](episode-files.md)).
+
+Before the silent render, code checks that the animator's caption cues and shot timings are usable; otherwise they go back to the animator in a fix round.
 
 ### Automatic checks before final review
 
