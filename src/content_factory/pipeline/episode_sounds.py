@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from content_factory import ffmpeg
 from content_factory.files import write_atomically
-from content_factory.freesound import FreeSound, FreesoundError
 from content_factory.ledger import Unresolved
 from content_factory.lines import CUES, Row, read_lines
+from content_factory.pipeline.free_sounds import FreeSounds, FreeSoundsError
 from content_factory.pipeline.ports import EpisodeBrief, UnknownPurchase
 from content_factory.pipeline.sfx_plan import Cue, FindCue, LibraryCue, MadeCue
 from content_factory.pipeline.sfx_planner import CuePlanner, SfxPlanner
@@ -29,10 +30,6 @@ from content_factory.production.episode import EpisodePaths
 from content_factory.production.ports import StepFailed
 from content_factory.settings import SettingsError
 from content_factory.sound_buying import SoundOrder
-
-
-class FreeSounds(Protocol):
-    def find(self, query: str, seconds: float) -> FreeSound | None: ...
 
 
 class BoughtSounds(Protocol):
@@ -72,7 +69,7 @@ class EpisodeSounds:
         """Put a file in public/sfx/ for every cue, then write sfx_cues.json."""
         paths = brief.paths
         cues = [row for row in read_lines(paths.lines) if row.type in CUES]
-        plan = self._planner.plan(brief, cues) if cues else ()
+        plan = self._plan(brief, cues, rebuy)
         texts = {cue.line: cue.text for cue in cues}
         sounds: dict[int, _Sound] = {}
         finds: list[FindCue] = []
@@ -90,6 +87,14 @@ class EpisodeSounds:
                 sounds[find.row] = found
         sounds.update(self._bought(paths, missing, texts, rebuy))
         _write(paths, cues, sounds)
+
+    def _plan(
+        self, brief: EpisodeBrief, cues: Sequence[Row], rebuy: AbstractSet[str]
+    ) -> Sequence[Cue]:
+        if not cues:
+            return ()
+        make = self._planner.plan_again if rebuy else self._planner.plan
+        return make(brief, cues)
 
     def _local(self, paths: EpisodePaths, entry: Cue, text: str) -> _Sound:
         # The planner has checked the entry's file.
@@ -112,7 +117,7 @@ class EpisodeSounds:
     def _search(self, find: FindCue, text: str) -> _Sound | None:
         try:
             found = self._free.find(find.query, find.seconds)
-        except (FreesoundError, SettingsError) as error:
+        except (FreeSoundsError, SettingsError) as error:
             raise StepFailed(f"{_cue(find.row, text)}: {error}") from None
         if found is None:
             return None
@@ -136,6 +141,8 @@ class EpisodeSounds:
             return {}
         orders = [SoundOrder(find.row, find.prompt, find.seconds) for find in finds]
         try:
+            # What is bought is checked with these, so they are needed first.
+            ffmpeg.find_tools()
             bought = self._buy(
                 paths.data_dir,
                 f"{paths.slug}/{paths.episode_id}",
@@ -145,7 +152,7 @@ class EpisodeSounds:
             )
         except Unresolved as unresolved:
             raise UnknownPurchase(unresolved.requests) from None
-        except SettingsError as error:
+        except (SettingsError, ffmpeg.ToolMissingError) as error:
             raise StepFailed(str(error)) from None
         sounds = {}
         for row, content in bought.items():

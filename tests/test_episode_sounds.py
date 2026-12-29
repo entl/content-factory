@@ -27,7 +27,7 @@ from sound_fakes import (
 )
 from test_voice import vo
 
-from content_factory import agent_run, freesound, sound_buying
+from content_factory import agent_run, ffmpeg, freesound, sound_buying
 from content_factory.agent_run import run_role
 from content_factory.errors import VoiceError
 from content_factory.ledger import Ledger
@@ -514,6 +514,42 @@ def test_one_sound_is_bought_once(studio: Studio) -> None:
 
 
 # Unknown outcomes and crashes
+
+
+def test_an_approved_run_keeps_the_prompts_when_a_file_is_gone(
+    studio: Studio,
+) -> None:
+    studio.cues("wind", "door")
+    place(studio.data_dir / "sfx" / "wind.wav", wav())
+    place(studio.data_dir / "sfx" / "gust.wav", wav(0.2))
+    studio.planner.plan = [LibraryCue(1, "wind.wav"), find(2)]
+    studio.eleven.sound_replies = [Reply(error=TimeoutError())]
+    with pytest.raises(UnknownPurchase) as unknown:
+        studio.make()
+
+    (studio.data_dir / "sfx" / "wind.wav").unlink()
+    studio.planner.plan = [LibraryCue(1, "gust.wav"), find(2, "reworded")]
+    listed = studio.make(*unknown.value.requests, feedback="for the animation")
+
+    assert listed[0]["file"] == "public/sfx/gust.wav"
+    sent = [each["text"] for each in studio.eleven.sounds]
+    assert sent == ["the sound of a door"] * 2
+
+
+def test_without_ffmpeg_nothing_is_bought(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing() -> None:
+        raise ffmpeg.ToolMissingError("ffprobe is not on PATH")
+
+    monkeypatch.setattr(ffmpeg, "find_tools", missing)
+    studio.cues("door")
+    studio.planner.plan = [find(1)]
+
+    with pytest.raises(StepFailed, match="ffprobe is not on PATH"):
+        studio.make()
+
+    assert studio.eleven.sounds == []
 
 
 def test_an_unknown_sound_is_sent_again_only_when_approved(studio: Studio) -> None:

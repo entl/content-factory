@@ -9,9 +9,9 @@ from pathlib import Path
 
 from content_factory import ffmpeg
 from content_factory.files import create_atomically, write_atomically
-from content_factory.freesound import SOUND_LIMIT
 from content_factory.production.ports import StepFailed
 
+SOUND_LIMIT = 20 * 1024 * 1024  # bytes
 # By extension: the demuxer, and what the audio codec's name starts with.
 _FORMATS = {".mp3": ("mp3", ("mp3",)), ".wav": ("wav", ("pcm_", "adpcm_"))}
 

@@ -6,16 +6,16 @@ for, so no text written by a stranger is ever read into the factory.
 
 import json
 import ssl
-from dataclasses import dataclass
 from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 
+from content_factory.pipeline.free_sounds import FreeSound, FreeSoundsError
+from content_factory.pipeline.sound_library import SOUND_LIMIT
 from content_factory.settings import FREESOUND_API_KEY, is_set, load_settings
 
 HOST = "freesound.org"
 TIMEOUT_SECONDS = 60
 SEARCH_LIMIT = 2_000_000  # bytes
-SOUND_LIMIT = 20 * 1024 * 1024  # bytes
 _LONGEST_ALWAYS_ALLOWED = 10.0  # seconds
 _LENGTH_FACTOR = 4
 _CC0 = "Creative Commons 0"
@@ -24,20 +24,6 @@ _CC0_URLS = tuple(
     for scheme in ("http", "https")
     for end in ("", "/")
 )
-
-
-class FreesoundError(Exception):
-    """Freesound could not be used. The message never holds the key."""
-
-
-@dataclass(frozen=True)
-class FreeSound:
-    number: int
-    content: bytes  # the MP3 preview
-
-    @property
-    def url(self) -> str:
-        return f"https://{HOST}/s/{self.number}/"
 
 
 def _get(host: str, path: str, headers: dict[str, str], limit: int) -> bytes:
@@ -49,19 +35,19 @@ def _get(host: str, path: str, headers: dict[str, str], limit: int) -> bytes:
         connection.request("GET", path, headers=headers)
         response = connection.getresponse()
         if response.status != 200:
-            raise FreesoundError(f"{host} answered HTTP {response.status}")
+            raise FreeSoundsError(f"{host} answered HTTP {response.status}")
         length = response.getheader("content-length")
         body = response.read(limit + 1)
     except (OSError, HTTPException, ValueError) as error:
-        raise FreesoundError(
+        raise FreeSoundsError(
             f"the request to {host} failed ({type(error).__name__})"
         ) from None
     finally:
         connection.close()
     if len(body) > limit:
-        raise FreesoundError(f"{host} sent more than {limit} bytes")
+        raise FreeSoundsError(f"{host} sent more than {limit} bytes")
     if length is not None and length.strip() != str(len(body)):
-        raise FreesoundError(f"{host} sent a cut-off response")
+        raise FreeSoundsError(f"{host} sent a cut-off response")
     return body
 
 
@@ -70,7 +56,7 @@ def _download(url: str) -> bytes:
         parts = urlsplit(url)
         port = parts.port
     except ValueError:
-        raise FreesoundError("a preview address cannot be read") from None
+        raise FreeSoundsError("a preview address cannot be read") from None
     host = parts.hostname or ""
     if (
         parts.scheme != "https"
@@ -78,7 +64,7 @@ def _download(url: str) -> bytes:
         or port not in (None, 443)
         or parts.username is not None
     ):
-        raise FreesoundError("a preview address is not an HTTPS address of Freesound")
+        raise FreeSoundsError("a preview address is not an HTTPS address of Freesound")
     path = parts.path + (f"?{parts.query}" if parts.query else "")
     # No key: the preview needs none.
     return _get(host, path, {}, SOUND_LIMIT)
@@ -99,7 +85,7 @@ def _first_preview(body: bytes, seconds: float) -> tuple[int, str] | None:
                 raise ValueError("not a sound")
             return number, url
     except (ValueError, TypeError, KeyError, RecursionError):
-        raise FreesoundError("the search result cannot be read") from None
+        raise FreeSoundsError("the search result cannot be read") from None
     return None
 
 
@@ -113,7 +99,7 @@ class Freesound:
         key = load_settings(FREESOUND_API_KEY)[FREESOUND_API_KEY].get_secret_value()
         # http.client puts an invalid header value into its error message.
         if not all("!" <= character <= "~" for character in key):
-            raise FreesoundError(
+            raise FreeSoundsError(
                 "FREESOUND_API_KEY must be printable ASCII characters without spaces"
             )
         parameters = urlencode(
@@ -134,4 +120,4 @@ class Freesound:
         if found is None:
             return None
         number, url = found
-        return FreeSound(number, _download(url))
+        return FreeSound(number, _download(url), f"https://{HOST}/s/{number}/")

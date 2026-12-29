@@ -20,7 +20,7 @@ from content_factory.production.ports import Agent, Quote, Renderer, VideoChecke
 
 
 class UnknownPurchase(Exception):
-    """Voice or sound requests that may or may not have been paid for. Nothing was bought."""
+    """Voice or sound requests that may or may not have been paid for."""
 
     def __init__(self, requests: tuple[str, ...]) -> None:
         super().__init__(f"requests with an unknown outcome: {', '.join(requests)}")

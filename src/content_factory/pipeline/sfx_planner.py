@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -38,16 +38,46 @@ class SfxPlanner:
     def plan(self, brief: EpisodeBrief, cues: Sequence[Row]) -> Sequence[Cue]:
         """One checked entry for each cue row."""
         paths = brief.paths
-        inputs = _inputs(paths, brief.feedback)
-        saved = _saved(paths, inputs)
+        inputs = _Inputs.of(paths, brief.feedback)
+        saved = _saved(paths)
         # A file it names may be gone or changed; then a new plan is made.
-        if saved is not None and self._problem(paths, saved, cues) is None:
-            return saved
-        entries = self._planner.plan_sfx(brief)
+        if (
+            saved is not None
+            and saved.inputs == inputs
+            and self._problem(paths, saved.entries, cues) is None
+        ):
+            return saved.entries
+        return self._checked(paths, inputs, self._planner.plan_sfx(brief), cues)
+
+    def plan_again(self, brief: EpisodeBrief, cues: Sequence[Row]) -> Sequence[Cue]:
+        """For a run that buys a request again: the plan that request came from.
+
+        The feedback may by now be meant for another step, and a reworded prompt
+        would be a sound that nobody approved.
+        """
+        paths = brief.paths
+        inputs = _Inputs.of(paths, brief.feedback)
+        saved = _saved(paths)
+        if saved is None or saved.inputs.timings != inputs.timings:
+            return self.plan(brief, cues)
+        if self._problem(paths, saved.entries, cues) is None:
+            return saved.entries
+        # A local file is gone. New entries replace only those without a prompt.
+        kept = {each.row: each for each in saved.entries if isinstance(each, FindCue)}
+        entries = [kept.get(each.row, each) for each in self._planner.plan_sfx(brief)]
+        return self._checked(paths, inputs, entries, cues)
+
+    def _checked(
+        self,
+        paths: EpisodePaths,
+        inputs: "_Inputs",
+        entries: Sequence[Cue],
+        cues: Sequence[Row],
+    ) -> Sequence[Cue]:
         problem = self._problem(paths, entries, cues)
         if problem is not None:
             raise InvalidAgentResult(f"the sound plan is refused: {problem}")
-        _save(paths, inputs, entries)
+        _save(paths, _Plan(inputs, tuple(entries)))
         return entries
 
     def _problem(
@@ -81,31 +111,45 @@ def _plan_file(paths: EpisodePaths) -> Path:
     return paths.run / "sfx-plan.json"
 
 
-def _inputs(paths: EpisodePaths, feedback: str) -> str:
-    try:
-        timed = (paths.public / "lines_timed.json").read_bytes()
-    except FileNotFoundError:
-        raise StepFailed("public/lines_timed.json is missing") from None
-    identity = json.dumps([hashlib.sha256(timed).hexdigest(), feedback])
-    return hashlib.sha256(identity.encode()).hexdigest()
+@dataclass(frozen=True)
+class _Inputs:
+    """What a plan was made from."""
+
+    timings: str  # a hash of lines_timed.json
+    feedback: str
+
+    @classmethod
+    def of(cls, paths: EpisodePaths, feedback: str) -> "_Inputs":
+        try:
+            timed = (paths.public / "lines_timed.json").read_bytes()
+        except FileNotFoundError:
+            raise StepFailed("public/lines_timed.json is missing") from None
+        return cls(hashlib.sha256(timed).hexdigest(), feedback)
 
 
-def _saved(paths: EpisodePaths, inputs: str) -> tuple[Cue, ...] | None:
+@dataclass(frozen=True)
+class _Plan:
+    inputs: _Inputs
+    entries: tuple[Cue, ...]
+
+
+def _saved(paths: EpisodePaths) -> _Plan | None:
     try:
         content = _plan_file(paths).read_bytes()
     except FileNotFoundError:
         return None
     document = json.loads(content)
-    if document["inputs"] != inputs:
-        return None
-    return tuple(_KINDS[each.pop("kind")](**each) for each in document["entries"])
+    entries = tuple(_KINDS[each.pop("kind")](**each) for each in document["entries"])
+    return _Plan(_Inputs(**document["inputs"]), entries)
 
 
-def _save(paths: EpisodePaths, inputs: str, entries: Sequence[Cue]) -> None:
+def _save(paths: EpisodePaths, plan: _Plan) -> None:
     kinds = {cue: kind for kind, cue in _KINDS.items()}
     document = {
-        "inputs": inputs,
-        "entries": [{"kind": kinds[type(each)], **asdict(each)} for each in entries],
+        "inputs": asdict(plan.inputs),
+        "entries": [
+            {"kind": kinds[type(each)], **asdict(each)} for each in plan.entries
+        ],
     }
     content = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
     write_atomically(_plan_file(paths), content.encode())

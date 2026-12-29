@@ -36,8 +36,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   (`safety_checker.py`), the director's vision and script review
   (`director.py`), the script writer (`script_writer.py`) and the sound producer
   (`sound_producer.py`) exist, as do the voice service (`voice_service.py`) and
-  the sound service (`episode_sounds.py`, with `sfx_planner.py`, `sfx_plan.py`
-  and `sound_library.py`), but no command wires them; the animator, the
+  the sound service (`episode_sounds.py`, with `sfx_planner.py`, `sfx_plan.py`,
+  `sound_library.py` and `free_sounds.py`), but no command wires them; the animator, the
   post-producer and the director's video review have no real implementation.
   `script_checks.py` checks a script before the director does. `casting.py` and
   `voice_list.py` hold the voice list and each serial's voices, and `delivery.py`

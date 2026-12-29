@@ -25,8 +25,13 @@ def _in_word(character: str) -> bool:
     return character.isalnum() or unicodedata.category(character).startswith("M")
 
 
+# Unicode counts them as punctuation, but they are read aloud.
+_SPOKEN_SIGNS = "%‰&@#"
+
+
 def _punctuation(character: str) -> bool:
-    return unicodedata.category(character).startswith("P")
+    category = unicodedata.category(character)
+    return category.startswith("P") and character not in _SPOKEN_SIGNS
 
 
 def words(text: str) -> list[str]:

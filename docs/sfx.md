@@ -14,6 +14,11 @@ A valid plan is saved in the episode's `run/sfx-plan.json` for its
 cannot buy a second sound through a changed prompt. A new plan is made when a
 file it names is gone or unusable.
 
+A run that follows the owner's approval of a purchase uses the plan the asked-about
+request came from, also when the feedback has changed since, for example through
+instructions for the animation. If a local file is gone by then, new entries
+replace only those that had no prompt.
+
 ## Sources, in order
 
 1. The library, `DATA_DIR/sfx`: a regular file directly in it, not a link.

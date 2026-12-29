@@ -288,6 +288,14 @@ def test_tags_and_punctuation_may_change(studio: Studio) -> None:
     assert studio.eleven.speech == [*FIRST_TAKE, changed]
 
 
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [("50% off", "50 off"), ("rock & roll", "rock roll"), ("number #1", "number 1")],
+)
+def test_a_sign_that_is_read_aloud_is_a_word(before: str, after: str) -> None:
+    assert words(before) != words(after)
+
+
 def test_words_without_tags_and_punctuation() -> None:
     assert words("[low voice] “We’re” — 1.5, (ok)?") == ["We’re", "1.5", "ok"]
 
@@ -536,6 +544,42 @@ def test_changes_to_a_purchase_do_not_repeat_it(with_sound: Studio) -> None:
 
     assert len(studio.eleven.sounds) == 1
     assert "A sound request may or may not" in studio.question()
+
+
+class PromptsFollowFeedback(Roles):
+    """Two bought sounds, whose prompts take up whatever the feedback says."""
+
+    rows: ClassVar[list[dict[str, str]]] = [
+        ROWS[0],
+        {"type": "SFX", "text": "bang"},
+        {"type": "SFX", "text": "crash"},
+    ]
+
+    def plan_sfx(self, brief: EpisodeBrief) -> Sequence[Cue]:
+        return tuple(
+            FindCue(line, row["text"], f"{row['text']} {brief.feedback}".strip(), 2)
+            for line, row in enumerate(self.rows)
+            if row["type"] == "SFX"
+        )
+
+
+def test_an_approval_sends_only_that_sound_after_other_instructions(
+    studio: Studio,
+) -> None:
+    studio.roles = PromptsFollowFeedback(studio.world)
+    studio.eleven.sound_replies = [Reply(), Reply(error=TimeoutError())]
+    studio.world.answers["animate"] = [StepFailed("no kit")]
+    studio.produce()
+
+    studio.answer("request_changes", "brighter colours")
+    studio.run()
+    assert "A sound request may or may not" in studio.question()
+    studio.answer()
+    studio.run()
+
+    sent = [each["text"] for each in studio.eleven.sounds]
+    assert sent == ["bang", "crash", "crash"]
+    assert studio.questions() == []
 
 
 def test_a_missing_sound_setting_is_named(
