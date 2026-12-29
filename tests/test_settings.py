@@ -102,6 +102,39 @@ def test_secrets_stay_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
             assert marker not in text
 
 
+@pytest.mark.parametrize("blank", [None, "", "  "])
+def test_publishing_limits_have_defaults(
+    monkeypatch: pytest.MonkeyPatch, blank: str | None
+) -> None:
+    variables = (config.PUBLISH_HOUR, config.MAX_UNPUBLISHED_DRAFTS)
+    if blank is not None:
+        for variable in variables:
+            monkeypatch.setenv(variable.name, blank)
+
+    settings = config.load_settings(*variables)
+
+    assert [settings[variable] for variable in variables] == [18, 5]
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        (config.PUBLISH_HOUR, "24"),
+        (config.PUBLISH_HOUR, "-1"),
+        (config.PUBLISH_HOUR, "x"),
+        (config.MAX_UNPUBLISHED_DRAFTS, "0"),
+        (config.MAX_UNPUBLISHED_DRAFTS, "x"),
+    ],
+)
+def test_a_bad_publishing_limit_names_the_variable(
+    monkeypatch: pytest.MonkeyPatch, variable: config.Variable[int], value: str
+) -> None:
+    monkeypatch.setenv(variable.name, value)
+
+    with pytest.raises(config.SettingsError, match=variable.name):
+        config.load_settings(variable)
+
+
 def test_env_example_matches_known_variables() -> None:
     example = Path(__file__).resolve().parents[1] / ".env.example"
     assert set(dotenv_values(example)) == {v.name for v in config.VARIABLES}

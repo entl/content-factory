@@ -28,6 +28,10 @@ class EpisodePaths:
     episode_id: str
 
     @property
+    def number(self) -> int:
+        return int(self.episode_id.removeprefix("ep-"))
+
+    @property
     def serial(self) -> Path:
         return self.data_dir / "serials" / self.slug
 
@@ -36,8 +40,24 @@ class EpisodePaths:
         return self.serial / "episodes" / self.episode_id
 
     @property
+    def assets(self) -> Path:
+        """The serial's characters, places and props, shared by its episodes."""
+        return self.serial / "assets"
+
+    @property
+    def is_first_episode(self) -> bool:
+        return self.episode_id == "ep-01"
+
+    @property
     def run(self) -> Path:
         return self.episode / "run"
+
+    @property
+    def render_progress(self) -> Path:
+        return self.run / "render-progress.json"
+
+    def render_log(self, name: str) -> Path:
+        return self.run / f"{name}.log"
 
     @property
     def vision(self) -> Path:
@@ -54,6 +74,10 @@ class EpisodePaths:
     @property
     def lines(self) -> Path:
         return self.episode / "lines.json"
+
+    @property
+    def bible_section(self) -> Path:
+        return self.episode / "bible-section.md"
 
     @property
     def public(self) -> Path:
@@ -84,8 +108,16 @@ class EpisodePaths:
         return self.data_dir / "memory" / "playbook"
 
     @property
+    def lessons(self) -> Path:
+        return self.data_dir / "memory" / "lessons"
+
+    @property
     def sound_library(self) -> Path:
         return self.data_dir / "sfx"
+
+    @property
+    def voice_list(self) -> Path:
+        return self.data_dir / "voices.json"
 
 
 @dataclass(frozen=True)

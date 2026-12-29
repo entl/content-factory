@@ -26,7 +26,6 @@ from content_factory import agent_run
 from content_factory.agent_run import run_role
 from content_factory.errors import StorageError
 from content_factory.pipeline.choice import Candidate, Level, choose
-from content_factory.pipeline.exclusive import ExclusiveRenderer
 from content_factory.pipeline.ports import (
     DraftState,
     DraftStatus,
@@ -39,6 +38,7 @@ from content_factory.pipeline.ports import (
 )
 from content_factory.production.claude_agent import ClaudeAgent
 from content_factory.production.episode import Design, EpisodePaths
+from content_factory.production.exclusive import ExclusiveRenderer
 from content_factory.production.ports import PlanReached, RenderResult, StepFailed
 from content_factory.production.roles import SCRIPT_WRITER
 from content_factory.publish_confirmation import StorePublishConfirmation
@@ -523,9 +523,10 @@ def test_the_configured_wait_is_used(factory: Factory) -> None:
 
 def test_a_draft_is_still_sent_during_a_plan_wait(factory: Factory) -> None:
     factory.world.answers["send_draft"] = [StepFailed("Postiz is down")]
+    factory.clock.advance(18 * 3600)  # the calendar's hour
     factory.approve_vision()
     factory.run()
-    until = START + timedelta(hours=1)
+    until = factory.clock() + timedelta(hours=1)
     factory.world.answers["write"] = [PlanReached("limit", until, None)]
     factory.submit("owl")
     factory.run()
@@ -608,7 +609,7 @@ def _set_up(factory: Factory, question: str) -> None:
         ("script", "request_changes", "write:ep-02", DONE),
         ("script", "reject", None, DROPPED_FROM_2),
         ("take", "approve", "sfx:ep-02", DONE),
-        ("take", "request_changes", "voice:ep-02", DONE),
+        ("take", "request_changes", "revise_lines:ep-02", DONE),
         ("take", "reject", None, DROPPED_FROM_2),
         ("video", "approve", "find_draft:ep-02", DONE),
         ("video", "request_changes", "sfx:ep-02", DONE),
@@ -768,7 +769,7 @@ def test_an_escalation_pauses_its_episode_and_the_later_ones(
     factory.run()
     assert factory.statuses()[2] == ["draft_sent", "production", "pending"]
 
-    until = START + timedelta(hours=1)
+    until = factory.clock() + timedelta(hours=1)
     factory.world.answers["write:ep-01"] = [PlanReached("limit", until, None)]
     factory.submit("owl")
     factory.run()  # a second serial may start
@@ -840,12 +841,11 @@ def test_two_threads_never_render_at_once(tmp_path: Path) -> None:
             pass
 
     other_started = threading.Event()
-    turn = threading.Lock()
     paths = EpisodePaths(tmp_path, "fox", "ep-01")
     design = Design(tmp_path, ("render",))
     threads = [
         threading.Thread(
-            target=ExclusiveRenderer(Slow(), turn).render, args=(paths, design, name)
+            target=ExclusiveRenderer(Slow()).render, args=(paths, design, name)
         )
         for name in ("silent", "final")
     ]

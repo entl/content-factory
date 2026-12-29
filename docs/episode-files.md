@@ -101,3 +101,42 @@ The checks are always all listed, in this order:
 
 `passed` is true, and the command exits 0, when no check is `fail`. It exits 1
 when a check fails or when it could not run; then there is no `report.json`.
+
+## The silent check
+
+The animation is checked before the episode has sound, as picture only. It reads
+the inputs above, writes the same files in `out/check/`, which the final check
+later replaces, and passes without an audio stream; one that is there is ignored.
+It runs, in the order above, only `resolution`, `frame_rate`, `video_codec`,
+`length`, `speech_end`, `blank_frames`, `frozen_picture`, `caption_coverage`,
+`burned_in_captions` and `sample_frames`. It leaves out `audio_codec`,
+`loudness` and `clipping`, and its report has no entry for them. `length` is
+that of the video stream, and `speech_end` looks only at where the video stream
+ends. The pipeline runs it; `check-video` always runs every check.
+
+## `run/render-progress.json`
+
+Written while a render waits for its turn or runs, and at its end, replacing the
+file in one step. It is refreshed at least every 5 seconds while waiting or
+running. After a hard kill it stays as it was, and an old `updated_at` shows that
+it is stale. Writing it is best effort: it never fails or stops a render.
+
+```json
+{
+  "render": "silent-12",
+  "state": "running",
+  "started_at": "2030-01-01T10:00:00+00:00",
+  "updated_at": "2030-01-01T10:00:42+00:00",
+  "seconds": 42.0,
+  "output": "the end of the render's log"
+}
+```
+
+| Field | Content |
+|---|---|
+| `render` | The render's name |
+| `state` | `waiting`, `running`, `succeeded` or `failed`; an interrupted render, or one that could not be started, is `failed` |
+| `started_at` | When this state began (UTC, ISO 8601) |
+| `updated_at` | When the file was last written (UTC, ISO 8601) |
+| `seconds` | How long the state has lasted |
+| `output` | The end of the render's log, at most 2000 characters; empty while waiting |

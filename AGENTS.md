@@ -13,6 +13,9 @@ A Python 3.12 project managed with `uv`. The product is specified in
   role through `claude -p`. `process_tree.py` stops the processes it started.
 - `src/content_factory/voice.py`: the `voice` command; input, output, ledger
   and limits are described in `docs/voice.md`.
+- `src/content_factory/sound_buying.py`: sound effects bought from ElevenLabs
+  within the limits, in the same ledger. `freesound.py` is the only code that
+  talks to Freesound. See [docs/sfx.md](docs/sfx.md).
 - `src/content_factory/measure_episode.py`: wires the `measure-episode` command,
   described in [docs/measure-episode.md](docs/measure-episode.md).
 - `src/content_factory/production/`: the production line. `steps.py` (one class
@@ -20,9 +23,10 @@ A Python 3.12 project managed with `uv`. The product is specified in
   and `run_report.py` know nothing of the command line. `ports.py` is what they
   need from outside; `claude_agent.py`, `voice_shop.py`, `render_command.py`,
   `video_checker.py`, `run_store.py`, `report_files.py`, `preflight.py` and
-  `console.py` provide it. `episode.py` names the files; `roles.py` sets each
-  role's model, time limit and whether it reads the web, `designs.py` what makes
-  a design usable.
+  `console.py` provide it. `exclusive.py` gives one render at a time per
+  `DATA_DIR` and `render_progress.py` writes its progress file. `episode.py`
+  names the files; `roles.py` sets each role's model, time limit and whether it
+  reads the web, `designs.py` what makes a design usable.
 - `src/content_factory/pipeline/`: the resumable pipeline for steps 1 to 9, a
   LangGraph graph with one thread per idea. `pipeline.py` has its two
   operations, `submit` and `run`. `position.py`, `outcome.py`, `rules.py`
@@ -30,21 +34,36 @@ A Python 3.12 project managed with `uv`. The product is specified in
   (priority) are pure. `graph.py`, `scheduler.py`, `executor.py`, `steps.py`,
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
   needs from outside; no command runs it yet. The real safety checker
-  (`safety_checker.py`) and the director's vision (`director.py`) exist, but no
-  command wires them; the other roles have no real implementation in the
-  pipeline. `intake.py` takes in ideas, submitted or found as files
+  (`safety_checker.py`), the director's vision and script review
+  (`director.py`, which also reviews the final video), the script writer
+  (`script_writer.py`), the sound producer (`sound_producer.py`), the animator
+  (`animator.py`) and the post-producer (`post_producer.py`) exist, as do the
+  voice service (`voice_service.py`) and the sound service (`episode_sounds.py`,
+  with `sfx_planner.py`, `sfx_plan.py`, `sound_library.py` and
+  `free_sounds.py`), but no command wires them. `script_checks.py` checks a
+  script before the director does. `casting.py` and
+  `voice_list.py` hold the voice list and each serial's voices, and `delivery.py`
+  what a retake may change.
+  `intake.py` takes in ideas, submitted or found as files
   (`idea_files.py`). `vision_document.py` holds the format of `vision.md`, and
-  `bible.py` writes the serial's bible from it.
+  `bible.py` writes the serial's bible from it and adds each accepted episode's
+  section to it.
   It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
-  turns LangSmith tracing off.
+  turns LangSmith tracing off. `publishing_calendar.py` (pure) and
+  `publishing_gate.py` hold publishing until its slot.
+- `src/content_factory/postiz/`: the pipeline's publisher, described in
+  [docs/publishing.md](docs/publishing.md). `publisher.py` decides, `client.py`
+  is what it needs from Postiz and `http_client.py` the only code that talks to
+  it. No command wires it yet.
 - `src/content_factory/roles/`: the instructions of the six roles: `director.md`,
   `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`,
   and `safety-checker.md`, the only one that runs as a web role.
 - `environment.py`, `files.py` and `locking.py`: the filtered environment,
   atomic writes and the file lock.
-- `src/content_factory/video_check.py`: the checks behind `check-video`, with
-  `ffmpeg.py`, `episode_files.py` and `report.py`. The episode files it reads
-  and writes are described in `docs/episode-files.md`.
+- `src/content_factory/video_check.py`: the checks behind `check-video`, and the
+  picture-only silent check, with `ffmpeg.py`, `episode_files.py` and
+  `report.py`. The episode files it reads and writes are described in
+  `docs/episode-files.md`.
 - `src/content_factory/storage/`: pipeline state in Postgres. `records.py` (what
   goes in and out), `repositories.py` (the interfaces), `postgres.py` (the
   store, the only way to reach the database), `migrator.py` and `migrations/`.

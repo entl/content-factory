@@ -37,6 +37,7 @@ DecisionKind = Literal["approval", "escalation"]
 Verdict = Literal["approve", "reject", "request_changes"]
 AnswerChannel = Literal["telegram", "ui"]
 UsageOutcome = Literal["bought", "not sent", "rejected", "unknown"]
+DraftAttemptState = Literal["started", "refused", "sent", "unknown"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -189,6 +190,7 @@ class NewPublication:
     episode_id: int
     platform: str
     postiz_post_id: str | None = None
+    draft_sent_at: datetime | None = None  # None: the database's current time
     channel_id: str = DEFAULT_CHANNEL
 
 
@@ -197,6 +199,22 @@ class Publication(NewPublication):
     id: int
     draft_sent_at: datetime
     published_at: datetime | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewDraftAttempt:
+    """A try to send an episode's draft."""
+
+    episode_id: int
+    started_at: datetime
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class DraftAttempt(NewDraftAttempt):
+    id: int
+    state: DraftAttemptState
+    postiz_post_id: str | None  # once Postiz accepted the post
 
 
 @dataclass(frozen=True)

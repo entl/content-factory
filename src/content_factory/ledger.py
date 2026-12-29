@@ -6,7 +6,7 @@ The file is only appended to. Use it only while holding `lock`.
 import json
 import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -34,11 +34,20 @@ def lock(folder: Path) -> Iterator[None]:
         ) from None
 
 
+class Unresolved(VoiceError):
+    """Requests that may have been paid for and have no usable saved response."""
+
+    def __init__(self, requests: tuple[str, ...]) -> None:
+        super().__init__(f"requests with an unknown outcome: {', '.join(requests)}")
+        self.requests = requests
+
+
 @dataclass
 class Request:
     key: str
     time: datetime
     estimate: int
+    episode: str | None = None  # `<slug>/ep-NN`; sound requests only
     outcome: str = UNKNOWN  # until an outcome is recorded
     credits: int | None = None
     estimated: bool = True  # until a reported cost is recorded
@@ -93,7 +102,10 @@ class Ledger:
         key = entry["key"]
         if number in self._requests or time.tzinfo is None or not isinstance(key, str):
             raise ValueError("not a request")
-        self._requests[number] = Request(key, time, _count(entry["estimate"]))
+        episode = entry.get("episode")
+        if episode is not None and not isinstance(episode, str):
+            raise TypeError("an episode that is not a string")
+        self._requests[number] = Request(key, time, _count(entry["estimate"]), episode)
 
     def _append(self, entry: dict[str, object]) -> None:
         with open(self.path, "ab") as file:
@@ -101,14 +113,20 @@ class Ledger:
             file.flush()
             os.fsync(file.fileno())
 
-    def start(self, key: str, estimate: int) -> str:
+    def start(self, key: str, estimate: int, episode: str | None = None) -> str:
         """Record a request that is about to be sent, and return its ID."""
         number = uuid.uuid4().hex
         time = datetime.now(UTC)
-        self._append(
-            {"id": number, "time": time.isoformat(), "key": key, "estimate": estimate}
-        )
-        self._requests[number] = Request(key, time, estimate)
+        entry: dict[str, object] = {
+            "id": number,
+            "time": time.isoformat(),
+            "key": key,
+            "estimate": estimate,
+        }
+        if episode is not None:
+            entry["episode"] = episode
+        self._append(entry)
+        self._requests[number] = Request(key, time, estimate, episode)
         return number
 
     def finish(self, number: str, outcome: str, credits: int, estimated: bool) -> None:
@@ -140,6 +158,14 @@ class Ledger:
                 total += request.counted
         return total
 
+    def episode_credits(self, episode: str) -> int:
+        """Credits of all requests recorded for this episode, whenever sent."""
+        return sum(
+            request.counted
+            for request in self._requests.values()
+            if request.episode == episode
+        )
+
     def requests_since(self, keys: AbstractSet[str], since: datetime) -> list[Request]:
         """The requests for these keys that were sent at or after `since`."""
         return [
@@ -155,9 +181,21 @@ class Ledger:
                 return request.credits
         return None
 
-    def may_be_paid(self, key: str) -> bool:
-        """Whether any request for this key was bought or has an unknown outcome."""
-        return any(
-            request.key == key and request.outcome in (BOUGHT, UNKNOWN)
-            for request in self._requests.values()
+    def paid_requests(self, key: str) -> tuple[str, ...]:
+        """The requests for this key that were bought or have an unknown outcome."""
+        return tuple(
+            number
+            for number, request in self._requests.items()
+            if request.key == key and request.outcome in (BOUGHT, UNKNOWN)
         )
+
+    def may_be_paid(self, key: str) -> bool:
+        return bool(self.paid_requests(key))
+
+    def require_approval(self, keys: Iterable[str], approved: AbstractSet[str]) -> None:
+        """For keys with no usable saved response: raises `Unresolved` unless every
+        request that may have been paid for them is approved to be sent again.
+        """
+        paid = tuple(number for key in keys for number in self.paid_requests(key))
+        if not set(paid) <= approved:
+            raise Unresolved(paid)

@@ -31,7 +31,7 @@ content under it:
   episodes, numbered in order, each giving the episode's purpose and closing
   cliffhanger
 - `## Design`: the design, by its id
-- `## Narrator voice`: the narrator voice
+- `## Voices`: the voice of each speaker
 - `## Content limits`: the content limits
 - `## Publish by`: the publish-by date
 
@@ -44,18 +44,27 @@ chosen.
 When your task gives changes the owner requested, revise the existing
 `vision.md` accordingly and keep what they do not touch.
 
-It contains no script. The narrator voice is a voice ID that already appears in
-the owner's data folder, such as in the files of earlier serials. Never invent
-one.
+It contains no script.
 
-Answer `stop`, with the reason, if you find no such voice ID or if no vision of
+When your task names a voice list, `## Voices` holds one line per speaker,
+`- <speaker>: <voice name>`, and nothing else. One speaker is `Narrator`. Use
+only names from the list, and give every speaker the serial will need a voice
+now: later episodes can use no other voice.
+
+When your task names no voice list, `## Voices` holds the narrator voice: a voice
+ID that already appears in the owner's data folder, such as in the files of
+earlier serials. Never invent one.
+
+Answer `stop`, with the reason, if you find no usable voice or if no vision of
 this idea can meet the content policy. Otherwise answer `done`.
 
 ## Script review
 
 Check the script and the lines file against the vision, the design's story
-pattern, the playbook and the content policy. Answer `approve`, or `revise` with
-feedback that says exactly what to change.
+pattern, the playbook and the content policy, and against the bible and the
+accepted lessons when your task names them. Answer `approve`, or `revise` with
+feedback that says exactly what to change. Only when your task offers `doubt`,
+answer it, with your reasons, if the owner should judge the script.
 
 ## Final review
 
@@ -63,6 +72,10 @@ Look at the sample frames and compare them with the shot table of the script.
 Apply the content policy to the video and to the post package. Answer:
 
 - `approve` when the video is ready.
-- `fix`, with notes saying what to change, when animation or post-production can
-  repair it.
-- `stop`, with the reason, when they cannot, for example when the voice is wrong.
+- `fix`, with notes saying what to change, when redoing animation,
+  post-production or another step your task names can repair it. Only when your
+  task asks what to redo, name it.
+- `stop`, only when your task offers it, with the reason, when no redo can repair
+  it, for example when the voice is wrong.
+- `doubt`, only when your task offers it, with your reasons, when no redo can
+  repair it or the owner should judge the video.

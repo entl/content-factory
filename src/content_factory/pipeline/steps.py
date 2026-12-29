@@ -8,9 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from content_factory.episode_files import InputError, load_captions, load_shots
 from content_factory.pipeline import progress
+from content_factory.pipeline.delivery import Delivery
 from content_factory.pipeline.outcome import Outcome, Verdict, storable
 from content_factory.pipeline.ports import (
+    BibleKeeper,
+    Casting,
+    Clock,
     DesignCatalog,
     DraftState,
     EpisodeBrief,
@@ -19,12 +24,15 @@ from content_factory.pipeline.ports import (
     Publisher,
     Roles,
     Services,
+    SoundService,
+    UnknownDraft,
     UnknownPurchase,
     UnusableVision,
     VisionBrief,
     VoiceService,
 )
 from content_factory.pipeline.position import Piece
+from content_factory.pipeline.script_checks import ScriptChecks
 from content_factory.pipeline.vision_document import (
     MAX_EPISODES,
     MIN_EPISODES,
@@ -90,10 +98,13 @@ class SafetyCheckStep(StepHandler):
 class VisionStep(StepHandler):
     step = "vision"
 
-    def __init__(self, roles: Roles) -> None:
+    def __init__(self, roles: Roles, casting: Casting) -> None:
         self._director = roles.director
+        self._casting = casting
 
     def work(self, job: Job) -> Outcome:
+        # Read before the director runs, so that no run is spent without it.
+        voices = self._casting.voice_list()
         vision = self._director.vision(
             VisionBrief(job.idea_file, job.paths, job.feedback)
         )
@@ -105,9 +116,14 @@ class VisionStep(StepHandler):
         if storable(vision.design_id) != vision.design_id:
             raise InvalidAgentResult("the design's name holds unusable characters")
         try:
-            VisionDocument.read(job.paths.vision, vision.episodes, vision.design_id)
+            document = VisionDocument.read(
+                job.paths.vision, vision.episodes, vision.design_id
+            )
         except UnusableVision as problem:
             raise InvalidAgentResult(str(problem)) from None
+        unknown = voices.problem(document.speakers)
+        if unknown is not None:
+            raise InvalidAgentResult(f"vision.md: {unknown}")
         return Outcome(episodes=vision.episodes, design_id=vision.design_id)
 
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:
@@ -135,14 +151,24 @@ class ScriptStep(_EpisodeStep):
         "doubt": Verdict.DOUBT,
     }
 
-    def __init__(self, roles: Roles, designs: DesignCatalog) -> None:
+    def __init__(
+        self,
+        roles: Roles,
+        voice: VoiceService,
+        casting: Casting,
+        designs: DesignCatalog,
+    ) -> None:
         super().__init__(designs)
         self._writer = roles.script_writer
         self._director = roles.director
+        self._checks = ScriptChecks(voice, casting)
 
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
         self._writer.write(brief)
+        problem = self._checks.problem(brief.paths)
+        if problem is not None:
+            return Outcome(Verdict.REJECTED, problem)
         review = self._director.review_script(brief)
         return Outcome(self._VERDICTS[review.verdict], review.feedback)
 
@@ -151,14 +177,29 @@ class VoiceStep(_EpisodeStep):
     step = "voice"
 
     def __init__(
-        self, roles: Roles, voice: VoiceService, designs: DesignCatalog
+        self,
+        roles: Roles,
+        voice: VoiceService,
+        bibles: BibleKeeper,
+        designs: DesignCatalog,
     ) -> None:
         super().__init__(designs)
         self._producer = roles.sound_producer
+        self._delivery = Delivery(roles.sound_producer)
         self._voice = voice
+        self._bibles = bibles
 
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
+        # Every accepted script passes here, whether the director or the owner
+        # accepted it. Adding it again changes nothing.
+        assert job.episode is not None
+        self._bibles.add_episode(job.paths, job.episode.number)
+        if not self._delivery.prepare(brief, job.take):
+            return Outcome(
+                Verdict.REJECTED,
+                "the retake changed nothing, so no voice was bought",
+            )
         try:
             self._voice.buy(job.paths, job.take, frozenset(job.rebuy))
         except UnknownPurchase as unknown:
@@ -172,12 +213,15 @@ class VoiceStep(_EpisodeStep):
 class SfxStep(_EpisodeStep):
     step = "sfx"
 
-    def __init__(self, roles: Roles, designs: DesignCatalog) -> None:
+    def __init__(self, sounds: SoundService, designs: DesignCatalog) -> None:
         super().__init__(designs)
-        self._producer = roles.sound_producer
+        self._sounds = sounds
 
     def work(self, job: Job) -> Outcome:
-        self._producer.make_sfx(self._brief(job))
+        try:
+            self._sounds.make(self._brief(job), frozenset(job.rebuy))
+        except UnknownPurchase as unknown:
+            return Outcome(Verdict.UNKNOWN, str(unknown), requests=unknown.requests)
         return Outcome()
 
 
@@ -196,6 +240,17 @@ def _film(
     return Outcome()
 
 
+def _cue_problem(paths: EpisodePaths) -> str | None:
+    """What is wrong with the cue files, which would waste a render."""
+    problems = []
+    for load in (load_captions, load_shots):
+        try:
+            load(paths.episode)
+        except InputError as error:
+            problems.append(str(error))
+    return "; ".join(problems) or None
+
+
 class AnimationStep(_EpisodeStep):
     step = "animation"
 
@@ -207,7 +262,13 @@ class AnimationStep(_EpisodeStep):
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
         self._animator.animate(brief)
-        return _film(self._silent, brief, f"silent-{job.run_id}", Verdict.FIX)
+        name = f"silent-{job.run_id}"
+        problem = _cue_problem(brief.paths)
+        if problem is not None:
+            # An interrupted run of this step may have left a half-made render.
+            self._silent.renderer.discard(brief.paths, name)
+            return Outcome(Verdict.FIX, problem)
+        return _film(self._silent, brief, name, Verdict.FIX)
 
 
 class PostProductionStep(_EpisodeStep):
@@ -227,9 +288,10 @@ class PostProductionStep(_EpisodeStep):
 class FinalReviewStep(_EpisodeStep):
     step = "final_review"
 
-    def __init__(self, roles: Roles, designs: DesignCatalog) -> None:
+    def __init__(self, roles: Roles, designs: DesignCatalog, clock: Clock) -> None:
         super().__init__(designs)
         self._director = roles.director
+        self._clock = clock
 
     def work(self, job: Job) -> Outcome:
         review = self._director.review_video(self._brief(job))
@@ -244,43 +306,51 @@ class FinalReviewStep(_EpisodeStep):
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:
         if outcome.verdict is Verdict.DONE:
             assert job.episode is not None
-            store.episodes.change_status(job.episode.id, "approved")
+            store.episodes.change_status(job.episode.id, "approved", self._clock())
 
 
 class PublishingStep(StepHandler):
     step = "publishing"
 
-    def __init__(self, publisher: Publisher) -> None:
+    def __init__(self, publisher: Publisher, clock: Clock) -> None:
         self._publisher = publisher
+        self._clock = clock
 
     def work(self, job: Job) -> Outcome:
         # The running step run records that a draft is about to be sent. Only
         # the owner's "send again" may skip asking, and only the first time.
-        if not (job.fresh and job.send_again):
-            found = self._publisher.find_draft(job.paths)
-            if found.state is DraftState.SENT:
-                return Outcome(post_id=found.post_id)
-            if found.state is DraftState.UNKNOWN:
-                return Outcome(Verdict.UNKNOWN, "the publisher cannot tell")
-        return Outcome(post_id=self._publisher.send_draft(job.paths))
+        try:
+            if not (job.fresh and job.send_again):
+                found = self._publisher.find_draft(job.paths)
+                if found.state is DraftState.SENT:
+                    return Outcome(post_id=found.post_id)
+                if found.state is DraftState.UNKNOWN:
+                    return Outcome(Verdict.UNKNOWN, found.reason)
+            return Outcome(post_id=self._publisher.send_draft(job.paths))
+        except UnknownDraft as unknown:
+            return Outcome(Verdict.UNKNOWN, str(unknown))
 
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:
         if outcome.verdict is Verdict.DONE:
             assert job.serial is not None and job.episode is not None
-            progress.record_draft(store, job.serial, job.episode.id, outcome.post_id)
+            progress.record_draft(
+                store, job.serial, job.episode.id, outcome.post_id, self._clock()
+            )
 
 
-def step_handlers(roles: Roles, services: Services) -> dict[Step, StepHandler]:
+def step_handlers(
+    roles: Roles, services: Services, clock: Clock
+) -> dict[Step, StepHandler]:
     designs = services.designs
     handlers: tuple[StepHandler, ...] = (
         SafetyCheckStep(roles),
-        VisionStep(roles),
-        ScriptStep(roles, designs),
-        VoiceStep(roles, services.voice, designs),
-        SfxStep(roles, designs),
+        VisionStep(roles, services.casting),
+        ScriptStep(roles, services.voice, services.casting, designs),
+        VoiceStep(roles, services.voice, services.bibles, designs),
+        SfxStep(services.sounds, designs),
         AnimationStep(roles, services.silent, designs),
         PostProductionStep(roles, services.final, designs),
-        FinalReviewStep(roles, designs),
-        PublishingStep(services.publisher),
+        FinalReviewStep(roles, designs, clock),
+        PublishingStep(services.publisher, clock),
     )
     return {handler.step: handler for handler in handlers}

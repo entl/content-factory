@@ -8,9 +8,10 @@ from pathlib import Path
 from content_factory.agent_run import Outcome as AgentOutcome
 from content_factory.production.claude_agent import ClaudeAgent
 from content_factory.production.episode import EpisodePaths, serial_slug
+from content_factory.production.exclusive import ExclusiveRenderer
 from content_factory.production.ports import Owner
 from content_factory.production.preflight import load_design
-from content_factory.production.render_command import CommandRenderer
+from content_factory.production.render_command import CommandRenderer, RenderMode
 from content_factory.production.report_files import report_path, write_report
 from content_factory.production.run_store import FileRunStore, run_lock
 from content_factory.production.runner import Runner
@@ -63,7 +64,7 @@ def measure_episode(
                 owner=owner,
                 steps=Steps.of(agent, voice.quote, settings.max_credits_per_take),
                 voice=voice,
-                renderer=CommandRenderer(),
+                renderer=ExclusiveRenderer(CommandRenderer(RenderMode.FINAL)),
                 checker=ReportingVideoChecker(check_video),
             ).run(state)
             write_report(paths, state)

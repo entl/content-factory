@@ -13,6 +13,13 @@ WORDS = "public/words.json"
 CAPTIONS = "public/captions.json"
 SHOTS = "public/shots.json"
 
+# The formats of the two files the animator writes, as told to a role.
+CUE_FORMATS = (
+    "captions.json is an array of "
+    '{"start": <seconds>, "end": <seconds>, "text": <spoken words>} and '
+    'shots.json an array of {"id": <text>, "start": <seconds>, "end": <seconds>}.'
+)
+
 
 class InputError(Exception):
     """An input is missing, unreadable or invalid. The message names it."""

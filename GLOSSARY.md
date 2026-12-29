@@ -35,7 +35,23 @@ One voicing of all the spoken lines of one Episode, in order. It is what the per
 _Avoid_: Recording, voiceover
 
 **Bible**:
-The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, narrator voice and content limits, copied from the approved Vision.
+The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, voices and content limits, copied from the approved Vision, followed by what each Episode with an accepted Script establishes.
+
+**Voice list**:
+The voices the factory may use, each with a name. The Director gives every speaker of a Serial one of them.
+_Avoid_: Cast list, voice bank
+
+**Sound library**:
+The sound effects and music the factory keeps and reuses, shared by every Design.
+_Avoid_: Asset folder, sample pack
+
+**Cue**:
+A place in an Episode's lines where a sound effect or music is heard.
+_Avoid_: Marker, trigger
+
+**Silent render**:
+A render of an Episode's picture alone, without sound, made and checked while its sound effects are not ready.
+_Avoid_: Preview, draft render
 
 **Shot**:
 One timed stretch of an Episode's picture, listed in the Script's shot table.
@@ -141,3 +157,13 @@ _Avoid_: Session, call
 **Publication**:
 The record of one Episode on one platform, from the draft sent to the confirmed post.
 _Avoid_: Post, upload
+
+**Draft**:
+An Episode's video in the TikTok inbox, waiting for the Owner to publish it.
+
+**Draft attempt**:
+One try to send a Draft, recorded before the request: sent, refused or unknown.
+
+**Publishing slot**:
+The time from which the calendar lets the next Draft be sent.
+_Avoid_: Schedule

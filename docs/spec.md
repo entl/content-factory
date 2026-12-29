@@ -24,7 +24,7 @@ All values are settings.
 | Claude | Owner's own plan, through `claude -p` | All roles share it. Work waits when it runs out |
 | ElevenLabs | `ELEVENLABS_MONTHLY_CREDITS`, `VOICE_MAX_CREDITS_PER_TAKE` | Scripts are sized to fit; escalate when the month runs out |
 | Paid SFX | `SFX_MAX_CREDITS_PER_EPISODE` | Beyond that, escalate |
-| TikTok drafts | About 5 pending per 24 hours | Do not send more while drafts are unpublished |
+| TikTok drafts | About 5 pending per 24 hours, `MAX_UNPUBLISHED_DRAFTS` | Do not send more while that many drafts of the last 24 hours are unpublished |
 | Trend data | Free sources only | Weak TikTok-specific signals at first |
 
 ## 3. Architecture
@@ -34,7 +34,7 @@ All values are settings.
 | Backend | Python, FastAPI |
 | Pipeline | LangGraph state machine, state saved in Postgres after every step |
 | Agents | One `claude -p` run per role and step |
-| Rendering | Separate worker, one render at a time |
+| Rendering | Render worker: each render in its own process, one at a time per `DATA_DIR` ([adr/0011](adr/0011-render-worker-is-a-file-lock.md)) |
 | UI | React, live updates, reachable only on the PC |
 | Owner messages | Telegram bot, polling, so no public address is needed |
 | Posting | Existing Postiz setup, called through its API |
@@ -75,8 +75,9 @@ memory/
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md, the kit in kit/ and render.json (how to render)
 sfx/             sound library with source, licence and "elevenlabs" label
+voices.json      the voice list: names, ElevenLabs voice IDs, descriptions
 agent-runs.jsonl one line per agent run attempt
-voice/           saved voice responses and usage.jsonl
+voice/           saved voice and sound responses and usage.jsonl
 serials/<slug>/
   vision.md
   bible.md
@@ -107,7 +108,7 @@ serials/<slug>/
 
 Steps 4 to 9 run per episode. Steps 6a and 6b run in parallel. The next episode starts at step 4 once the previous one passes step 8.
 
-A failed render or a failed automatic check uses a fix round and goes back to the role with the reason; when the rounds are used up, it escalates. A fix round never buys a new voice. A serial is **finished** once every episode that was not dropped has its draft sent.
+A failed render or a failed automatic check uses a fix round and goes back to the role with the reason; when the rounds are used up, it escalates. A fix round never buys a new voice. A missing or blank `post.md` fails post-production before the final render; the owner is asked and no fix round is used. When the director returns a video, the fix names what to redo: SFX, animation or post-production. A serial is **finished** once every episode that was not dropped has its draft sent.
 
 A finished step is never run again. One step runs at a time, except SFX with animation, and only one render at a time. On a plan limit no role starts until the reset, or for 30 minutes when none is named; publishing goes on.
 
@@ -128,26 +129,39 @@ Runs on every idea, including the owner's, against the content policy in `DATA_D
 - Main characters and world rules
 - High-level twists
 - Number of episodes, with each one's purpose and closing cliffhanger
-- Design and narrator voice
+- Design, and the voice of each speaker
 - Content limits
 - Publish-by date
 
-It contains no script. `vision.md` has a fixed set of headings, one for each item above, which are checked by code.
+It contains no script. `vision.md` has a fixed set of headings, one for each item above, which are checked by code. `## Voices` holds one line per speaker, `- <speaker>: <voice name>`, with `Narrator` among them, and every name must be in the voice list `DATA_DIR/voices.json`. The script uses only these voices, and code checks them again before anything is bought.
 
 The director chooses among the available designs: the folders of `DATA_DIR/designs` that have `DESIGN.md`, `kit/` and a valid `render.json`. A design the idea refers to is a preference.
 
-Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, narrator voice and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
+Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, `## Voices` and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
+
+The bible then grows by one section for each episode. The script writer supplies it with the script (`bible-section.md`: the facts, characters and events the episode establishes, without headings), and the director reviews it. Once the script is accepted, by the director or by the owner, code appends it under `## Established in episode <n>` at the start of the voice step. It is added once and never changes existing text.
 
 ### Script
 
 Follows the playbook, the design's story pattern, accepted lessons and the bible. It includes a shot table, spoken lines, SFX cues, on-screen text and an estimated credit cost. The default length keeps a take within `VOICE_MAX_CREDITS_PER_TAKE`.
 
+Before the director reviews a script, code checks that `script.md`, `lines.json` and the bible section are usable and that the take's price, as `voice` calculates it, is within that limit. A failed check uses one of the script rounds, and the director does not run.
+
 ### Voice, SFX and animation
 
 - Voice comes first, because animation is timed from its word timestamps.
-- SFX sources, in order: own library, code-made, Mixkit or Freesound CC0, ElevenLabs. Every ElevenLabs sound is labelled and saved for reuse.
+- SFX sources, in order: own library, code-made, Freesound CC0, ElevenLabs. Freesound CC0 is the only web source used automatically; Mixkit sounds are added to the library by hand. Every ElevenLabs sound is labelled and saved for reuse ([sfx.md](sfx.md)).
+- A retake changes only the delivery: audio tags and punctuation, never the words.
 - Episode 1 starts with the serial assets. Later episodes reuse them.
 - Animation is code only and uses the serial's one design.
+
+### Render worker
+
+The render worker is a component, not a service: it runs each render as its own process, one at a time per `DATA_DIR`, between threads and between processes, by holding `DATA_DIR/render.lock`. A render waits for the lock without limit; a running one is stopped after 1 hour, with every process it started.
+
+The one interface to a design's kit is the command in `render.json`. It may use `{mode}`, which is `silent` (the animation alone, without sound or SFX files) or `final` ([measure-episode.md](measure-episode.md#renderjson)). The silent render is checked as picture only, without the sound checks. While a render waits or runs, `run/render-progress.json` in the episode folder says how far it is ([episode-files.md](episode-files.md)).
+
+Before the silent render, code checks that the animator's caption cues and shot timings are usable; otherwise they go back to the animator in a fix round.
 
 ### Automatic checks before final review
 
@@ -160,9 +174,11 @@ The director then compares sampled frames with the shot table.
 
 ### Publishing
 
-- At most one episode a day, at a set hour, in order.
-- Serials do not overlap unless one is paused, in which case the other may use the day.
-- Postiz reports a draft as published once it is uploaded. The factory therefore marks an episode "draft sent", and the owner confirms publication with a Telegram or UI button.
+- At most one episode a day, not before a set hour (`PUBLISH_HOUR`) in the PC's local time, in order. After the PC was off, one overdue draft is sent at once; missed days do not add up.
+- Serials do not overlap unless one is paused, in which case the other may use the day. Approved earlier episodes of a paused serial still publish.
+- A draft goes to the TikTok inbox only, never as a public post. Every send is saved before the request. One with an unknown outcome is never repeated by itself, uses up its day and goes to the owner.
+- An episode waiting for its slot does not block other serials. Details are in [publishing.md](publishing.md).
+- Postiz reports a draft as published once it is in the TikTok inbox. The factory therefore marks an episode "draft sent", and the owner confirms publication with a Telegram or UI button.
 - Labels and disclosures follow the content policy.
 - YouTube Shorts follows TikTok.
 
@@ -195,7 +211,7 @@ The owner always approves visions, new designs and suggestions. The director esc
 | Script rounds used up, or the director's doubt about a script | Accept the script as it is | New set of 3 rounds with the instructions | Drop this and later episodes |
 | Second take still not good | Accept the take | One more take with the instructions | Drop this and later episodes |
 | Fix rounds used up with a finished video, or the director's doubt about a video | Accept the video as it is | New set of 2 fix rounds: redo SFX, animation and post-production with the instructions | Drop this and later episodes |
-| Voice request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
+| Voice or sound request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
 | Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
 | Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
 

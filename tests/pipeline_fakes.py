@@ -6,7 +6,7 @@ counted across processes and restarts.
 
 import json
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -19,7 +19,9 @@ import psycopg
 
 from content_factory.decisions import DecisionService
 from content_factory.errors import StorageError
+from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.idea_files import IdeaFiles
+from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.pipeline import Pipeline
 from content_factory.pipeline.ports import (
     DraftState,
@@ -36,7 +38,14 @@ from content_factory.pipeline.ports import (
     Vision,
     VisionBrief,
 )
+from content_factory.pipeline.publishing_calendar import (
+    LocalTime,
+    PublishingCalendar,
+    PublishingRules,
+)
+from content_factory.pipeline.sfx_plan import Cue
 from content_factory.pipeline.vision_document import HEADINGS
+from content_factory.pipeline.voice_list import SerialCasting
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import CheckResult, RenderResult
 from content_factory.production.state import CheckRecord
@@ -45,6 +54,7 @@ from content_factory.storage import postgres
 from content_factory.storage.postgres import open_saver
 from content_factory.storage.records import Answer, Decision, Verdict
 from content_factory.storage.repositories import OpenStore, Store
+from content_factory.voice import Quote
 
 
 class KeptConnections:
@@ -77,6 +87,7 @@ class KeptConnections:
 
 
 SLUG = "fox"
+VOICE_NAME = "teller"
 START = datetime(2030, 1, 1, tzinfo=UTC)
 
 
@@ -170,8 +181,24 @@ def vision_text(episodes: int = 3, design_id: str = "v6") -> str:
     bodies = {heading: f"The {heading.lower()} of a fox story." for heading in HEADINGS}
     bodies["Episodes"] = plan
     bodies["Design"] = f"The design {design_id}."
+    bodies["Voices"] = f"- Narrator: {VOICE_NAME}"
     sections = (f"## {heading}\n\n{body}\n" for heading, body in bodies.items())
     return "\n".join(("# Vision\n", *sections))
+
+
+def lines_text(*texts: str) -> str:
+    """A valid `lines.json` with these spoken lines."""
+    rows = [{"type": "VO", "speaker": "Narrator", "text": text} for text in texts]
+    return json.dumps({"voices": {"Narrator": "fakeVoice"}, "rows": rows})
+
+
+def write_cues(paths: EpisodePaths) -> None:
+    """Valid `captions.json` and `shots.json`."""
+    paths.public.mkdir(parents=True, exist_ok=True)
+    captions = [{"start": 0.0, "end": 3.0, "text": "Hello."}]
+    shots = [{"id": "s1", "start": 0.0, "end": 3.0}]
+    (paths.public / "captions.json").write_text(json.dumps(captions), "utf-8")
+    (paths.public / "shots.json").write_text(json.dumps(shots), "utf-8")
 
 
 class FakeRoles:
@@ -208,6 +235,8 @@ class FakeRoles:
     def write(self, brief: EpisodeBrief) -> None:
         self._episode("write", brief)
         brief.paths.script.write_text("script", encoding="utf-8")
+        brief.paths.lines.write_text(lines_text("Hello."), encoding="utf-8")
+        brief.paths.bible_section.write_text("A fox appears.", encoding="utf-8")
         self.world.done("write", brief.paths.episode_id)
 
     def review_script(self, brief: EpisodeBrief) -> ScriptReview:
@@ -221,12 +250,20 @@ class FakeRoles:
         self.world.done("judge_take", brief.paths.episode_id)
         return result
 
-    def make_sfx(self, brief: EpisodeBrief) -> None:
-        self._episode("sfx", brief)
-        self.world.done("sfx", brief.paths.episode_id)
+    def revise_lines(self, brief: EpisodeBrief) -> Mapping[int, str]:
+        """A tag more on the first row: a change of delivery only."""
+        rows = json.loads(brief.paths.lines.read_bytes())["rows"]
+        default = {0: f"[again] {rows[0]['text']}"}
+        result: Mapping[int, str] = self._episode("revise_lines", brief, default)
+        self.world.done("revise_lines", brief.paths.episode_id)
+        return result
+
+    def plan_sfx(self, brief: EpisodeBrief) -> Sequence[Cue]:
+        raise AssertionError("FakeSounds plans nothing")
 
     def animate(self, brief: EpisodeBrief) -> None:
         self._episode("animate", brief)
+        write_cues(brief.paths)
         self.world.done("animate", brief.paths.episode_id)
 
     def finish(self, brief: EpisodeBrief) -> None:
@@ -261,6 +298,20 @@ class FakeVoice:
             self.world.hook("sent:voice", episode)
             self.world.purchases.add({**entry, "state": "bought"})
         self.world.done("voice", episode)
+
+    def price(self, paths: EpisodePaths) -> Quote:
+        """Free: every take is within the limit."""
+        return Quote(frozenset(), frozenset(), 0, 0, (), 1000, 1000)
+
+
+class FakeSounds:
+    def __init__(self, world: World) -> None:
+        self.world = world
+
+    def make(self, brief: EpisodeBrief, rebuy: AbstractSet[str]) -> None:
+        episode = brief.paths.episode_id
+        self.world.call("sfx", episode, feedback=brief.feedback)
+        self.world.done("sfx", episode)
 
 
 class FakeRenderer:
@@ -338,43 +389,68 @@ class Factory:
         self.database = database
         self.data_dir = folder / "data"
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        (self.data_dir / "voices.json").write_text(
+            json.dumps({VOICE_NAME: {"id": "fakeVoice"}}), encoding="utf-8"
+        )
         self.world = World(folder / "world")
         self.clock = Clock()
         self.open_store: OpenStore = open_store_with or KeptConnections(database)
         self.decisions = DecisionService(self.open_store, self.data_dir, ())
         self.roles = FakeRoles(self.world)
+        self.voice = FakeVoice(self.world)
+
+    def pipeline_services(self, **changes: Any) -> Services:
+        world = self.world
+        services: dict[str, Any] = {
+            "voice": self.voice,
+            "casting": SerialCasting(self.data_dir),
+            "sounds": FakeSounds(world),
+            "silent": Filming(
+                FakeRenderer(world, "silent_render"),
+                FakeChecker(world, "silent_check"),
+            ),
+            "final": Filming(
+                FakeRenderer(world, "final_render"),
+                FakeChecker(world, "final_check"),
+            ),
+            "publisher": FakePublisher(world),
+            "designs": FakeDesigns(self.data_dir),
+            "bibles": Bibles(self.data_dir),
+        }
+        return Services(**{**services, **changes})
 
     def pipeline(self, **changes: Any) -> Pipeline:
-        world = self.world
         options: dict[str, Any] = {
             "data_dir": self.data_dir,
             "open_store": self.open_store,
             "open_saver": partial(open_saver, self.database),
             "decisions": self.decisions,
             "roles": self.roles.all(),
-            "services": Services(
-                voice=FakeVoice(world),
-                silent=Filming(
-                    FakeRenderer(world, "silent_render"),
-                    FakeChecker(world, "silent_check"),
-                ),
-                final=Filming(
-                    FakeRenderer(world, "final_render"),
-                    FakeChecker(world, "final_check"),
-                ),
-                publisher=FakePublisher(world),
-                designs=FakeDesigns(self.data_dir),
-            ),
+            "services": self.pipeline_services(),
             "inbox": IdeaFiles(self.data_dir),
             "clock": self.clock,
+            "calendar": PublishingCalendar(PublishingRules(18, 5), LocalTime(UTC)),
         }
         return Pipeline(**{**options, **changes})
 
     def submit(self, slug: str = SLUG) -> None:
         self.pipeline().submit(slug, f"an idea about a {slug}")
 
-    def run(self) -> datetime | None:
-        return self.pipeline().run()
+    def run(self, **changes: Any) -> datetime | None:
+        """Run over as many days as the calendar asks for, moving the clock.
+
+        It stops at a wait for the plan.
+        """
+        journal = Journal(self.open_store)
+        while True:
+            resume = self.run_once(**changes)
+            if resume is None or journal.plan_wait(self.clock()) is not None:
+                return resume
+            self.clock.now = resume
+
+    def run_once(self, **changes: Any) -> datetime | None:
+        """One run of the pipeline, at the clock's time."""
+        return self.pipeline(**changes).run()
 
     def open_decisions(self) -> list[Decision]:
         with self.open_store() as store:

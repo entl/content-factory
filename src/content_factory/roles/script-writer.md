@@ -36,10 +36,21 @@ The lines file, UTF-8 JSON:
 
 - `VO` and `LINE` rows are spoken; `SFX` and `MUSIC` rows are sound cues.
 - Every row has a `text`. A spoken row also has a `speaker` listed in `voices`.
-- Voice IDs come from the vision or the owner's data folder. Never invent one.
+- When your task lists the serial's speakers and voices, give each speaker the
+  listed voice ID and use no other voice, also for a new minor character.
+  Otherwise voice IDs come from the vision or the owner's data folder. Never
+  invent one.
 - Text in square brackets, such as `[whispers]`, directs the delivery and is not
   spoken. Use brackets for nothing else.
 - Every character of spoken text costs one credit. Stay within the credit limit
   in your task.
+
+When your task names a bible and an accepted lessons folder, follow the bible and
+every lesson in that folder.
+
+When your task asks for a bible section, write what this episode establishes:
+facts, characters and events that later episodes must stay consistent with. Use
+plain text or lists with no headings, so that no line starts with `#`, and bring
+it up to date whenever you change the script.
 
 When you get feedback, change the script as it says.

@@ -11,12 +11,15 @@ from content_factory.storage.records import (
     AnswerResult,
     BotChat,
     Decision,
+    DraftAttempt,
+    DraftAttemptState,
     Episode,
     EpisodeStatus,
     Idea,
     IdeaStatus,
     NewAgentRun,
     NewDecision,
+    NewDraftAttempt,
     NewEpisode,
     NewIdea,
     NewPublication,
@@ -91,7 +94,11 @@ class EpisodeRepository(Protocol):
         """By serial, then in number order."""
         ...
 
-    def change_status(self, episode_id: int, status: EpisodeStatus) -> Episode: ...
+    def change_status(
+        self, episode_id: int, status: EpisodeStatus, at: datetime | None = None
+    ) -> Episode:
+        """`at` is the time of the change; the database's current time without it."""
+        ...
 
 
 class StepRunRepository(Protocol):
@@ -191,6 +198,22 @@ class PublicationRepository(Protocol):
 
     def list_unpublished(self) -> list[Publication]: ...
 
+    def list_all(self) -> list[Publication]: ...
+
+
+class DraftAttemptRepository(Protocol):
+    def start(self, attempt: NewDraftAttempt) -> DraftAttempt: ...
+
+    def record_post_id(self, attempt_id: int, post_id: str) -> DraftAttempt: ...
+
+    def settle(self, attempt_id: int, state: DraftAttemptState) -> DraftAttempt: ...
+
+    def latest(self, episode_id: int) -> DraftAttempt | None: ...
+
+    def list_possible(self) -> list[DraftAttempt]:
+        """Those that were sent or may have been: all but the refused ones."""
+        ...
+
 
 class TelegramMessageRepository(Protocol):
     def record(self, message: NewTelegramMessage) -> TelegramMessage: ...
@@ -240,6 +263,9 @@ class Store(Protocol):
 
     @property
     def publications(self) -> PublicationRepository: ...
+
+    @property
+    def draft_attempts(self) -> DraftAttemptRepository: ...
 
     @property
     def telegram_messages(self) -> TelegramMessageRepository: ...

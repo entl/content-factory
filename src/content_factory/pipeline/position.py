@@ -52,7 +52,7 @@ class Asking:
     question: Question
     step: Step
     happened: str
-    requests: tuple[str, ...] = ()  # the voice requests with an unknown outcome
+    requests: tuple[str, ...] = ()  # the paid requests with an unknown outcome
 
     @classmethod
     def from_state(cls, state: Mapping[str, Any]) -> Self:
@@ -80,7 +80,7 @@ class Position:
     take: int = 1  # the number of the voice take
     redo: tuple[Piece, ...] = ()  # what the media node still has to make
     feedback: str = ""  # for the step that repeats earlier work
-    rebuy: tuple[str, ...] = ()  # voice requests the owner allowed to buy again
+    rebuy: tuple[str, ...] = ()  # paid requests the owner allowed to buy again
     send_again: bool = False  # the owner wants the draft sent once more
     asking: Asking | None = None
 

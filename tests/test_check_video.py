@@ -12,7 +12,7 @@ from shared_media import SharedMedia
 
 from content_factory.cli import main
 from content_factory.episode_files import Caption, Word
-from content_factory.video_check import uncovered
+from content_factory.video_check import check_silent_video, uncovered
 
 CHECK_IDS = [
     "resolution",
@@ -557,3 +557,80 @@ def test_linked_output_folder_is_refused(
     assert main(["check-video", str(episode)]) == 1
     assert "is a link" in error_line(capsys)
     assert snapshot(episode) == before
+
+
+SILENT_IDS = [
+    "resolution",
+    "frame_rate",
+    "video_codec",
+    "length",
+    "speech_end",
+    "blank_frames",
+    "frozen_picture",
+    "caption_coverage",
+    "burned_in_captions",
+    "sample_frames",
+]
+
+
+def run_silent(folder: Path, passed: bool) -> dict[str, Any]:
+    assert check_silent_video(folder) is passed
+    report = strict_json(folder / "out" / "check" / "report.json")
+    assert [check["id"] for check in report["checks"]] == SILENT_IDS
+    assert report["passed"] is passed
+    return {check["id"]: check for check in report["checks"]}
+
+
+def silent_failures(folder: Path) -> set[str]:
+    checks = run_silent(folder, False)
+    return {name for name, check in checks.items() if check["status"] == "fail"}
+
+
+def test_a_picture_without_sound_passes_only_the_silent_check(
+    tmp_path: Path, video: Clip, voice: Clip
+) -> None:
+    episode = make_episode(tmp_path / "ep", video(acodec=None), voice())
+
+    run_silent(episode, True)
+
+    assert frame_names(episode)
+    assert main(["check-video", str(episode)]) == 1
+
+
+def test_the_silent_check_ignores_the_sound(
+    tmp_path: Path, video: Clip, voice: Clip
+) -> None:
+    episode = make_episode(tmp_path / "ep", video(amplitude="0.99"), voice())
+
+    run_silent(episode, True)
+
+
+@pytest.mark.parametrize(
+    ("clip", "expected"),
+    [
+        ({"size": "720x1280"}, {"resolution"}),
+        # The last sample of the last shot is then past the end too.
+        ({"seconds": "2.7"}, {"speech_end", "sample_frames"}),
+        ({"seconds": "3", "filters": "loop=-1:1:0"}, {"frozen_picture"}),
+    ],
+    ids=["size", "ends-early", "frozen"],
+)
+def test_the_silent_check_fails(
+    tmp_path: Path,
+    video: Clip,
+    voice: Clip,
+    clip: dict[str, str],
+    expected: set[str],
+) -> None:
+    episode = make_episode(tmp_path / "ep", video(acodec=None, **clip), voice())
+
+    assert silent_failures(episode) == expected
+
+
+def test_the_silent_check_fails_for_an_uncovered_word(
+    tmp_path: Path, video: Clip, voice: Clip
+) -> None:
+    episode = make_episode(tmp_path / "ep", video(acodec=None), voice())
+    write_json(episode / "public" / "captions.json", CAPTIONS[:1])
+
+    assert silent_failures(episode) == {"caption_coverage"}

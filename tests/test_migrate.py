@@ -22,6 +22,7 @@ TABLES = {
     "publications",
     "ideas",
     "telegram_messages",
+    "draft_attempts",
 }
 # Created by the pipeline's checkpoint saver, not by a numbered file.
 SAVER_TABLES = {
@@ -204,3 +205,28 @@ def test_two_migrations_with_the_same_number_are_refused(
     with pytest.raises(StorageError):
         migrate(empty_database, tmp_path)
     assert tables(empty_database) == set()
+
+
+def test_a_database_at_0004_keeps_its_publication(
+    empty_database: Secret, tmp_path: Path
+) -> None:
+    folder = tmp_path / "migrations"
+    folder.mkdir()
+    for name in ALL[:4]:
+        shutil.copy(migrator.MIGRATIONS / name, folder / name)
+    migrate(empty_database, folder)
+    with psycopg.connect(empty_database.get_secret_value()) as connection:
+        connection.execute(
+            "INSERT INTO serials (channel_id, slug, status) "
+            "VALUES ('default', 'fox', 'production'); "
+            "INSERT INTO episodes (channel_id, serial_id, number, status) "
+            "VALUES ('default', 1, 1, 'draft_sent'); "
+            "INSERT INTO publications (channel_id, episode_id, platform) "
+            "VALUES ('default', 1, 'tiktok')"
+        )
+
+    assert migrate(empty_database) == ALL[4:]
+
+    with open_store(empty_database) as store:
+        (publication,) = store.publications.list_all()
+    assert (publication.episode_id, publication.published_at) == (1, None)

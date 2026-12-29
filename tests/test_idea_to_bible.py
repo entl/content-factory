@@ -48,7 +48,7 @@ BIBLE_SECTIONS = (
     "Characters",
     "World rules",
     "Design",
-    "Narrator voice",
+    "Voices",
     "Content limits",
 )
 
@@ -581,7 +581,8 @@ def test_approving_the_vision_copies_the_bible_from_it(
     bible = serial_file(factory, "bible.md").read_bytes().decode()
     assert bible.startswith("# Bible: fox\n")
     headings = [line[3:] for line in bible.splitlines() if line.startswith("## ")]
-    assert headings == list(BIBLE_SECTIONS)
+    episodes = [f"Established in episode {number}" for number in (1, 2, 3)]
+    assert headings == [*BIBLE_SECTIONS, *episodes]
     for heading in BIBLE_SECTIONS:
         copied = section(vision, heading).replace("\n", "\r\n")
         assert f"## {heading}\n\n{copied}\n" in bible
@@ -690,7 +691,7 @@ def test_the_role_files_say_what_the_code_relies_on() -> None:
         "Twists",
         "Episodes",
         "Design",
-        "Narrator voice",
+        "Voices",
         "Content limits",
         "Publish by",
     ):
