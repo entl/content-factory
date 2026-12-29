@@ -91,7 +91,7 @@ def _backup_dir(value: str) -> Path:
         raise ValueError("an absolute path")
     try:
         path = path.resolve()
-        others = _repository_roots()
+        others = repository_roots()
         data_dir = _read_values().get(DATA_DIR.name)
         if data_dir is not None and Path(data_dir).is_absolute():
             others.append(Path(data_dir).resolve())
