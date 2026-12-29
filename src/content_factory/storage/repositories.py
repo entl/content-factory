@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from content_factory.storage.records import (
@@ -13,9 +13,12 @@ from content_factory.storage.records import (
     Decision,
     Episode,
     EpisodeStatus,
+    Idea,
+    IdeaStatus,
     NewAgentRun,
     NewDecision,
     NewEpisode,
+    NewIdea,
     NewPublication,
     NewSerial,
     NewStepRun,
@@ -55,6 +58,24 @@ class SerialRepository(Protocol):
     def set_design(self, serial_id: int, design_id: str) -> Serial: ...
 
 
+class IdeaRepository(Protocol):
+    def add(self, idea: NewIdea) -> Idea: ...
+
+    def get(self, idea_id: int) -> Idea | None: ...
+
+    def get_by_slug(self, slug: str) -> Idea | None: ...
+
+    def list_all(self) -> list[Idea]:
+        """Oldest first."""
+        ...
+
+    def link_serial(self, idea_id: int, serial_id: int) -> Idea:
+        """Its serial has started."""
+        ...
+
+    def change_status(self, idea_id: int, status: IdeaStatus) -> Idea: ...
+
+
 class EpisodeRepository(Protocol):
     def add(self, episode: NewEpisode) -> Episode: ...
 
@@ -72,11 +93,25 @@ class EpisodeRepository(Protocol):
 class StepRunRepository(Protocol):
     def start(self, run: NewStepRun) -> StepRun: ...
 
-    def mark_waiting(self, step_run_id: int, reason: str) -> StepRun: ...
+    def find(self, run: NewStepRun) -> StepRun | None:
+        """The run of the same work, step and round."""
+        ...
+
+    def mark_waiting(
+        self, step_run_id: int, reason: str, until: datetime | None = None
+    ) -> StepRun:
+        """This and the next two refuse a finished run."""
+        ...
 
     def resume(self, step_run_id: int) -> StepRun: ...
 
-    def finish(self, step_run_id: int, result: StepResult) -> StepRun: ...
+    def finish(
+        self, step_run_id: int, status: StepResult, result: object = None
+    ) -> StepRun: ...
+
+    def latest_wait(self) -> datetime | None:
+        """The latest end of any wait, also a past one."""
+        ...
 
     def list_for_serial(self, serial_id: int) -> list[StepRun]: ...
 
@@ -97,6 +132,8 @@ class DecisionRepository(Protocol):
     def open(self, decision: NewDecision) -> Decision: ...
 
     def get(self, decision_id: int) -> Decision | None: ...
+
+    def get_for_step_run(self, step_run_id: int) -> Decision | None: ...
 
     def list_open(self) -> list[Decision]: ...
 
@@ -166,6 +203,9 @@ class TelegramMessageRepository(Protocol):
 class Store(Protocol):
     @property
     def serials(self) -> SerialRepository: ...
+
+    @property
+    def ideas(self) -> IdeaRepository: ...
 
     @property
     def episodes(self) -> EpisodeRepository: ...

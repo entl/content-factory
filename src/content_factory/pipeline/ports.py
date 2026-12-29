@@ -1,0 +1,190 @@
+"""The roles and outside services of the pipeline.
+
+A role or service raises `StepFailed` when it cannot go on, `InvalidAgentResult`
+when it gave no valid result and `PlanReached` when the Claude plan is used up.
+The renderer and the video checker are those of `production.ports`.
+"""
+
+from collections.abc import Set as AbstractSet
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+from typing import Literal, Protocol
+
+from content_factory.production.episode import Design, EpisodePaths
+from content_factory.production.ports import Renderer, VideoChecker
+
+
+class UnknownPurchase(Exception):
+    """Voice requests that may or may not have been paid for. Nothing was bought."""
+
+    def __init__(self, requests: tuple[str, ...]) -> None:
+        super().__init__(f"requests with an unknown outcome: {', '.join(requests)}")
+        self.requests = requests
+
+
+@dataclass(frozen=True)
+class IdeaBrief:
+    idea: Path
+    feedback: str
+
+
+@dataclass(frozen=True)
+class VisionBrief:
+    idea: Path
+    paths: EpisodePaths  # only the serial's paths exist yet
+    feedback: str
+
+
+@dataclass(frozen=True)
+class EpisodeBrief:
+    paths: EpisodePaths
+    design: Design
+    feedback: str
+
+
+@dataclass(frozen=True)
+class SafetyResult:
+    passed: bool
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class Vision:
+    episodes: int  # 3 to 5
+    design_id: str
+
+
+@dataclass(frozen=True)
+class ScriptReview:
+    verdict: Literal["approve", "revise", "doubt"]
+    feedback: str = ""
+
+
+@dataclass(frozen=True)
+class VideoReview:
+    verdict: Literal["approve", "fix", "doubt"]
+    notes: str = ""
+    redo: Literal["sfx", "animation", "post_production"] | None = None  # for a fix
+
+
+class SafetyChecker(Protocol):
+    def check(self, brief: IdeaBrief) -> SafetyResult: ...
+
+
+class Director(Protocol):
+    def vision(self, brief: VisionBrief) -> Vision: ...
+
+    def review_script(self, brief: EpisodeBrief) -> ScriptReview: ...
+
+    def review_video(self, brief: EpisodeBrief) -> VideoReview: ...
+
+
+class ScriptWriter(Protocol):
+    def write(self, brief: EpisodeBrief) -> None: ...
+
+
+class SoundProducer(Protocol):
+    def judge_take(self, brief: EpisodeBrief) -> str | None:
+        """Why one retake is needed, or None when the take is good."""
+        ...
+
+    def make_sfx(self, brief: EpisodeBrief) -> None: ...
+
+
+class Animator(Protocol):
+    def animate(self, brief: EpisodeBrief) -> None: ...
+
+
+class PostProducer(Protocol):
+    def finish(self, brief: EpisodeBrief) -> None: ...
+
+
+class VoiceService(Protocol):
+    def buy(self, paths: EpisodePaths, take: int, rebuy: AbstractSet[str]) -> None:
+        """Make the episode's voice files of take number `take`.
+
+        Calling it again for the same take buys only what is missing. A request
+        with an unknown outcome is reported as `UnknownPurchase` and not bought
+        again, unless `rebuy` names it. Each attempt to buy has a name of its
+        own, so that a permission is used up by one attempt.
+        """
+        ...
+
+
+class DraftState(StrEnum):
+    SENT = "sent"
+    NOT_SENT = "not sent"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class DraftStatus:
+    state: DraftState
+    post_id: str | None = None
+
+
+class Publisher(Protocol):
+    def find_draft(self, paths: EpisodePaths) -> DraftStatus:
+        """Whether the episode's draft exists."""
+        ...
+
+    def send_draft(self, paths: EpisodePaths) -> str | None:
+        """Send the draft and return the post's id."""
+        ...
+
+
+class DesignCatalog(Protocol):
+    def design(self, design_id: str) -> Design: ...
+
+
+class IdeaConflict(Exception):
+    """Another idea already has this slug."""
+
+
+class IdeaInbox(Protocol):
+    def save(self, slug: str, text: str) -> str:
+        """Keep the idea and return its path relative to DATA_DIR.
+
+        Saving the same text again changes nothing. Raises `IdeaConflict` rather
+        than overwrite another one.
+        """
+        ...
+
+    def holds(self, slug: str, text: str) -> bool:
+        """Whether exactly this text is saved as the slug's idea."""
+        ...
+
+
+class Clock(Protocol):
+    def __call__(self) -> datetime:
+        """The current time, with its time zone."""
+        ...
+
+
+@dataclass(frozen=True)
+class Roles:
+    safety_checker: SafetyChecker
+    director: Director
+    script_writer: ScriptWriter
+    sound_producer: SoundProducer
+    animator: Animator
+    post_producer: PostProducer
+
+
+@dataclass(frozen=True)
+class Filming:
+    """A renderer and the check of what it made."""
+
+    renderer: Renderer
+    checker: VideoChecker
+
+
+@dataclass(frozen=True)
+class Services:
+    voice: VoiceService
+    silent: Filming  # the animation alone
+    final: Filming
+    publisher: Publisher
+    designs: DesignCatalog

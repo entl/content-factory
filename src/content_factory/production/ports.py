@@ -14,6 +14,10 @@ class StepFailed(Exception):
     """A step did not finish. It stays open and is repeated by the next run."""
 
 
+class InvalidAgentResult(StepFailed):
+    """The role gave no valid result, also after its second attempt."""
+
+
 class Declined(Exception):
     """The owner did not agree to a purchase. The message says why not."""
 
@@ -94,6 +98,18 @@ class Renderer(Protocol):
 class CheckResult:
     passed: bool
     checks: list[CheckRecord]
+
+    def feedback(self, paths: EpisodePaths) -> str:
+        """What the next round is told about the checks that failed."""
+        failed = "\n".join(
+            f"{check.id}: {check.message or check.measured}"
+            for check in self.checks
+            if check.status == "fail"
+        )
+        return (
+            f"The automatic checks failed. Report: "
+            f"{paths.check_folder / 'report.json'}\n{failed}"
+        )
 
 
 class VideoChecker(Protocol):

@@ -150,15 +150,7 @@ class Runner:
         if result.passed:
             state.move_to(Stage.FINAL_REVIEW)
             return
-        failed = "\n".join(
-            f"{check.id}: {check.message or check.measured}"
-            for check in result.checks
-            if check.status == "fail"
-        )
-        state.fix_video(
-            f"The automatic checks failed. Report: "
-            f"{self.paths.check_folder / 'report.json'}\n{failed}"
-        )
+        state.fix_video(result.feedback(self.paths))
 
     def _final_review(self, state: RunState) -> None:
         verdict = self.steps.final_review.run(self.paths, self.design)
