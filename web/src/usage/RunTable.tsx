@@ -29,11 +29,11 @@ export function RunTable({ runs }: { runs: AgentRun[] }) {
               </td>
               <td>{run.role}</td>
               <td>{run.model}</td>
-              <td>{run.attempt}</td>
-              <td>{duration(run.duration_seconds)}</td>
+              <td className="figure">{run.attempt}</td>
+              <td className="figure">{duration(run.duration_seconds)}</td>
               <td>{OUTCOME_LABELS[run.outcome]}</td>
-              <td>{tokens(run.input_tokens)}</td>
-              <td>{tokens(run.output_tokens)}</td>
+              <td className="figure">{tokens(run.input_tokens)}</td>
+              <td className="figure">{tokens(run.output_tokens)}</td>
             </tr>
           ))}
         </tbody>
