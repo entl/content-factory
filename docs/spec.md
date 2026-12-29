@@ -31,7 +31,7 @@ All values are settings.
 
 | Part | Choice |
 |---|---|
-| Backend | Python, FastAPI |
+| Backend | Python, FastAPI: a local API on loopback that also runs the pipeline worker ([api.md](api.md), [adr/0008](adr/0008-local-api-worker-process-events-and-secret.md)) |
 | Pipeline | LangGraph state machine, state saved in Postgres after every step |
 | Agents | One `claude -p` run per role and step |
 | Rendering | Render worker: each render in its own process, one at a time per `DATA_DIR` ([adr/0011](adr/0011-render-worker-is-a-file-lock.md)) |
@@ -255,6 +255,8 @@ Research runs in the background, on a scheduler inside the backend and separate 
 - Output: suggestions with evidence. **Accepted** ones become lessons that every role follows.
 
 ## 9. UI
+
+The UI reads and writes through the local API ([api.md](api.md)), which refuses other web origins and takes a write only with the owner secret. Its live updates are server-sent events.
 
 - **Board:** serials, episodes, current step, live agent activity, waiting reason
 - **Decisions:** everything open, with preview, comment and buttons

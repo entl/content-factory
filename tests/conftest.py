@@ -1,4 +1,5 @@
 import socket
+import sys
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -7,6 +8,7 @@ from typing import NoReturn
 import pytest
 from fake_telegram import FakeTelegram, World
 from fakes import Fake
+from pipeline_fakes import KeptConnections
 from postgres_server import TestDatabases, running_databases
 
 from content_factory import agent_run
@@ -24,6 +26,12 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
 
 
+@pytest.fixture(autouse=True)
+def closed_connections() -> Iterator[None]:
+    yield
+    KeptConnections.close_all()
+
+
 @pytest.fixture
 def fake(tmp_path: Path) -> Fake:
     return Fake(tmp_path / "fake")
@@ -37,7 +45,17 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
         # Not an Exception, so code that catches network errors cannot hide it.
         pytest.fail("a test tried to use the network")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
+    connect = socket.socket.connect
+    # On Windows `socketpair`, which every asyncio loop needs, is made of a
+    # loopback connection; only that one is let through.
+    pair = getattr(socket.socketpair, "__code__", None)
+
+    def refuse_connect(sock: socket.socket, address: object) -> None:
+        if sys._getframe(1).f_code is not pair:
+            refuse()
+        connect(sock, address)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
 

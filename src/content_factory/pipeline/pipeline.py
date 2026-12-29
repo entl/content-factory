@@ -15,12 +15,11 @@ from content_factory.pipeline import graph
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import StepExecutor
-from content_factory.pipeline.intake import IdeaIntake, is_slug
+from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import (
     Clock,
     Filming,
-    IdeaConflict,
     IdeaInbox,
     Roles,
     Services,
@@ -62,7 +61,6 @@ class Pipeline:
         self._data_dir = data_dir
         self._open_store = open_store
         self._open_saver = open_saver
-        self._inbox = inbox
         self._intake = IdeaIntake(open_store, inbox)
         self._clock = clock
         self._serials = Serials(open_store)
@@ -84,22 +82,7 @@ class Pipeline:
 
         Raises `IdeaConflict` when another idea has the slug.
         """
-        if not is_slug(slug):
-            raise ValueError(
-                "a slug is lowercase letters, digits and hyphens, "
-                "starting with a letter or digit"
-            )
-        if not text.strip():
-            raise ValueError("the idea is blank")
-        if self._intake.is_known(slug):
-            # Never written again: the file is the only record of the idea's text.
-            if not self._inbox.holds(slug, text):
-                raise IdeaConflict(
-                    f"idea {slug} is already submitted, and its file does not hold "
-                    "this text"
-                )
-            return
-        self._intake.register(slug, self._inbox.save(slug, text))
+        self._intake.submit(slug, text)
 
     def run(self) -> datetime | None:
         """Take in new idea files, then run work until nothing can proceed.

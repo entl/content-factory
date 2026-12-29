@@ -33,7 +33,8 @@ A Python 3.12 project managed with `uv`. The product is specified in
   (order, rounds, limits), `answers.py` (the owner's answers) and `choice.py`
   (priority) are pure. `graph.py`, `scheduler.py`, `executor.py`, `steps.py`,
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
-  needs from outside; no command runs it yet. The real safety checker
+  needs from outside, and `worker.py` runs it again and again; no command wires
+  a real pipeline yet. The real safety checker
   (`safety_checker.py`), the director's vision and script review
   (`director.py`, which also reviews the final video), the script writer
   (`script_writer.py`), the sound producer (`sound_producer.py`), the animator
@@ -77,6 +78,11 @@ A Python 3.12 project managed with `uv`. The product is specified in
   the rounds of `outbox.py` and `inbox.py`; `command.py` wires the command.
 - `src/content_factory/publish_confirmation.py`: the drafts not yet confirmed
   as published, and confirming one.
+- `src/content_factory/api/`: the local API and the `serve` command, described in
+  [docs/api.md](docs/api.md). `app.py`, `routes.py`, `middleware.py` and
+  `server.py` are the web layer; the rest knows nothing of the web framework.
+  `command.py` wires the command and names the worker to run (`WORKER_COMMAND`,
+  none yet). Tests replace it from `tests/serve_fake.py`.
 - `src/content_factory/serials.py`: paused episodes, open serials and the only
   way production code starts a serial.
 - `tests/`: the pytest tests.
@@ -229,6 +235,7 @@ they are never skipped.
 | Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
 | Bring the database up to date | `uv run content-factory migrate` |
 | Send decisions to Telegram and take the answers, until Ctrl+C ([docs/telegram.md](docs/telegram.md)) | `uv run content-factory telegram-bot` |
+| Serve the local API and run the pipeline worker, until Ctrl+C ([docs/api.md](docs/api.md)) | `uv run content-factory serve [--port N]` |
 | Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |
@@ -274,9 +281,10 @@ In this order. Run every command from the repo root.
 
 ## Dev server
 
-There is no dev server yet. When one exists, document how to start it on a
-given port (the factory gives each job its own port from `factory/config.json`
-`ports`).
+`uv run content-factory serve --port N` serves the local API on
+`http://127.0.0.1:N` until Ctrl+C (the factory gives each job its own port from
+`factory/config.json` `ports`). It needs `DATA_DIR` and a migrated database; see
+[docs/api.md](docs/api.md). There are no pages yet, only the API.
 
 ## Validation
 

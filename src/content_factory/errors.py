@@ -23,3 +23,7 @@ class TelegramBotError(Exception):
 
 class SerialLimitError(Exception):
     """No further serial may start now. The message says why."""
+
+
+class ServeError(Exception):
+    """The API cannot be served. The message is one line with no secret."""

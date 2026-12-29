@@ -154,6 +154,22 @@ _Avoid_: Pause, sleep
 One attempt of a role through Claude Code, with what it used and how it ended.
 _Avoid_: Session, call
 
+**Board**:
+The view of every Serial and Episode: its status, its current step and what it waits for.
+_Avoid_: Dashboard, which is the software factory's page
+
+**Activity**:
+The Step runs that are running now. Without a running Worker there is none.
+_Avoid_: Progress
+
+**Worker**:
+The process that runs the pipeline again and again while the local API is served. The Render worker is something else.
+_Avoid_: Daemon, scheduler
+
+**Owner secret**:
+The value that shows the local API that a request to change something comes from the Owner.
+_Avoid_: Password, token
+
 **Publication**:
 The record of one Episode on one platform, from the draft sent to the confirmed post.
 _Avoid_: Post, upload

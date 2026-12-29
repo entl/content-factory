@@ -6,6 +6,7 @@ counted across processes and restarts.
 
 import json
 import threading
+import weakref
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import psycopg
 
@@ -65,9 +66,19 @@ class KeptConnections:
     real `open_store` is left out.
     """
 
+    _all: ClassVar["weakref.WeakSet[KeptConnections]"] = weakref.WeakSet()
+
     def __init__(self, database: Secret) -> None:
         self._database = database
         self._idle: list[Any] = []
+        self._all.add(self)
+
+    @classmethod
+    def close_all(cls) -> None:
+        """The server takes only so many, and garbage collection comes late."""
+        for kept in cls._all:
+            while kept._idle:
+                kept._idle.pop().close()
 
     @contextmanager
     def __call__(self) -> Iterator[Store]:

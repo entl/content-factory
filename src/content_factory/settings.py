@@ -102,6 +102,16 @@ def _user_id(value: str) -> int:
     return int(digits)
 
 
+# Long enough that guessing is hopeless without a limit on attempts.
+_OWNER_SECRET_LENGTH = 32
+
+
+def _owner_secret(value: str) -> Secret:
+    if len(value) < _OWNER_SECRET_LENGTH:
+        raise ValueError(f"at least {_OWNER_SECRET_LENGTH} characters")
+    return Secret(value)
+
+
 def _count(value: str) -> int:
     digits = value.strip()
     if not (digits.isascii() and digits.isdigit()):
@@ -140,6 +150,7 @@ TELEGRAM_BOT_TOKEN = Variable("TELEGRAM_BOT_TOKEN", Secret)
 TELEGRAM_OWNER_ID = Variable("TELEGRAM_OWNER_ID", _user_id)
 POSTIZ_URL = Variable("POSTIZ_URL", str)
 POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
+API_OWNER_SECRET = Variable("API_OWNER_SECRET", _owner_secret)
 PUBLISH_HOUR = Variable("PUBLISH_HOUR", _hour, default=18)
 MAX_UNPUBLISHED_DRAFTS = Variable("MAX_UNPUBLISHED_DRAFTS", _positive, default=5)
 
@@ -157,6 +168,7 @@ VARIABLES: tuple[Variable[Any], ...] = (
     TELEGRAM_OWNER_ID,
     POSTIZ_URL,
     POSTIZ_API_KEY,
+    API_OWNER_SECRET,
     PUBLISH_HOUR,
     MAX_UNPUBLISHED_DRAFTS,
 )

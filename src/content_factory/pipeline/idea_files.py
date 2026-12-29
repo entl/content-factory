@@ -3,12 +3,14 @@
 import stat
 from pathlib import Path
 
+from content_factory.errors import MaterialError
 from content_factory.files import (
     UnusableText,
     create_atomically,
     is_temporary,
     read_text,
 )
+from content_factory.material import path_in_data_dir
 from content_factory.pipeline.intake import is_slug
 from content_factory.pipeline.ports import (
     FoundIdea,
@@ -33,6 +35,14 @@ class IdeaFiles:
             return (self._data_dir / _name(slug)).read_bytes() == text.encode()
         except FileNotFoundError:
             return False
+
+    def read(self, path: str) -> str | None:
+        """The text of the idea saved at `path`, or None when it gives none."""
+        try:
+            resolved = path_in_data_dir(path, self._data_dir)
+            return read_text(self._data_dir / resolved)
+        except (MaterialError, UnusableText):
+            return None
 
     def save(self, slug: str, text: str) -> str:
         name = _name(slug)

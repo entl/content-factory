@@ -57,6 +57,12 @@ _CONNECT_SECONDS = 10
 # Any numbers nothing else in this database locks.
 _SERIAL_STARTS_LOCK = 4_021_000_002
 _SAVER_SETUP_LOCK = 4_021_000_003
+# The calendar month of requested_at; the connection's time zone is UTC.
+_THIS_MONTH: LiteralString = (
+    "requested_at >= date_trunc('month', statement_timestamp()) "
+    "AND requested_at < date_trunc('month', statement_timestamp()) "
+    "+ interval '1 month'"
+)
 _NOT_MIGRATED = "the database is not migrated; run `uv run content-factory migrate`"
 
 _Connection = psycopg.Connection[Any]
@@ -275,6 +281,11 @@ class _Episodes(_Table):
             {"serial_id": serial_id},
         )
 
+    def list_all(self) -> list[Episode]:
+        return self._fetch(
+            Episode, "SELECT * FROM episodes ORDER BY serial_id, number", {}
+        )
+
     def change_status(
         self, episode_id: int, status: EpisodeStatus, at: datetime | None = None
     ) -> Episode:
@@ -372,6 +383,9 @@ class _StepRuns(_Table):
             "SELECT * FROM step_runs WHERE episode_id = %(episode_id)s ORDER BY id",
             {"episode_id": episode_id},
         )
+
+    def list_all(self) -> list[StepRun]:
+        return self._fetch(StepRun, "SELECT * FROM step_runs ORDER BY id", {})
 
     def list_unfinished(self) -> list[StepRun]:
         return self._fetch(
@@ -525,16 +539,21 @@ class _Usage(_Table):
         )
 
     def month_credits(self, provider: str) -> int:
-        # The connection's time zone is UTC, so this is the UTC calendar month.
         return self._one(
             _Total,
             "SELECT coalesce(sum(coalesce(credits, estimate)), 0)::bigint AS credits "
-            "FROM usage WHERE provider = %(provider)s "
-            "AND requested_at >= date_trunc('month', statement_timestamp()) "
-            "AND requested_at < date_trunc('month', statement_timestamp()) "
-            "+ interval '1 month'",
+            "FROM usage WHERE provider = %(provider)s AND " + _THIS_MONTH,
             {"provider": provider},
         ).credits
+
+    def list_month(self) -> list[Usage]:
+        return self._fetch(
+            Usage,
+            "SELECT * FROM usage WHERE "
+            + _THIS_MONTH
+            + " ORDER BY requested_at DESC, id DESC",
+            {},
+        )
 
 
 class _Publications(_Table):
@@ -702,6 +721,33 @@ class _TelegramMessages(_Table):
         )
 
 
+@dataclass(frozen=True)
+class _Fingerprint:
+    value: str
+
+
+class _Changes(_Table):
+    def fingerprint(self) -> str:
+        # A row's xmin is new after every insert and update, whenever it commits;
+        # a deleted row's id is missing. Counts and `updated_at` would miss some.
+        return self._one(
+            _Fingerprint,
+            "SELECT md5(string_agg(source || ':' || id || ':' || version, ',' "
+            "ORDER BY source, id)) AS value FROM ("
+            "SELECT 'ideas' AS source, id, xmin::text AS version FROM ideas "
+            "UNION ALL SELECT 'serials', id, xmin::text FROM serials "
+            "UNION ALL SELECT 'episodes', id, xmin::text FROM episodes "
+            "UNION ALL SELECT 'step_runs', id, xmin::text FROM step_runs "
+            "UNION ALL SELECT 'decisions', id, xmin::text FROM decisions "
+            "UNION ALL SELECT 'usage', id, xmin::text FROM usage "
+            "UNION ALL SELECT 'publications', id, xmin::text FROM publications "
+            "UNION ALL SELECT 'draft_attempts', id, xmin::text FROM draft_attempts "
+            # So that an empty database has a value too.
+            "UNION ALL SELECT '', 0, '') AS rows",
+            {},
+        ).value
+
+
 class _PostgresStore:
     def __init__(self, connection: _Connection) -> None:
         self.serials = _Serials(connection)
@@ -714,6 +760,7 @@ class _PostgresStore:
         self.publications = _Publications(connection)
         self.draft_attempts = _DraftAttempts(connection)
         self.telegram_messages = _TelegramMessages(connection)
+        self.changes = _Changes(connection)
 
 
 @contextmanager
