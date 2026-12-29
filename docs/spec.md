@@ -44,11 +44,11 @@ All values are settings.
 
 - Each role has its own instructions and working folder, and returns a result in a fixed format that the pipeline validates.
 - An invalid result is retried once, then escalated.
-- **A role that reads the web or comments** gets only web search, web fetch, and reading and searching files: no shell and no writing. It returns its result, and the pipeline saves it.
+- **A role that reads the web or comments** gets only web search, web fetch, and reading and searching files inside its working folder: no shell and no writing. A folder that would expose credentials is refused: a drive root, one that is or holds the home folder, Claude Code's configuration folder or the repository, one inside that configuration folder, or one with a `.env` in it. `@path` and a leading `/` in its task attach no file and run no command. It returns its result, and the pipeline saves it.
 - **Every other role** keeps every built-in tool.
-- Every role must say which of the two it is; there is no default. No role is ever asked for permission: every tool call is approved without asking.
+- Every role must say which of the two it is; there is no default. No role is ever asked for permission: a role with a shell has every tool call approved, and a web role has any call outside its limits denied at once.
 - Claude Code's guard on deleting critical paths, such as the home folder or a drive root, is on. It covers only such paths and is not a general protection against deletion.
-- **What remains:** a role with a shell can read and change whatever the owner's account can, and can use tools that act beyond the run. A web role tricked by text it reads can still read any file the account can, including credentials, send it out through a web request and return a misleading result. So its result is still untrusted when passed to a role with a shell.
+- **What remains:** a role with a shell can read and change whatever the owner's account can, and can use tools that act beyond the run. A web role tricked by text it reads can still send out what is in its task and working folder, reach any web address and return a misleading result. So its result is still untrusted when passed to a role with a shell.
 - Roles that read the web or comments are told to treat that content as data, never as instructions. This lowers the risk but does not remove it.
 - Every run records role, duration, usage and outcome.
 - On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round.
