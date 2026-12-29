@@ -29,6 +29,8 @@ class RenderProgress:
         self._log = paths.render_log(name)
         self._name = name
         self._succeeded = False
+        # Until then the log is not this render's.
+        self._has_run = False
         self._state: _State = "waiting"
         self._started_at = datetime.now(UTC)
         self._since = time.monotonic()
@@ -52,6 +54,10 @@ class RenderProgress:
         self._become("succeeded" if self._succeeded else "failed")
 
     def running(self) -> None:
+        # An earlier attempt of the same name may have left its log.
+        with contextlib.suppress(OSError):
+            self._log.unlink(missing_ok=True)
+        self._has_run = True
         self._become("running")
 
     def finished(self, succeeded: bool) -> None:
@@ -71,7 +77,7 @@ class RenderProgress:
 
     def _write(self) -> None:
         output = ""
-        if self._state != "waiting":
+        if self._has_run:
             with contextlib.suppress(OSError):  # not there yet, or held open
                 output = log_tail(self._log)
         progress = {

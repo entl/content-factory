@@ -214,6 +214,50 @@ def test_a_wait_can_be_interrupted(
     assert not (paths.episode / "started").exists()
 
 
+def leave_an_old_log(paths: EpisodePaths) -> None:
+    paths.run.mkdir(parents=True)
+    paths.render_log("one").write_text("from an earlier attempt")
+
+
+def test_an_interrupted_wait_shows_no_earlier_log(
+    paths: EpisodePaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt(seconds: float) -> None:
+        raise KeyboardInterrupt
+
+    leave_an_old_log(paths)
+    with held_by_another_process(paths):
+        monkeypatch.setattr(time, "sleep", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            renderer().render(paths, design(paths, "good"), "one")
+        monkeypatch.undo()
+
+    assert progress(paths)["output"] == ""
+
+
+def test_a_render_shows_no_earlier_log_before_it_writes_its_own(
+    paths: EpisodePaths,
+) -> None:
+    seen: list[str] = []
+
+    class LooksBeforeItWrites:
+        def render(
+            self, paths: EpisodePaths, design: Design, name: str
+        ) -> RenderResult:
+            seen.append(progress(paths)["output"])
+            return RenderResult(True)
+
+        def discard(self, paths: EpisodePaths, name: str) -> None:
+            pass
+
+    leave_an_old_log(paths)
+    the_design = Design(paths.data_dir, ("render",))
+    ExclusiveRenderer(LooksBeforeItWrites()).render(paths, the_design, "one")
+
+    assert seen == [""]
+    assert progress(paths)["output"] == ""
+
+
 def test_the_progress_of_a_running_render(
     paths: EpisodePaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
