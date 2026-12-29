@@ -6,6 +6,7 @@ from datetime import datetime
 
 from content_factory.pipeline.choice import Candidate, Level, choose
 from content_factory.pipeline.desk import Desk
+from content_factory.pipeline.executor import Work
 from content_factory.pipeline.graph import Threads
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import Clock
@@ -13,7 +14,7 @@ from content_factory.pipeline.position import Node, Position
 from content_factory.pipeline.publishing_calendar import Slot
 from content_factory.pipeline.publishing_gate import PublishingGate
 from content_factory.serials import Serials
-from content_factory.storage.records import Idea, NewStepRun, Serial
+from content_factory.storage.records import Idea, Serial
 from content_factory.storage.repositories import OpenStore
 
 _VISION_STAGE = (Node.SAFETY_CHECK, Node.VISION)
@@ -86,13 +87,8 @@ class Scheduler:
         with self._open_store() as store:
             episode = store.episodes.get(thread.serial.id, thread.position.episode)
         assert episode is not None
-        run = NewStepRun(
-            step="publishing",
-            round=thread.position.round_of("publishing"),
-            idea_id=thread.idea.id,
-            serial_id=thread.serial.id,
-            episode_id=episode.id,
-        )
+        work = Work(thread.idea, thread.serial, episode)
+        run = work.step_run("publishing", thread.position.round_of("publishing"))
         return self._gate.slot(run, now)
 
     def _threads(self) -> Iterator[_Thread]:

@@ -117,10 +117,14 @@ def _hour(value: str) -> int:
 
 
 def _positive(value: str) -> int:
-    digits = value.strip()
-    if not (digits.isascii() and digits.isdigit() and int(digits) > 0):
-        raise ValueError("a positive integer")
-    return int(digits)
+    problem = "a positive integer"
+    try:
+        count = _count(value)
+    except ValueError:
+        raise ValueError(problem) from None
+    if count == 0:
+        raise ValueError(problem)
+    return count
 
 
 DATA_DIR = Variable("DATA_DIR", _data_dir)
