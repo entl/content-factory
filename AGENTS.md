@@ -93,10 +93,10 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   `factory/` (the API's shapes, labels and what the pages need from outside),
   `adapters/` (HTTP and the tab's storage), `live/` (the event stream and
   reading again), `ui/` (shared parts), `owner/` (asking for the owner secret),
-  `board/`, `inbox/`, `decisions/`, `routes.tsx` (the one list of pages) and
-  `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the dev server's
-  request check and proxy, `test/` the tests of the app. The build goes to
-  `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
+  `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the one list of
+  pages) and `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the
+  dev server's request check and proxy, `test/` the tests of the app. The build
+  goes to `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
   `tsconfig.json` are in the root.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.

@@ -16,6 +16,7 @@ import type {
   StepRun,
 } from "../src/factory/model";
 import type { EventStream } from "../src/factory/ports";
+import type { AgentRun, RunRecords, Usage } from "../src/factory/usage";
 import { ChangeFeed } from "../src/live/changeFeed";
 
 export interface Sent {
@@ -42,6 +43,7 @@ const NO_MATERIAL: MaterialListing = { state: "none", files: [], truncated: fals
 export class FakeServer {
   board: Board = { worker: "running", serials: [] };
   inbox: InboxIdea[] = [];
+  usage: Usage = usage();
   /** Open and answered; the list has the open ones. */
   decisions: Decision[] = [];
   drafts: Draft[] = [];
@@ -76,6 +78,7 @@ export class FakeServer {
   #read(url: string): Response {
     if (url === "/api/board") return json(this.board);
     if (url === "/api/inbox") return json(this.inbox);
+    if (url === "/api/usage") return json(this.usage);
     if (url === "/api/publications/unconfirmed") return json(this.drafts);
     if (url === "/api/decisions") return json(this.decisions.filter((each) => !each.answer));
     const [, id, rest] = /^\/api\/decisions\/(\d+)(\/.*)?$/.exec(url) ?? [];
@@ -181,6 +184,40 @@ export const idea = (changes: Partial<InboxIdea> = {}): InboxIdea => ({
   current_step: null,
   activity: [],
   waiting: null,
+  ...changes,
+});
+
+export const agentRun = (changes: Partial<AgentRun> = {}): AgentRun => ({
+  started_at: "2030-01-01T10:00:00Z",
+  role: "director",
+  model: "opus",
+  attempt: 1,
+  duration_seconds: 75,
+  outcome: "success",
+  input_tokens: 321,
+  output_tokens: 4,
+  ...changes,
+});
+
+export const records = (runs: AgentRun[] = [], changes: Partial<RunRecords> = {}): RunRecords => ({
+  runs,
+  totals: {
+    runs: runs.length,
+    outcomes: runs.length ? { success: runs.length } : {},
+    duration_seconds: 75 * runs.length,
+    input_tokens: runs.length ? 321 : null,
+    output_tokens: runs.length ? 4 : null,
+    runs_without_tokens: 0,
+  },
+  skipped_lines: 0,
+  ...changes,
+});
+
+export const usage = (changes: Partial<Usage> = {}): Usage => ({
+  month: "2030-01",
+  claude: { records: records(), waits: [] },
+  elevenlabs: { used: 0, limit: 1000, left: 1000 },
+  disk: { free_bytes: 5 * 1024 ** 3, total_bytes: 100 * 1024 ** 3 },
   ...changes,
 });
 

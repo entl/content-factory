@@ -17,6 +17,7 @@ from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
 from content_factory.api.renders import RenderFiles
 from content_factory.api.usage import UsageReader
+from content_factory.api.usage_files import UsageFiles
 from content_factory.api.views import (
     DraftAttemptView,
     Paused,
@@ -41,7 +42,6 @@ from content_factory.storage.records import (
     NewPublication,
     NewSerial,
     NewStepRun,
-    NewUsage,
 )
 
 IDEA = "A fox who\nkeeps a lighthouse"
@@ -63,7 +63,8 @@ class Api:
         )
         self.ideas = IdeaPosting(store, IdeaIntake(store, inbox))
         self.decisions = OwnerDecisions(store, self.factory.decisions)
-        self.usage = UsageReader(store, self.factory.clock)
+        files = UsageFiles(self.factory.data_dir)
+        self.usage = UsageReader(store, self.factory.clock, files, None)
 
     def work_once(self) -> None:
         """One turn of the worker's loop."""
@@ -246,8 +247,6 @@ def test_nothing_stored(api: Api) -> None:
     assert api.board.episode("fox", 1) is None
     assert api.board.inbox() == []
     assert api.decisions.list_open() == []
-    usage = api.usage.this_month()
-    assert (usage.month, usage.credits, usage.rows) == (f"{START:%Y-%m}", {}, [])
 
 
 def seeded(api: Api) -> None:
@@ -370,7 +369,7 @@ def test_no_render_to_show(api: Api, content: str) -> None:
 
 def test_draft_attempt(api: Api) -> None:
     seeded(api)
-    read = Fingerprint(api.factory.open_store, lambda: api.worker)
+    read = Fingerprint(api.factory.open_store, lambda: api.worker, lambda: "")
     episode = api.board.episode("fox", 1)
     assert episode is not None and episode.draft_attempt is None
     with api.factory.open_store() as store:
@@ -402,21 +401,3 @@ def test_plan_wait(api: Api) -> None:
         store.step_runs.mark_waiting(run.id, "the plan is used up", until)
     (waiting,) = api.board.inbox()
     assert waiting.waiting == WaitingStep("the plan is used up", until)
-
-
-def test_usage_of_this_month(api: Api) -> None:
-    with api.factory.open_store() as store:
-        now = datetime.now(START.tzinfo)
-        for request, when in [("old", now - timedelta(days=40)), ("new", now)]:
-            store.usage.record(
-                NewUsage(
-                    provider="elevenlabs",
-                    request_id=request,
-                    requested_at=when,
-                    key="line",
-                    estimate=7,
-                )
-            )
-    usage = api.usage.this_month()
-    assert usage.credits == {"elevenlabs": 7}
-    assert [row.request_id for row in usage.rows] == ["new"]
