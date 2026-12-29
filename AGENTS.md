@@ -21,18 +21,25 @@ A Python 3.12 project managed with `uv`. The product is specified in
   need from outside; `claude_agent.py`, `voice_shop.py`, `render_command.py`,
   `video_checker.py`, `run_store.py`, `report_files.py`, `preflight.py` and
   `console.py` provide it. `episode.py` names the files; `roles.py` sets each
-  role's model and time limit.
+  role's model, time limit and whether it reads the web, `designs.py` what makes
+  a design usable.
 - `src/content_factory/pipeline/`: the resumable pipeline for steps 1 to 9, a
   LangGraph graph with one thread per idea. `pipeline.py` has its two
   operations, `submit` and `run`. `position.py`, `outcome.py`, `rules.py`
   (order, rounds, limits), `answers.py` (the owner's answers) and `choice.py`
   (priority) are pure. `graph.py`, `scheduler.py`, `executor.py`, `steps.py`,
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
-  needs from outside; no command runs it yet, and no real role is wired to it.
+  needs from outside; no command runs it yet. The real safety checker
+  (`safety_checker.py`) and the director's vision (`director.py`) exist, but no
+  command wires them; the other roles have no real implementation in the
+  pipeline. `intake.py` takes in ideas, submitted or found as files
+  (`idea_files.py`). `vision_document.py` holds the format of `vision.md`, and
+  `bible.py` writes the serial's bible from it.
   It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
   turns LangSmith tracing off.
-- `src/content_factory/roles/`: the instructions of the five roles: `director.md`,
-  `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`.
+- `src/content_factory/roles/`: the instructions of the six roles: `director.md`,
+  `script-writer.md`, `sound-producer.md`, `animator.md`, `post-producer.md`,
+  and `safety-checker.md`, the only one that runs as a web role.
 - `environment.py`, `files.py` and `locking.py`: the filtered environment,
   atomic writes and the file lock.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, with
