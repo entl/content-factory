@@ -6,8 +6,8 @@ from pathlib import Path, PurePosixPath
 import pytest
 from test_data_dir_location import link_folder
 
-from content_factory import import_design as importer
 from content_factory.cli import main
+from content_factory.files import SKIPPED_FOLDERS
 
 SOURCE_FILES = {
     "styles/v1/STYLE.md": "made-up style one",
@@ -110,7 +110,7 @@ def test_first_import(
     )
 
 
-@pytest.mark.parametrize("name", sorted(importer.SKIPPED_FOLDERS))
+@pytest.mark.parametrize("name", sorted(SKIPPED_FOLDERS))
 def test_generated_folders_are_skipped(
     name: str, source: Path, data: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

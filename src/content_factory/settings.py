@@ -80,6 +80,32 @@ def _data_dir(value: str) -> Path:
     return path
 
 
+def _covers(outer: Path, inner: Path) -> bool:
+    # A folder that does not exist yet has no identity to compare by.
+    return is_within(inner, outer) if outer.exists() else inner.is_relative_to(outer)
+
+
+def _backup_dir(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError("an absolute path")
+    try:
+        path = path.resolve()
+        others = _repository_roots()
+        data_dir = _read_values().get(DATA_DIR.name)
+        if data_dir is not None and Path(data_dir).is_absolute():
+            others.append(Path(data_dir).resolve())
+        overlaps = any(_covers(other, path) or _covers(path, other) for other in others)
+    except (OSError, RuntimeError, ValueError):  # RuntimeError: a symlink loop
+        raise ValueError("a path that can be resolved") from None
+    if overlaps:
+        raise ValueError(
+            "a folder apart from the repository and DATA_DIR: not one of them, "
+            "not inside one and not around one"
+        )
+    return path
+
+
 def _source_dir(value: str) -> Path:
     path = Path(value)
     if not path.is_absolute():
@@ -139,6 +165,7 @@ def _positive(value: str) -> int:
 
 DATA_DIR = Variable("DATA_DIR", _data_dir)
 AI_VIDEOS_DIR = Variable("AI_VIDEOS_DIR", _source_dir)
+BACKUP_DIR = Variable("BACKUP_DIR", _backup_dir)  # optional
 DATABASE_URL = Variable("DATABASE_URL", Secret)
 POSTGRES_PASSWORD = Variable("POSTGRES_PASSWORD", Secret)  # for compose.yaml
 ELEVENLABS_MONTHLY_CREDITS = Variable("ELEVENLABS_MONTHLY_CREDITS", _count)
@@ -157,6 +184,7 @@ MAX_UNPUBLISHED_DRAFTS = Variable("MAX_UNPUBLISHED_DRAFTS", _positive, default=5
 VARIABLES: tuple[Variable[Any], ...] = (
     DATA_DIR,
     AI_VIDEOS_DIR,
+    BACKUP_DIR,
     DATABASE_URL,
     POSTGRES_PASSWORD,
     ELEVENLABS_MONTHLY_CREDITS,

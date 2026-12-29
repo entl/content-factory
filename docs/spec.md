@@ -88,7 +88,7 @@ serials/<slug>/
 ```
 
 - Only the final render and its sources are kept. Other renders and intermediate files are deleted 7 days after publication.
-- Memory, designs, serial text and the database are backed up daily.
+- Memory, designs, serial text and the database are backed up daily, while `serve` runs ([backup.md](backup.md)).
 - `voice` still records and counts its usage in `voice/usage.jsonl` (see [voice.md](voice.md)). `content-factory import-voice-usage` copies those requests into the database; running it again adds nothing twice.
 
 ## 5. Production line

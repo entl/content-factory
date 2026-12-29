@@ -13,6 +13,7 @@ from content_factory.api.app import build_app
 from content_factory.api.server import HOST, bind, serve
 from content_factory.api.web_build import WebBuild
 from content_factory.api.worker_process import WorkerProcess
+from content_factory.backup.command import daily_backup
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -79,8 +80,9 @@ def run_serve(port: int) -> None:
             web=web,
             monthly_credits=monthly_credits,
         )
+        backups = daily_backup(data_dir, settings[DATABASE_URL])
         try:
-            with _interrupted_by(_ALSO_INTERRUPTS), worker:
+            with _interrupted_by(_ALSO_INTERRUPTS), worker, backups:
                 _announce(port, has_secret=secret is not None, has_web=web.is_built())
                 serve(api, listener)
         except KeyboardInterrupt:
