@@ -72,6 +72,14 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   them; `database.py` is what they need from the database; `backup_folder.py`,
   `archive.py`, `data_folder.py` and `notice_adapters.py` touch disk and
   Telegram; `command.py` wires them.
+- `src/content_factory/cleanup/`: the daily cleanup of `serve` and the
+  `cleanup-preview` command, described in [docs/cleanup.md](docs/cleanup.md).
+  `rules.py` is pure; `cleaner.py` and `schedule.py` run them; `candidates.py`
+  reads the database, `episode_folder.py` and `record.py` touch disk;
+  `command.py` wires them.
+- `src/content_factory/background.py`: the thread on which `serve` runs the
+  daily backup and cleanup. `production/serial_lock.py` is the lock of a
+  serial's folder.
 - `src/content_factory/storage/`: pipeline state in Postgres. `records.py` (what
   goes in and out), `repositories.py` (the interfaces), `postgres.py` (the
   store, the only way to read and change the factory's state), `database_copy.py`
@@ -264,6 +272,7 @@ setting) marks itself `@pytest.mark.own_database` and gets a new one.
 | Send decisions to Telegram and take the answers, until Ctrl+C ([docs/telegram.md](docs/telegram.md)) | `uv run content-factory telegram-bot` |
 | Serve the local API and run the pipeline worker, until Ctrl+C ([docs/api.md](docs/api.md)) | `uv run content-factory serve [--port N]` |
 | Back up `DATA_DIR` and the database ([docs/backup.md](docs/backup.md)) | `uv run content-factory backup` |
+| List what the cleanup would delete ([docs/cleanup.md](docs/cleanup.md)) | `uv run content-factory cleanup-preview` |
 | Restore a backup, or list them | `uv run content-factory restore [--from <name>] [--overwrite]`, `restore --list` |
 | Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |

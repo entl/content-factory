@@ -37,6 +37,10 @@ While it runs, `serve` also takes the daily backup into `BACKUP_DIR` and tells
 you when that fails or `BACKUP_DIR` is not set; see [backup.md](backup.md). An
 invalid `BACKUP_DIR` stops it at the start.
 
+Next to the daily backup, `serve` deletes the intermediate files of episodes
+published 7 days ago or longer: soon after it starts, then daily. See
+[cleanup.md](cleanup.md).
+
 The command does not start the Telegram bot; see [telegram.md](telegram.md). Run
 it next to this one if you want it.
 
