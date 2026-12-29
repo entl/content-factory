@@ -81,8 +81,14 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   `rules.py` is pure; `cleaner.py` and `schedule.py` run them; `candidates.py`
   reads the database, `episode_folder.py` and `record.py` touch disk;
   `command.py` wires them.
+- `src/content_factory/collection/`: the daily collection of trend data in
+  `serve`, described in [docs/collection.md](docs/collection.md). `rules.py` and
+  `items.py` are pure; `schedule.py` runs them; `ports.py` is what they need from
+  outside. One module per source (`hacker_news.py`, `google_trends.py`,
+  `youtube.py`), `fetch.py` for their requests, `store.py` for the files;
+  `command.py` wires them.
 - `src/content_factory/background.py`: the thread on which `serve` runs the
-  daily backup and cleanup. `production/serial_lock.py` is the lock of a
+  daily backup, cleanup and collection. `production/serial_lock.py` is the lock of a
   serial's folder.
 - `src/content_factory/storage/`: pipeline state in Postgres. `records.py` (what
   goes in and out), `repositories.py` (the interfaces), `postgres.py` (the

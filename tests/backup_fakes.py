@@ -51,6 +51,7 @@ LEFT_OUT = {
     "voice/0123.mp3": b"audio",
     "voice/lock": b"",
     "sfx/beep.wav": b"audio",
+    "collected/youtube/20300101T000000000000Z.json": b"{}",
     "pipeline.lock": b"",
     "agent-runs.jsonl": b"{}\n",
 }

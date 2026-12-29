@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:ht="https://trends.google.com/trending/rss">
+  <channel>
+    <title>Daily Search Trends</title>
+    <item>
+      <title>Made-Up  Fox Parade</title>
+      <ht:approx_traffic>1000+</ht:approx_traffic>
+      <link>https://trends.google.com/trending/rss?geo=US</link>
+      <pubDate>Tue, 1 Jan 2030 04:00:00 -0800</pubDate>
+      <ht:picture>https://example.com/fox.png</ht:picture>
+      <ht:news_item>
+        <ht:news_item_title>Foxes march through a made-up town</ht:news_item_title>
+        <ht:news_item_snippet>Never stored.</ht:news_item_snippet>
+        <ht:news_item_url>https://example.com/parade</ht:news_item_url>
+        <ht:news_item_source>Invented Gazette</ht:news_item_source>
+      </ht:news_item>
+    </item>
+  </channel>
+</rss>

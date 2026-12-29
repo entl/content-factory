@@ -7,7 +7,9 @@ JSON list in `FAKE_BOT` names), and the startup check asks a fake `claude`,
 Telegram and Postiz. Settings of those services are made up, whatever `.env`
 says; `DATA_DIR` and `DATABASE_URL` are not, and `DATA_DIR` needs a content
 policy and a voice list. `FAKE_WEB_DIR`, when set, is served as the built web UI
-instead of the checkout's. `fake_worker.py` says how to run it with the fake
+instead of the checkout's. The collection's sources are always made-up ones; with
+`FAKE_HANGING_SOURCE`, a file name, one of them collects until it is stopped and
+makes that file when it starts. `fake_worker.py` says how to run it with the fake
 pipeline, escalations included.
 """
 
@@ -17,6 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from collection_fakes import served_sources
 from fake_postiz import listening
 from fake_telegram import FakeTelegram
 from fakes import Fake
@@ -24,6 +27,7 @@ from ready_line import POSTIZ_API_KEY, SETTINGS
 
 from content_factory import agent_run, cli
 from content_factory.api import command
+from content_factory.collection import command as collection_command
 from content_factory.settings import VARIABLES, is_set
 from content_factory.telegram import https_client
 
@@ -59,6 +63,9 @@ def main(port: str, *worker: str) -> int:
     _let_ctrl_c_through()
     if web_dir := os.environ.get("FAKE_WEB_DIR"):
         command.WEB_DIR = Path(web_dir)
+    collection_command.sources = lambda: served_sources(
+        os.environ.get("FAKE_HANGING_SOURCE")
+    )
     # Also without a worker: nothing here may reach the real Telegram.
     https_client.HTTPSConnection = FakeTelegram()  # type: ignore[attr-defined, assignment]
     if not worker:
