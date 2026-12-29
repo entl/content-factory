@@ -1,18 +1,34 @@
 /** What the pages need from outside. */
 
-import type { Board, IdeaStatus, InboxIdea } from "./model";
+import type {
+  AnswerResult,
+  Board,
+  Decision,
+  Draft,
+  IdeaStatus,
+  InboxIdea,
+  MaterialListing,
+  Verdict,
+} from "./model";
 import type { Usage } from "./usage";
+
+/** Why a write did not happen. */
+export type WriteFailure =
+  | { kind: "wrong_secret" }
+  | { kind: "unusable_secret" }
+  | { kind: "refused" }
+  | { kind: "unreachable" }
+  | { kind: "failed"; detail: string };
 
 export type AddResult =
   | { kind: "added" }
   | { kind: "known"; status: IdeaStatus }
   | { kind: "conflict" }
   | { kind: "invalid"; detail: string }
-  | { kind: "wrong_secret" }
-  | { kind: "unusable_secret" }
-  | { kind: "refused" }
-  | { kind: "unreachable" }
-  | { kind: "failed"; detail: string };
+  | WriteFailure;
+
+export type AnswerOutcome = { kind: "answered"; result: AnswerResult } | WriteFailure;
+export type ConfirmOutcome = { kind: "confirmed" } | WriteFailure;
 
 export interface FactoryApi {
   board(): Promise<Board>;
@@ -20,6 +36,23 @@ export interface FactoryApi {
   usage(): Promise<Usage>;
   /** Says what became of it; never rejects. */
   addIdea(text: string, secret: string): Promise<AddResult>;
+  /** The open ones. */
+  decisions(): Promise<Decision[]>;
+  decision(id: number): Promise<Decision>;
+  material(decisionId: number): Promise<MaterialListing>;
+  /** Where a listed material file is, for an element that loads it itself. */
+  materialUrl(decisionId: number, path: string): string;
+  materialText(decisionId: number, path: string): Promise<string>;
+  /** `instructions` go with `request_changes` only. Never rejects. */
+  answer(
+    decisionId: number,
+    verdict: Verdict,
+    instructions: string | null,
+    secret: string,
+  ): Promise<AnswerOutcome>;
+  unconfirmedDrafts(): Promise<Draft[]>;
+  /** Never rejects. */
+  confirmDraft(publicationId: number, secret: string): Promise<ConfirmOutcome>;
 }
 
 export interface SecretStore {

@@ -10,7 +10,9 @@ from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, server_sent_events
 from content_factory.api.decisions import OwnerDecisions
 from content_factory.api.ideas import IdeaPosting
+from content_factory.api.material_library import MaterialLibrary, MaterialListing
 from content_factory.api.media import MediaFile, MediaLibrary
+from content_factory.api.publications import OwnerPublications
 from content_factory.api.usage import UsageReader
 from content_factory.api.usage_views import Usage
 from content_factory.api.views import (
@@ -19,6 +21,7 @@ from content_factory.api.views import (
     InboxIdea,
     SerialDetail,
 )
+from content_factory.publish_confirmation import Draft
 from content_factory.storage.records import AnswerResult, Decision, IdeaStatus
 
 
@@ -31,6 +34,8 @@ class Endpoints:
     ideas: IdeaPosting
     usage: UsageReader
     media: MediaLibrary
+    material: MaterialLibrary
+    publications: OwnerPublications
     changes: ChangeFeed
 
 
@@ -41,6 +46,18 @@ class NewIdeaBody(BaseModel):
 class AnswerBody(BaseModel):
     answer: str
     instructions: str | None = None
+
+
+# A material file is only data: opened by itself it may load and run nothing.
+_MATERIAL_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+}
+
+
+@dataclass(frozen=True)
+class ConfirmedPublication:
+    publication_id: int
 
 
 @dataclass(frozen=True)
@@ -113,6 +130,31 @@ def _media(api: APIRouter, endpoints: Endpoints) -> None:
         return FileResponse(served.path, media_type=served.content_type)
 
 
+def _material(api: APIRouter, endpoints: Endpoints) -> None:
+    @api.get("/decisions/{decision_id}/material")
+    def listing(decision_id: int) -> MaterialListing:
+        return _found(endpoints.material.listing(decision_id))
+
+    @api.get("/decisions/{decision_id}/material/{path:path}")
+    def file(decision_id: int, path: str) -> FileResponse:
+        served = _found(endpoints.material.find(decision_id, path))
+        return FileResponse(
+            served.path, media_type=served.content_type, headers=_MATERIAL_HEADERS
+        )
+
+
+def _publications(api: APIRouter, endpoints: Endpoints) -> None:
+    @api.get("/publications/unconfirmed")
+    def unconfirmed() -> list[Draft]:
+        return endpoints.publications.list_unconfirmed()
+
+    @api.post("/publications/{publication_id}/confirm")
+    def confirm(publication_id: int) -> ConfirmedPublication:
+        if not endpoints.publications.confirm(publication_id):
+            raise HTTPException(404, "not found")
+        return ConfirmedPublication(publication_id)
+
+
 def _events(api: APIRouter, endpoints: Endpoints) -> None:
     @api.get("/events")
     async def events() -> StreamingResponse:
@@ -125,6 +167,6 @@ def _events(api: APIRouter, endpoints: Endpoints) -> None:
 
 def api_router(endpoints: Endpoints) -> APIRouter:
     api = APIRouter(prefix="/api")
-    for add in (_reads, _writes, _media, _events):
+    for add in (_reads, _writes, _media, _material, _publications, _events):
         add(api, endpoints)
     return api

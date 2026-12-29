@@ -62,6 +62,50 @@ export interface Board {
   serials: Serial[];
 }
 
+export type DecisionKind = "approval" | "escalation";
+export type Verdict = "approve" | "reject" | "request_changes";
+export type AnswerChannel = "telegram" | "ui";
+
+/** A question for the owner. The answer fields are null while it is open. */
+export interface Decision {
+  id: number;
+  kind: DecisionKind;
+  subject: string;
+  reason: string;
+  material: string | null;
+  serial_id: number | null;
+  episode_id: number | null;
+  created_at: string;
+  answer: Verdict | null;
+  instructions: string | null;
+  answered_via: AnswerChannel | null;
+}
+
+export interface AnswerResult {
+  decision: Decision;
+  /** False: an earlier answer stands. */
+  recorded: boolean;
+}
+
+export interface MaterialFile {
+  path: string;
+  size: number;
+  content_type: string | null; // null: of a type that is not served
+}
+
+export interface MaterialListing {
+  state: "none" | "missing" | "empty" | "found";
+  files: MaterialFile[];
+  truncated: boolean;
+}
+
+export interface Draft {
+  publication_id: number;
+  platform: string;
+  serial_slug: string;
+  episode_number: number;
+}
+
 export interface InboxIdea extends Progress {
   slug: string;
   text: string | null;

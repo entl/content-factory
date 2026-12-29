@@ -1,5 +1,6 @@
 import type { IdeaStatus } from "../factory/model";
 import type { AddResult } from "../factory/ports";
+import { failureMessage } from "../owner/failureMessage";
 
 const KNOWN: Record<IdeaStatus, string> = {
   inbox: "This idea is already in the inbox.",
@@ -18,13 +19,10 @@ export function resultMessage(result: AddResult): string {
     case "invalid":
       return `The idea cannot be taken: ${result.detail}`;
     case "wrong_secret":
-      return "Wrong owner secret. Enter it again.";
     case "unusable_secret":
-      return "Invalid owner secret: it holds characters that cannot be sent. Enter it again.";
     case "refused":
-      return "The server refused. API_OWNER_SECRET may not be set on the server.";
     case "unreachable":
-      return "The server is not reachable.";
+      return failureMessage(result);
     case "failed":
       return `The idea could not be added: ${result.detail}`;
   }

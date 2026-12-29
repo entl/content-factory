@@ -18,8 +18,10 @@ from content_factory.api.decisions import OwnerDecisions
 from content_factory.api.file_stamps import FileStamps
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
+from content_factory.api.material_library import MaterialLibrary
 from content_factory.api.media import MediaLibrary
 from content_factory.api.middleware import AccessControl, NoSniff
+from content_factory.api.publications import OwnerPublications
 from content_factory.api.renders import RenderFiles
 from content_factory.api.routes import Endpoints, api_router
 from content_factory.api.site import WebSite
@@ -32,6 +34,7 @@ from content_factory.errors import StorageError
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.ports import Clock, IdeaConflict
+from content_factory.publish_confirmation import StorePublishConfirmation
 from content_factory.settings import Secret
 from content_factory.storage.repositories import OpenStore
 
@@ -69,6 +72,7 @@ def build_app(
     usage_files = UsageFiles(data_dir)
     stamps = FileStamps(usage_files.records_file, usage_files.ledger_file)
     changes = ChangeFeed(Fingerprint(open_store, worker_state, stamps))
+    owner_decisions = OwnerDecisions(open_store, decisions)
     endpoints = Endpoints(
         board=BoardReader(
             open_store,
@@ -76,10 +80,14 @@ def build_app(
             IdeaFiles(data_dir).read,
             RenderFiles(data_dir).unfinished,
         ),
-        decisions=OwnerDecisions(open_store, decisions),
+        decisions=owner_decisions,
         ideas=IdeaPosting(open_store, intake),
         usage=UsageReader(open_store, clock, usage_files, monthly_credits),
         media=MediaLibrary(open_store, data_dir),
+        material=MaterialLibrary(owner_decisions.get, data_dir),
+        publications=OwnerPublications(
+            open_store, StorePublishConfirmation(open_store)
+        ),
         changes=changes,
     )
     # The interactive docs load scripts from a CDN.

@@ -2,7 +2,8 @@
 
 `python serve_fake.py <port> [<worker argument>...]`. Without worker arguments
 the command runs as shipped. `FAKE_WEB_DIR`, when set, is served as the built web
-UI instead of the checkout's.
+UI instead of the checkout's. `fake_worker.py` says how to run it with the fake
+pipeline, escalations included.
 """
 
 import os

@@ -5,7 +5,16 @@ import { MemoryRouter } from "react-router";
 import { HttpApi } from "../src/adapters/httpApi";
 import { SessionSecrets } from "../src/adapters/sessionSecrets";
 import { App } from "../src/App";
-import type { Board, Episode, InboxIdea, Serial, StepRun } from "../src/factory/model";
+import type {
+  Board,
+  Decision,
+  Draft,
+  Episode,
+  InboxIdea,
+  MaterialListing,
+  Serial,
+  StepRun,
+} from "../src/factory/model";
 import type { EventStream } from "../src/factory/ports";
 import type { AgentRun, RunRecords, Usage } from "../src/factory/usage";
 import { ChangeFeed } from "../src/live/changeFeed";
@@ -29,18 +38,22 @@ export function held() {
   return { answer: () => response, release: (body: unknown, status = 200) => release(json(body, status)) };
 }
 
+const NO_MATERIAL: MaterialListing = { state: "none", files: [], truncated: false };
+
 export class FakeServer {
   board: Board = { worker: "running", serials: [] };
   inbox: InboxIdea[] = [];
   usage: Usage = usage();
+  /** Open and answered; the list has the open ones. */
+  decisions: Decision[] = [];
+  drafts: Draft[] = [];
+  readonly materials = new Map<number, MaterialListing>();
+  text = "content";
   readonly sent: Sent[] = [];
   readonly #next = new Map<string, Answer[]>();
 
   /** Answers the next such request in another way. */
-  next(
-    request: "GET /api/board" | "GET /api/inbox" | "GET /api/usage" | "POST /api/inbox",
-    answer: Answer,
-  ): void {
+  next(request: `${"GET" | "POST"} /api/${string}`, answer: Answer): void {
     this.#next.set(request, [...(this.#next.get(request) ?? []), answer]);
   }
 
@@ -59,10 +72,36 @@ export class FakeServer {
     });
     const special = this.#next.get(`${method} ${url}`)?.shift();
     if (special) return special();
-    if (method === "POST") return Promise.resolve(json({ slug: "a-p", status: "inbox" }, 201));
-    if (url === "/api/usage") return Promise.resolve(json(this.usage));
-    return Promise.resolve(json(url === "/api/board" ? this.board : this.inbox));
+    return Promise.resolve(method === "POST" ? this.#write(url, init) : this.#read(url));
   };
+
+  #read(url: string): Response {
+    if (url === "/api/board") return json(this.board);
+    if (url === "/api/inbox") return json(this.inbox);
+    if (url === "/api/usage") return json(this.usage);
+    if (url === "/api/publications/unconfirmed") return json(this.drafts);
+    if (url === "/api/decisions") return json(this.decisions.filter((each) => !each.answer));
+    const [, id, rest] = /^\/api\/decisions\/(\d+)(\/.*)?$/.exec(url) ?? [];
+    if (rest === "/material") return json(this.materials.get(Number(id)) ?? NO_MATERIAL);
+    if (rest) return new Response(this.text);
+    const found = this.decisions.find((each) => each.id === Number(id));
+    return found ? json(found) : json({ detail: "not found" }, 404);
+  }
+
+  #write(url: string, init: RequestInit | undefined): Response {
+    if (url === "/api/inbox") return json({ slug: "a-p", status: "inbox" }, 201);
+    const confirmed = /^\/api\/publications\/(\d+)\/confirm$/.exec(url);
+    if (confirmed) {
+      this.drafts = this.drafts.filter((each) => each.publication_id !== Number(confirmed[1]));
+      return json({ publication_id: Number(confirmed[1]) });
+    }
+    const id = Number(/^\/api\/decisions\/(\d+)\/answer$/.exec(url)?.[1]);
+    const sent = JSON.parse(String(init?.body)) as { answer: Decision["answer"] };
+    const index = this.decisions.findIndex((each) => each.id === id);
+    const answered = { ...this.decisions[index]!, ...sent, answered_via: "ui" as const };
+    this.decisions[index] = answered;
+    return json({ decision: answered, recorded: true });
+  }
 }
 
 export class FakeStream implements EventStream {
@@ -180,4 +219,27 @@ export const usage = (changes: Partial<Usage> = {}): Usage => ({
   elevenlabs: { used: 0, limit: 1000, left: 1000 },
   disk: { free_bytes: 5 * 1024 ** 3, total_bytes: 100 * 1024 ** 3 },
   ...changes,
+});
+
+export const decision = (changes: Partial<Decision> = {}): Decision => ({
+  id: 1,
+  kind: "approval",
+  subject: "fox-p: vision",
+  reason: "The vision of 3 episodes is ready.",
+  material: "serials/fox-p/vision.md",
+  serial_id: 1,
+  episode_id: null,
+  created_at: "2030-01-01T10:00:00Z",
+  answer: null,
+  instructions: null,
+  answered_via: null,
+  ...changes,
+});
+
+export const listing = (
+  ...files: [path: string, contentType: string | null][]
+): MaterialListing => ({
+  state: "found",
+  files: files.map(([path, content_type]) => ({ path, size: 7, content_type })),
+  truncated: false,
 });

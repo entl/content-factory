@@ -82,18 +82,21 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `src/content_factory/api/`: the local API and the `serve` command, described in
   [docs/api.md](docs/api.md). `app.py`, `routes.py`, `middleware.py`, `site.py`
   (the built web UI beside the API) and `server.py` are the web layer; the rest
-  knows nothing of the web framework. `web_build.py` finds the UI's files.
+  knows nothing of the web framework. `file_rules.py` says which files may be
+  shown, for `media.py` (an episode's) and `material_library.py` (a decision's).
+  `publications.py` lists and confirms drafts. `web_build.py` finds the UI's files.
   `command.py` wires the command and names the worker to run (`WORKER_COMMAND`,
   none yet). Tests replace it from `tests/serve_fake.py`.
 - `src/content_factory/serials.py`: paused episodes, open serials and the only
   way production code starts a serial.
 - `web/`: the web UI, described in [docs/api.md](docs/api.md#web-ui). `src/` has
   `factory/` (the API's shapes, labels and what the pages need from outside),
-  `adapters/` (HTTP and the tab's storage), `live/` (the event stream and reading
-  again), `ui/` (shared parts), `board/`, `inbox/`, `usage/`, `routes.tsx` (the
-  one list of pages) and `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the dev
-  server's request check and proxy, `test/` the tests of the app. The build goes
-  to `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
+  `adapters/` (HTTP and the tab's storage), `live/` (the event stream and
+  reading again), `ui/` (shared parts), `owner/` (asking for the owner secret),
+  `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the one list of
+  pages) and `styles/tokens.css` (colours, spacing, type sizes). `dev/` is the
+  dev server's request check and proxy, `test/` the tests of the app. The build
+  goes to `web/dist/`. `package.json`, `vite.config.ts`, `eslint.config.js` and
   `tsconfig.json` are in the root.
 - `tests/`: the pytest tests.
 - `scripts/`: development helpers for lint, format, type check and tests.

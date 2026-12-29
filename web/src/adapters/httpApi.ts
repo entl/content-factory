@@ -1,7 +1,22 @@
 /** The API over HTTP, on the page's own origin. */
 
-import type { Board, IdeaStatus, InboxIdea } from "../factory/model";
-import type { AddResult, FactoryApi } from "../factory/ports";
+import type {
+  AnswerResult,
+  Board,
+  Decision,
+  Draft,
+  IdeaStatus,
+  InboxIdea,
+  MaterialListing,
+  Verdict,
+} from "../factory/model";
+import type {
+  AddResult,
+  AnswerOutcome,
+  ConfirmOutcome,
+  FactoryApi,
+  WriteFailure,
+} from "../factory/ports";
 import type { Usage } from "../factory/usage";
 
 // What a header may carry: printable Latin-1.
@@ -26,38 +41,111 @@ export class HttpApi implements FactoryApi {
     return this.#read<Usage>("/api/usage");
   }
 
+  decisions(): Promise<Decision[]> {
+    return this.#read<Decision[]>("/api/decisions");
+  }
+
+  decision(id: number): Promise<Decision> {
+    return this.#read<Decision>(`/api/decisions/${id}`);
+  }
+
+  material(decisionId: number): Promise<MaterialListing> {
+    return this.#read<MaterialListing>(`/api/decisions/${decisionId}/material`);
+  }
+
+  materialUrl(decisionId: number, path: string): string {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    return `/api/decisions/${decisionId}/material/${encoded}`;
+  }
+
+  async materialText(decisionId: number, path: string): Promise<string> {
+    return (await this.#get(this.materialUrl(decisionId, path))).text();
+  }
+
+  unconfirmedDrafts(): Promise<Draft[]> {
+    return this.#read<Draft[]>("/api/publications/unconfirmed");
+  }
+
   async addIdea(text: string, secret: string): Promise<AddResult> {
+    const response = await this.#post("/api/inbox", { text }, secret);
+    return "kind" in response ? response : addResultOf(response);
+  }
+
+  async answer(
+    decisionId: number,
+    verdict: Verdict,
+    instructions: string | null,
+    secret: string,
+  ): Promise<AnswerOutcome> {
+    const body = instructions === null ? { answer: verdict } : { answer: verdict, instructions };
+    const response = await this.#post(`/api/decisions/${decisionId}/answer`, body, secret);
+    if ("kind" in response) return response;
+    if (!response.ok) return failureOf(response);
+    const result = (await response.json().catch(() => null)) as AnswerResult | null;
+    return result === null
+      ? { kind: "failed", detail: "the answer of the server cannot be read" }
+      : { kind: "answered", result };
+  }
+
+  async confirmDraft(publicationId: number, secret: string): Promise<ConfirmOutcome> {
+    const path = `/api/publications/${publicationId}/confirm`;
+    const response = await this.#post(path, null, secret);
+    if ("kind" in response) return response;
+    return response.ok ? { kind: "confirmed" } : failureOf(response);
+  }
+
+  /** The response, or why there is none to look at. */
+  async #post(path: string, body: unknown, secret: string): Promise<Response | WriteFailure> {
     // `fetch` would fail on it just as it does without a connection.
     if (!SENDABLE.test(secret)) return { kind: "unusable_secret" };
+    const authorization = { Authorization: `Bearer ${secret}` };
     let response: Response;
     try {
-      response = await this.#fetch("/api/inbox", {
+      response = await this.#fetch(path, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-        body: JSON.stringify({ text }),
+        headers:
+          body === null
+            ? authorization
+            : { "Content-Type": "application/json", ...authorization },
+        body: body === null ? null : JSON.stringify(body),
       });
     } catch {
       return { kind: "unreachable" };
     }
-    return resultOf(response);
+    if (response.status === 401) return { kind: "wrong_secret" };
+    if (response.status === 403) return { kind: "refused" };
+    return response;
   }
 
   async #read<T>(path: string): Promise<T> {
+    return (await (await this.#get(path)).json()) as T;
+  }
+
+  async #get(path: string): Promise<Response> {
     const response = await this.#fetch(path);
     if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-    return (await response.json()) as T;
+    return response;
   }
 }
 
-async function resultOf(response: Response): Promise<AddResult> {
+interface ResponseBody {
+  detail?: string;
+  status?: IdeaStatus;
+}
+
+async function bodyOf(response: Response): Promise<ResponseBody> {
+  return (await response.json().catch(() => ({}))) as ResponseBody;
+}
+
+async function failureOf(response: Response): Promise<WriteFailure> {
+  const { detail } = await bodyOf(response);
+  return { kind: "failed", detail: detail ?? `error ${response.status}` };
+}
+
+async function addResultOf(response: Response): Promise<AddResult> {
   if (response.status === 201) return { kind: "added" };
-  if (response.status === 401) return { kind: "wrong_secret" };
-  if (response.status === 403) return { kind: "refused" };
   if (response.status === 409) return { kind: "conflict" };
-  const body = (await response.json().catch(() => ({}))) as {
-    detail?: string;
-    status?: IdeaStatus;
-  };
+  const body = await bodyOf(response);
   if (response.status === 200 && body.status) return { kind: "known", status: body.status };
   const detail = body.detail ?? `error ${response.status}`;
   return { kind: response.status === 422 ? "invalid" : "failed", detail };

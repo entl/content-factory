@@ -1,25 +1,30 @@
 """The pipeline worker on the fakes, as `serve` would run the real one.
 
-`python fake_worker.py <folder>`. While `<folder>/hang` exists, the vision step
-starts a program that does not end and waits for it, as a role's run would.
-While `<folder>/plan-limit` exists, every agent step reaches the plan limit: it
-waits `PLAN_LIMIT_SECONDS` and is tried again.
+`python fake_worker.py <folder>`, with `<folder>/data` as its `DATA_DIR`. While
+`<folder>/hang` exists, the vision step starts a program that does not end and
+waits for it, as a role's run would. While `<folder>/escalate` exists, the safety
+check fails, which asks the owner about the idea's text. While
+`<folder>/plan-limit` exists, every agent step reaches the plan limit: it waits
+`PLAN_LIMIT_SECONDS` and is tried again. The worker writes the records that real
+runs write: a line in `agent-runs.jsonl` for each agent step, and a ledger entry
+for each voice it buys.
 
-The worker writes the records that real runs write: a line in `agent-runs.jsonl`
-for each agent step, and a ledger entry for each voice it buys. To see them on
-the web UI's Usage page, after `npm run build`, with a migrated database in
-`DATABASE_URL` and `<folder>` outside the repository:
+To try it behind the API, with a migrated database and the web UI built, use a
+new folder outside the repository and set in the environment `DATA_DIR` to
+`<folder>/data` (as an absolute path), `DATABASE_URL`, `API_OWNER_SECRET` and,
+for the Usage page, `ELEVENLABS_MONTHLY_CREDITS` to a made-up number. Then, from
+the repository:
 
-1. Set `DATA_DIR` to `<folder>/data`, the folder this worker writes to,
-   `API_OWNER_SECRET`, and `ELEVENLABS_MONTHLY_CREDITS` to a made-up number.
-2. `python tests/serve_fake.py <port> tests/fake_worker.py <folder>`
-3. Open `http://127.0.0.1:<port>/usage`, which shows the disk space at once, and
-   add an idea on `/inbox` in a second tab. Runs appear.
-4. The voice is bought once the vision is approved. `GET /api/decisions` gives
-   its ID; `POST /api/decisions/<id>/answer` with `{"answer": "approve"}` and
-   `Authorization: Bearer <API_OWNER_SECRET>` approves it. Credits appear.
-5. For a plan wait, create `<folder>/plan-limit` before step 3 or 4, and delete
-   it to let the pipeline go on.
+    uv run python tests/serve_fake.py <port> tests/fake_worker.py <folder>
+
+A new idea waits while a serial is in production, so to see the escalation make
+`<folder>/escalate` before adding the first idea: answering it with approve then
+leads to the vision's approval.
+
+`/usage` shows the disk space at once, and the agent runs once an idea is added
+on `/inbox` in a second tab. The voice is bought, and credits appear, once the
+vision is approved on `/decisions`. For a plan wait, make `<folder>/plan-limit`
+before adding the idea or approving, and delete it to let the pipeline go on.
 """
 
 import json
@@ -38,6 +43,7 @@ from content_factory import process_tree
 from content_factory.agent_run import RECORDS_FILE
 from content_factory.elevenlabs import BOUGHT
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger
+from content_factory.pipeline.ports import SafetyResult
 from content_factory.pipeline.worker import work
 from content_factory.production.ports import PlanReached
 from content_factory.settings import DATABASE_URL, load_settings
@@ -107,6 +113,9 @@ def main(folder: Path) -> None:
             _record_run(factory.data_dir, role, "success")
         if event == "sent:voice":
             _record_purchase(factory.data_dir, episode)
+        if event == "start:safety" and (folder / "escalate").exists():
+            refusal = SafetyResult(False, "The fake safety check found a problem.")
+            factory.world.answers["safety"] = [refusal]
         if event == "start:vision" and (folder / "hang").exists():
             process_tree.run(
                 [sys.executable, "-c", _STEP],
