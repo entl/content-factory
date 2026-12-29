@@ -4,27 +4,13 @@ import logging
 import threading
 from collections.abc import Callable
 from datetime import datetime
-from types import TracebackType
-from typing import Protocol, Self
 
+from content_factory.background import BackgroundLoop, Check, Stopped
 from content_factory.backup import rules
 from content_factory.backup.backup_folder import Busy
 from content_factory.backup.notices import Notices, Problem
 
-CHECK_SECONDS = 60
-# Longer waits are a hanging drive or notice, which must not keep `serve` open.
-_STOP_SECONDS = 5
 _log = logging.getLogger(__name__)
-
-
-class Stopped(Exception):
-    """`serve` is ending, in the middle of a backup."""
-
-
-class Check(Protocol):
-    def run(self) -> None:
-        """Do what is due now."""
-        ...
 
 
 class ScheduledBackups:
@@ -84,35 +70,6 @@ class NoBackupFolder:
         self._notices.report(Problem.NOT_SET, None)
 
 
-class DailyBackup:
-    """Checks from entering its block until it is left."""
-
+class DailyBackup(BackgroundLoop):
     def __init__(self, check: Check, stop: threading.Event) -> None:
-        """Setting `stop` must make a running check raise `Stopped`."""
-        self._check = check
-        self._stop = stop
-        self._thread = threading.Thread(target=self._repeat, daemon=True)
-
-    def __enter__(self) -> Self:
-        self._thread.start()
-        return self
-
-    def __exit__(
-        self,
-        kind: type[BaseException] | None,
-        error: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        self._stop.set()
-        self._thread.join(_STOP_SECONDS)
-
-    def _repeat(self) -> None:
-        while not self._stop.is_set():
-            try:
-                self._check.run()
-            except Stopped:
-                return
-            # The thread must live on to try again.
-            except Exception as error:  # noqa: BLE001
-                _log.warning("the backup check failed: %s", type(error).__name__)
-            self._stop.wait(CHECK_SECONDS)
+        super().__init__(check, stop, "backup")

@@ -9,12 +9,12 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
+from content_factory.background import checkpoint_of
 from content_factory.backup.backup_folder import BackupFolder, Busy
 from content_factory.backup.daily import (
     DailyBackup,
     NoBackupFolder,
     ScheduledBackups,
-    Stopped,
 )
 from content_factory.backup.data_folder import DataFolder
 from content_factory.backup.notice_adapters import (
@@ -173,11 +173,7 @@ def daily_backup(data_dir: Path, database_url: Secret) -> DailyBackup:
     if not is_set(BACKUP_DIR):
         return DailyBackup(NoBackupFolder(notices), stop)
 
-    def checkpoint() -> None:
-        if stop.is_set():
-            raise Stopped
-
-    folder = BackupFolder(load_settings(BACKUP_DIR)[BACKUP_DIR], checkpoint)
+    folder = BackupFolder(load_settings(BACKUP_DIR)[BACKUP_DIR], checkpoint_of(stop))
     taker = BackupTaker(
         folder, _data_folder(data_dir), PostgresDatabase(database_url), _now
     )

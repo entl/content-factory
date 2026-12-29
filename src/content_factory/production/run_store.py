@@ -6,8 +6,9 @@ from contextlib import contextmanager
 from dataclasses import asdict
 
 from content_factory.files import write_atomically
-from content_factory.locking import Locked, file_lock
+from content_factory.locking import Locked
 from content_factory.production.episode import EpisodePaths
+from content_factory.production.serial_lock import serial_lock
 from content_factory.production.state import (
     CheckRecord,
     Outcome,
@@ -27,11 +28,8 @@ class RunRefused(Exception):
 @contextmanager
 def run_lock(paths: EpisodePaths) -> Iterator[None]:
     """Be the only process that works on this run."""
-    serials = paths.serial.parent
-    serials.mkdir(parents=True, exist_ok=True)
-    # Beside the serial folder, so that a refused run leaves that untouched.
     try:
-        with file_lock(serials / f".{paths.slug}.lock"):
+        with serial_lock(paths):
             yield
     except Locked:
         raise RunRefused(
