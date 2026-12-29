@@ -185,7 +185,7 @@ From a fresh checkout, on Windows (PowerShell) or Linux:
    open a new terminal. Linux: your distribution's package, for example
    `sudo apt install ffmpeg`.
 3. `uv sync` (installs Python 3.12 if needed, and all dependencies)
-4. Install Node, 22.22 or a later 22, 24.15 or a later 24, or 26 and up (see
+4. Install Node, 22.22.2 or a later 22, 24.15 or a later 24, or 26 and up (see
    `engines` in `package.json`), with npm. Then `npm ci`.
 5. `cp .env.example .env`
 6. In `.env`, set `DATA_DIR` to an absolute path outside the repository. Leave
