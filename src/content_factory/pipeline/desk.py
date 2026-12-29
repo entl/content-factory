@@ -70,7 +70,7 @@ class Desk:
 def _idea_and_serial(store: Store, position: Position) -> tuple[Idea, Serial | None]:
     idea = store.ideas.get(position.idea_id)
     assert idea is not None
-    serial = store.serials.get(idea.serial_id) if idea.serial_id else None
+    serial = store.serials.get_by_id(idea.serial_id) if idea.serial_id else None
     return idea, serial
 
 

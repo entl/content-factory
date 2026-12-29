@@ -391,7 +391,7 @@ class Factory:
             assert idea is not None
             if idea.serial_id is None:
                 return idea.status, None, []
-            serial = store.serials.get(idea.serial_id)
+            serial = store.serials.get_by_id(idea.serial_id)
             assert serial is not None
             episodes = store.episodes.list_for_serial(serial.id)
         return idea.status, serial.status, [episode.status for episode in episodes]

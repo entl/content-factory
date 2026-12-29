@@ -109,7 +109,7 @@ class StepExecutor:
         with self._open_store() as store:
             idea = store.ideas.get(position.idea_id)
             assert idea is not None
-            serial = store.serials.get(idea.serial_id) if idea.serial_id else None
+            serial = store.serials.get_by_id(idea.serial_id) if idea.serial_id else None
             episode = None
             if serial is not None and step not in _VISION_STAGE:
                 episode = store.episodes.get(serial.id, position.episode)

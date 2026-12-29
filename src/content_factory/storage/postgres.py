@@ -169,11 +169,6 @@ class _Serials(_Table):
         # Released by the database at commit or rollback.
         self._run("SELECT pg_advisory_xact_lock(%(key)s)", {"key": _SERIAL_STARTS_LOCK})
 
-    def get(self, serial_id: int) -> Serial | None:
-        return self._first(
-            Serial, "SELECT * FROM serials WHERE id = %(id)s", {"id": serial_id}
-        )
-
     def get_by_slug(self, slug: str) -> Serial | None:
         return self._first(
             Serial, "SELECT * FROM serials WHERE slug = %(slug)s", {"slug": slug}
