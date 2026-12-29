@@ -3,7 +3,9 @@
 import os
 from pathlib import Path
 
+from content_factory.errors import MaterialError
 from content_factory.files import write_temporary
+from content_factory.material import path_in_data_dir
 from content_factory.pipeline.ports import IdeaConflict
 
 
@@ -20,6 +22,16 @@ class IdeaFiles:
             return (self._data_dir / _name(slug)).read_bytes() == text.encode()
         except FileNotFoundError:
             return False
+
+    def read(self, path: str) -> str | None:
+        """The text of the idea saved at `path`, or None when the file is gone."""
+        try:
+            resolved = path_in_data_dir(path, self._data_dir)
+            return (self._data_dir / resolved).read_text(
+                encoding="utf-8", errors="replace"
+            )
+        except (MaterialError, FileNotFoundError):
+            return None
 
     def save(self, slug: str, text: str) -> str:
         name = _name(slug)

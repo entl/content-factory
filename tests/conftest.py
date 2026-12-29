@@ -1,4 +1,5 @@
 import socket
+import sys
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -37,7 +38,17 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
         # Not an Exception, so code that catches network errors cannot hide it.
         pytest.fail("a test tried to use the network")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
+    connect = socket.socket.connect
+    # On Windows `socketpair`, which every asyncio loop needs, is made of a
+    # loopback connection; only that one is let through.
+    pair = getattr(socket.socketpair, "__code__", None)
+
+    def refuse_connect(sock: socket.socket, address: object) -> None:
+        if sys._getframe(1).f_code is not pair:
+            refuse()
+        connect(sock, address)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
 
