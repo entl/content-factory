@@ -151,6 +151,9 @@ class Casting(Protocol):
         ...
 
 
+MAX_CAPTION_LENGTH = 2000  # of post.md; the publisher refuses a longer one
+
+
 class UnknownDraft(Exception):
     """A draft that may or may not have been sent. The message says why.
 

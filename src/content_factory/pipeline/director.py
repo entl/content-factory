@@ -6,6 +6,7 @@ from content_factory.pipeline.ports import (
     AgentFactory,
     EpisodeBrief,
     ScriptReview,
+    VideoReview,
     Vision,
     VisionBrief,
 )
@@ -16,10 +17,20 @@ from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import InvalidAgentResult, StepFailed
 from content_factory.production.roles import DIRECTOR
 from content_factory.production.schema import object_schema
+from content_factory.video_check import SAMPLE_POINTS
 
 _SCRIPT_REVIEW = object_schema(
     decision={"enum": ["approve", "revise", "doubt"]}, feedback={"type": "string"}
 )
+_VIDEO_REVIEW = {
+    **object_schema(
+        decision={"enum": ["approve", "fix", "doubt"]},
+        notes={"type": "string"},
+        redo={"enum": ["sfx", "animation", "post_production"]},
+    ),
+    # Only a fix has something to redo.
+    "required": ["decision", "notes"],
+}
 
 
 class AvailableDesigns(Protocol):
@@ -27,7 +38,7 @@ class AvailableDesigns(Protocol):
 
 
 class RoleDirector:
-    """It writes visions and reviews scripts; it reviews no video yet."""
+    """It writes visions and reviews scripts and finished videos."""
 
     def __init__(self, agents: AgentFactory, designs: AvailableDesigns) -> None:
         self._agents = agents
@@ -59,6 +70,22 @@ class RoleDirector:
         if verdict != "approve" and not feedback.strip():
             raise InvalidAgentResult(f"the director answered {verdict}, not why")
         return ScriptReview(verdict, feedback)
+
+    def review_video(self, brief: EpisodeBrief) -> VideoReview:
+        paths = brief.paths
+        required_text(paths.policy, paths.data_dir)
+        agent = self._agents(working_folder=paths.episode, run_id=paths.slug)
+        result = agent.run(DIRECTOR, _video_review_task(brief), _VIDEO_REVIEW)
+        verdict, notes = result["decision"], result["notes"]
+        if verdict == "approve":
+            return VideoReview(verdict, notes)
+        if not notes.strip():
+            raise InvalidAgentResult(f"the director answered {verdict}, not why")
+        if verdict == "doubt":
+            return VideoReview(verdict, notes)
+        if "redo" not in result:
+            raise InvalidAgentResult("the director answered fix, not what to redo")
+        return VideoReview(verdict, notes, result["redo"])
 
     def _available(self) -> tuple[Design, ...]:
         survey = self._designs.survey()
@@ -128,4 +155,50 @@ def _review_task(brief: EpisodeBrief) -> str:
     ]
     if brief.feedback:
         lines += ["", "Feedback this round was meant to address:", brief.feedback]
+    return "\n".join(lines) + "\n"
+
+
+def _video_review_task(brief: EpisodeBrief) -> str:
+    paths = brief.paths
+    points = ", ".join(f"{point:.0%}" for point in SAMPLE_POINTS)
+    lines = [
+        f"Review the final video of episode {paths.episode_id} of this serial.",
+        "",
+        f"Script, with the shot table: {paths.script}",
+        f"Sample frames folder: {paths.check_folder / 'frames'}",
+        (
+            "The frames are named shot-NN-K.jpg: NN is the shot's number in order, "
+            f"and K, from 1 to {len(SAMPLE_POINTS)}, is the frame at {points} of "
+            "the shot."
+        ),
+        f"Video: {paths.video}",
+        f"Automatic check report: {paths.check_folder / 'report.json'}",
+        f"Post package: {paths.post}",
+        f"Design instructions: {brief.design.instructions}",
+        f"Content policy: {paths.policy}",
+        "",
+        (
+            "Compare the frames with the shot table. Apply the content policy to the "
+            "video and to post.md."
+        ),
+        "Change no files.",
+        "",
+        "Answer one of:",
+        "- approve when the video is ready.",
+        (
+            "- fix, with notes that say what to change and why, and in redo the one "
+            "step to redo: sfx, animation or post_production. Post-production "
+            "always runs again after sfx or animation is redone."
+        ),
+        (
+            "- doubt, with notes, when no redo can repair the fault, such as a wrong "
+            "voice, or when the owner should judge."
+        ),
+    ]
+    if brief.feedback:
+        lines += [
+            "",
+            "Feedback of the round before. Check whether it has been met:",
+            brief.feedback,
+        ]
     return "\n".join(lines) + "\n"

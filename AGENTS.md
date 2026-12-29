@@ -35,12 +35,13 @@ A Python 3.12 project managed with `uv`. The product is specified in
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
   needs from outside; no command runs it yet. The real safety checker
   (`safety_checker.py`), the director's vision and script review
-  (`director.py`), the script writer (`script_writer.py`), the sound producer
-  (`sound_producer.py`) and the animator (`animator.py`) exist, as do the voice
-  service (`voice_service.py`) and the sound service (`episode_sounds.py`, with
-  `sfx_planner.py`, `sfx_plan.py`, `sound_library.py` and `free_sounds.py`), but
-  no command wires them; the post-producer and the director's video review have
-  no real implementation. `script_checks.py` checks a script before the director does. `casting.py` and
+  (`director.py`, which also reviews the final video), the script writer
+  (`script_writer.py`), the sound producer (`sound_producer.py`), the animator
+  (`animator.py`) and the post-producer (`post_producer.py`) exist, as do the
+  voice service (`voice_service.py`) and the sound service (`episode_sounds.py`,
+  with `sfx_planner.py`, `sfx_plan.py`, `sound_library.py` and
+  `free_sounds.py`), but no command wires them. `script_checks.py` checks a
+  script before the director does. `casting.py` and
   `voice_list.py` hold the voice list and each serial's voices, and `delivery.py`
   what a retake may change.
   `intake.py` takes in ideas, submitted or found as files
