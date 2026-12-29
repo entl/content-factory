@@ -87,6 +87,10 @@ class EpisodeRepository(Protocol):
         """In number order."""
         ...
 
+    def list_all(self) -> list[Episode]:
+        """By serial, then in number order."""
+        ...
+
     def change_status(self, episode_id: int, status: EpisodeStatus) -> Episode: ...
 
 
@@ -116,6 +120,8 @@ class StepRunRepository(Protocol):
     def list_for_serial(self, serial_id: int) -> list[StepRun]: ...
 
     def list_for_episode(self, episode_id: int) -> list[StepRun]: ...
+
+    def list_all(self) -> list[StepRun]: ...
 
     def list_unfinished(self) -> list[StepRun]:
         """Every run that is running or waiting."""
@@ -167,6 +173,10 @@ class UsageRepository(Protocol):
         """All channels, current UTC month, the estimate where there are no credits."""
         ...
 
+    def list_month(self) -> list[Usage]:
+        """All channels, current UTC month, newest first."""
+        ...
+
 
 class PublicationRepository(Protocol):
     def record_draft(self, publication: NewPublication) -> Publication: ...
@@ -200,6 +210,12 @@ class TelegramMessageRepository(Protocol):
     def mark_settled(self, telegram_message_id: int) -> None: ...
 
 
+class ChangeRepository(Protocol):
+    def fingerprint(self) -> str:
+        """Differs after every committed change to what the API shows."""
+        ...
+
+
 class Store(Protocol):
     @property
     def serials(self) -> SerialRepository: ...
@@ -227,6 +243,9 @@ class Store(Protocol):
 
     @property
     def telegram_messages(self) -> TelegramMessageRepository: ...
+
+    @property
+    def changes(self) -> ChangeRepository: ...
 
 
 # Each call gives a store of its own, which commits when its block ends.

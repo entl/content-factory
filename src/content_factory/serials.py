@@ -4,7 +4,7 @@ See docs/spec.md section 6. No pause is stored: it is worked out from the open
 escalations each time, so answering one is enough to resume.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from content_factory.errors import SerialLimitError
@@ -36,17 +36,9 @@ class Serials:
         """In number order."""
         with self._open_store() as store:
             # Before the episodes, so that every escalated one is among them.
-            escalations = _open_escalations(store, serial_id)
+            decisions = store.decisions.list_open_for_serial(serial_id)
             episodes = store.episodes.list_for_serial(serial_id)
-        if not escalations:
-            return []
-        numbers = {episode.id: episode.number for episode in episodes}
-        first_paused = min(
-            # An escalation on the whole serial starts before every episode.
-            0 if each.episode_id is None else numbers[each.episode_id]
-            for each in escalations
-        )
-        return [episode for episode in episodes if episode.number >= first_paused]
+        return paused_among(episodes, decisions)
 
     def open_serials(self) -> list[OpenSerial]:
         """Oldest first. Work goes to the first one that is not paused."""
@@ -95,17 +87,32 @@ def _refusal(opened: list[OpenSerial]) -> str | None:
     return None
 
 
-def _open_escalations(store: Store, serial_id: int) -> list[Decision]:
-    return [
-        decision
-        for decision in store.decisions.list_open_for_serial(serial_id)
-        if decision.kind == "escalation"
-    ]
+def paused_among(
+    episodes: Sequence[Episode], open_decisions: Sequence[Decision]
+) -> list[Episode]:
+    """The paused ones of a serial's episodes, given its open decisions."""
+    escalations = _escalations(open_decisions)
+    if not escalations:
+        return []
+    numbers = {episode.id: episode.number for episode in episodes}
+    first_paused = min(
+        # An escalation on the whole serial starts before every episode.
+        0 if each.episode_id is None else numbers[each.episode_id]
+        for each in escalations
+    )
+    return [episode for episode in episodes if episode.number >= first_paused]
+
+
+def _escalations(decisions: Sequence[Decision]) -> list[Decision]:
+    return [decision for decision in decisions if decision.kind == "escalation"]
 
 
 def _open_serials(store: Store) -> list[OpenSerial]:
     return [
-        OpenSerial(serial, paused=bool(_open_escalations(store, serial.id)))
+        OpenSerial(
+            serial,
+            paused=bool(_escalations(store.decisions.list_open_for_serial(serial.id))),
+        )
         for serial in store.serials.list_all()
         if serial.status in _OPEN_STATUSES
     ]
