@@ -1,0 +1,117 @@
+import { useRef, useState } from "react";
+import { rejectConsequence } from "../factory/labels";
+import type { AnswerResult, Decision, Verdict } from "../factory/model";
+import type { WriteFailure } from "../factory/ports";
+import { useServices } from "../live/services";
+import { failureMessage } from "../owner/failureMessage";
+import type { SecretEntry } from "../owner/useSecretEntry";
+
+const MAX_COMMENT = 4000; // as the API has it
+
+interface Props {
+  decision: Decision;
+  secret: SecretEntry;
+  onAnswered: (result: AnswerResult) => void;
+}
+
+export function AnswerForm({ decision, secret, onAnswered }: Props) {
+  const { api } = useServices();
+  const [comment, setComment] = useState("");
+  const [blank, setBlank] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // State changes too late to stop a second click in the same moment.
+  const inFlight = useRef(false);
+  const commentField = useRef<HTMLTextAreaElement>(null);
+  const { id, subject } = decision;
+  const ids = {
+    comment: `comment-${id}`,
+    hint: `comment-hint-${id}`,
+    blank: `comment-blank-${id}`,
+    reject: `reject-${id}`,
+  };
+
+  async function send(verdict: Verdict) {
+    if (inFlight.current) return;
+    const instructions = verdict === "request_changes" ? comment.trim() : null;
+    setBlank(instructions === "");
+    setProblem(null);
+    if (instructions === "") {
+      commentField.current?.focus();
+      return;
+    }
+    const taken = secret.take();
+    if (taken === null) {
+      setProblem("Enter the owner secret first.");
+      secret.focus();
+      return;
+    }
+    inFlight.current = true;
+    setSending(true);
+    const outcome = await api.answer(id, verdict, instructions, taken);
+    inFlight.current = false;
+    setSending(false);
+    secret.judge(outcome);
+    if (outcome.kind === "answered") onAnswered(outcome.result);
+    else setProblem(problemOf(outcome));
+  }
+
+  const button = (verdict: Verdict, label: string, describedBy?: string) => (
+    // Not `disabled`, which would drop the focus.
+    <button
+      type="button"
+      className={verdict === "approve" ? undefined : "secondary"}
+      aria-label={`${label}: ${subject}`}
+      aria-describedby={describedBy}
+      aria-disabled={sending}
+      onClick={() => void send(verdict)}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="answer">
+      <label htmlFor={ids.comment}>
+        Comment <span className="visually-hidden">on {subject}</span>
+      </label>
+      <p id={ids.hint} className="muted">
+        Goes with Request changes only.
+      </p>
+      <textarea
+        id={ids.comment}
+        ref={commentField}
+        rows={3}
+        maxLength={MAX_COMMENT}
+        readOnly={sending}
+        aria-invalid={blank}
+        aria-describedby={blank ? `${ids.hint} ${ids.blank}` : ids.hint}
+        value={comment}
+        onChange={(event) => {
+          setComment(event.target.value);
+          setBlank(false);
+        }}
+      />
+      {blank && (
+        <p id={ids.blank} className="notice notice-error" role="alert">
+          Say what to change.
+        </p>
+      )}
+      <div className="actions">
+        {button("approve", "Approve")}
+        {button("reject", "Reject", ids.reject)}
+        {button("request_changes", "Request changes")}
+      </div>
+      <p id={ids.reject} className="muted">
+        {rejectConsequence(decision)}
+      </p>
+      <p role="status">{sending ? "Sending…" : problem}</p>
+    </div>
+  );
+}
+
+function problemOf(failure: WriteFailure): string {
+  return failure.kind === "failed"
+    ? `The answer could not be sent: ${failure.detail}`
+    : failureMessage(failure);
+}
