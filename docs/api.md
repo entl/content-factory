@@ -188,10 +188,10 @@ build made while it runs is picked up.
 - The app's page is sent with `Cache-Control: no-cache`. Everything outside `/api`
   has a Content-Security-Policy that allows only the own origin and no framing.
 
-To add an idea, answer or confirm, type the owner secret into the page. It is kept in the tab's
-`sessionStorage`: it survives a reload, goes when the tab closes, and is sent only
-in the `Authorization` header of writes. A wrong one is forgotten and asked for
-again; "Replace secret" changes it.
+To add an idea, answer or confirm, type the owner secret into the page. It is
+kept in the tab's `sessionStorage`: it survives a reload, goes when the tab
+closes, and is sent only in the `Authorization` header of writes. A wrong one is
+forgotten and asked for again; "Replace secret" changes it.
 
 The rules under [Who may ask](#who-may-ask) cover the app too. So a link to it on
 another site is refused with 403, while a typed address or a bookmark works.
