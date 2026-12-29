@@ -11,6 +11,7 @@ from pathlib import Path
 from content_factory.agent_run import RECORDS_FILE, PlanLimit, Success, run_role
 from content_factory.api.command import DEFAULT_PORT, run_serve
 from content_factory.backup.command import list_backups, run_backup, run_restore
+from content_factory.cleanup.command import preview_cleanup
 from content_factory.data_dir import create_layout
 from content_factory.errors import (
     BackupError,
@@ -176,6 +177,11 @@ def _restore(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cleanup_preview(args: argparse.Namespace) -> int:
+    preview_cleanup()
+    return 0
+
+
 def _import_voice_usage(args: argparse.Namespace) -> int:
     settings = load_settings(DATABASE_URL, DATA_DIR)
     folder = settings[DATA_DIR] / LEDGER_FOLDER
@@ -277,6 +283,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--list", action="store_true", help="only print the good backups"
     )
     restore.set_defaults(run=_restore)
+    preview = commands.add_parser(
+        "cleanup-preview",
+        help="list what the cleanup of published episodes would delete now",
+    )
+    preview.set_defaults(run=_cleanup_preview)
     args = parser.parse_args(argv)
 
     try:

@@ -17,6 +17,7 @@ from content_factory.api.views import WorkerState
 from content_factory.api.web_build import WebBuild
 from content_factory.backup.command import daily_backup, owner_notices
 from content_factory.backup.notice_adapters import LoggedNotices
+from content_factory.cleanup.command import daily_cleanup
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -128,7 +129,10 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
             _say_what_is_spent(checked.limits)
         # Telegram is off with the API alone, so nothing is sent there.
         notices = LoggedNotices() if checked is None else owner_notices()
-        with worker, bot, daily_backup(data_dir, address, notices):
+        # The upkeep of the data folder, which runs with the API alone too.
+        backups = daily_backup(data_dir, address, notices)
+        cleanup = daily_cleanup(data_dir, open_database)
+        with worker, bot, backups, cleanup:
             _announce(
                 port,
                 api_only=checked is None,

@@ -11,6 +11,7 @@ from content_factory import episode_files, ffmpeg
 from content_factory.episode_files import Caption, InputError, Shot, Word
 from content_factory.ffmpeg import MediaError, Picture, Probe, Sound, Stream, Tools
 from content_factory.report import (
+    FRAME_NAME,
     Check,
     Frame,
     Span,
@@ -24,7 +25,6 @@ from content_factory.report import (
 FLAT_SPREAD = 16
 MAX_FROZEN_SECONDS = 2.0
 SAMPLE_POINTS = (0.1, 0.5, 0.9)
-FRAME_NAME = re.compile(r"shot-\d{2,}-[1-3]\.jpg")
 
 EXPECTED = {
     "resolution": "1080x1920",

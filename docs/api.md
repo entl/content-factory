@@ -89,8 +89,14 @@ in the inbox.
 
 While it runs, `serve` also takes the daily backup into `BACKUP_DIR` and tells
 you when that fails or `BACKUP_DIR` is not set; see [backup.md](backup.md). An
-invalid `BACKUP_DIR` stops it at the start. With `--api-only` the backup runs
-too, but its notices go to the log only, as Telegram is off.
+invalid `BACKUP_DIR` stops it at the start.
+
+Next to the daily backup, `serve` deletes the intermediate files of episodes
+published 7 days ago or longer: soon after it starts, then daily. See
+[cleanup.md](cleanup.md).
+
+With `--api-only` the backup and the cleanup run too, as they need no worker and
+spend nothing. The backup's notices then go to the log only, as Telegram is off.
 
 ## Endpoints
 

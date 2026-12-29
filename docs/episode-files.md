@@ -45,6 +45,10 @@ A word is covered when a cue that overlaps it in time (touching counts) contains
 the same word, ignoring case and punctuation. Each occurrence in a cue covers one
 word.
 
+Seven days after an episode is published, the reports and frames in
+`out/check/`, leftover renders in `out/` and render logs in `run/` are deleted.
+The inputs above stay. [cleanup.md](cleanup.md) has the exact list.
+
 ## Output
 
 The command writes only inside `out/check/`. Each run first removes the reports
