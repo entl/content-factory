@@ -11,7 +11,9 @@ every row's id and `xmin` with the last one. Events only go to the client, so
 WebSockets give nothing more. Polling sees what any process wrote, the Telegram
 bot included, and needs no trigger or migration; `LISTEN/NOTIFY` would need both.
 Counts and `updated_at` would miss changes. One poll every 2 seconds is light for
-one person and a local database.
+one person and a local database. The poller also compares the size and
+modification time of `agent-runs.jsonl` and `voice/usage.jsonl`, because real
+runs write their use there and not to the database.
 
 Writes need a secret that the owner keeps in `.env`. The decision service does
 not check who answers, and listening on loopback does not say who asks: any

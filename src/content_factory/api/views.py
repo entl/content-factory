@@ -14,7 +14,6 @@ from content_factory.storage.records import (
     Step,
     StepRun,
     StepStatus,
-    Usage,
 )
 
 
@@ -143,10 +142,3 @@ class InboxIdea(Progress):
     slug: str
     text: str | None  # None: the idea's file is missing
     created_at: datetime
-
-
-@dataclass(frozen=True)
-class MonthlyUsage:
-    month: str  # YYYY-MM, UTC
-    credits: dict[str, int]  # by provider
-    rows: list[Usage]  # newest first

@@ -170,13 +170,18 @@ def test_ctrl_c_stops_everything_and_a_restart_resumes(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("settings")
-def test_as_shipped_no_step_runs(tmp_path: Path) -> None:
+def test_as_shipped_no_step_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("ELEVENLABS_MONTHLY_CREDITS", "ELEVENLABS_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     with served(tmp_path) as shipped:
         assert "The worker is not running steps" in shipped.output()
         shipped.request("POST", "/api/inbox", {"text": "a fox"})
         assert shipped.request("GET", "/api/board")["worker"] == "not_connected"
         (idea,) = shipped.request("GET", "/api/inbox")
         assert idea["text"] == "a fox"
+        assert shipped.request("GET", "/api/usage")["elevenlabs"]["limit"] is None
         assert shipped.interrupt() == 0, shipped.output()
     assert "Traceback" not in shipped.output()
 
@@ -190,6 +195,37 @@ def test_worker_that_ends_and_no_secret(
         wait_until(lambda: "The pipeline worker ended." in running.output())
         assert "API_OWNER_SECRET is not set" in running.output()
         assert running.request("GET", "/api/board")["worker"] == "stopped"
+        assert running.interrupt() == 0, running.output()
+
+
+@pytest.mark.usefixtures("settings")
+def test_usage_of_the_served_factory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real processes, and a real wait for the plan."""
+    monkeypatch.setenv("ELEVENLABS_MONTHLY_CREDITS", "1000")
+    (tmp_path / "plan-limit").touch()
+    with served(tmp_path, str(TESTS / "fake_worker.py"), str(tmp_path)) as running:
+
+        def usage() -> Any:
+            return running.request("GET", "/api/usage")
+
+        running.request("POST", "/api/inbox", {"text": "a fox"})
+        wait_until(lambda: bool(usage()["claude"]["waits"]))
+        shown = usage()
+        assert shown["claude"]["waits"][0]["step"] == "safety_check"
+        assert shown["claude"]["records"]["totals"]["outcomes"] == {"plan_limit": 1}
+        assert shown["disk"]["total_bytes"] > 0
+
+        (tmp_path / "plan-limit").unlink()
+        wait_until(lambda: bool(running.request("GET", "/api/decisions")))
+        assert usage()["claude"]["waits"] == []
+        (decision,) = running.request("GET", "/api/decisions")
+        path = f"/api/decisions/{decision['id']}/answer"
+        running.request("POST", path, {"answer": "approve"})
+        wait_until(lambda: usage()["elevenlabs"]["used"] > 0)
+        assert usage()["elevenlabs"]["limit"] == 1000
+        assert usage()["claude"]["records"]["totals"]["outcomes"]["success"] >= 3
         assert running.interrupt() == 0, running.output()
 
 

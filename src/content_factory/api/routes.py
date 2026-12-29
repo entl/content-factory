@@ -14,11 +14,11 @@ from content_factory.api.material_library import MaterialLibrary, MaterialListin
 from content_factory.api.media import MediaFile, MediaLibrary
 from content_factory.api.publications import OwnerPublications
 from content_factory.api.usage import UsageReader
+from content_factory.api.usage_views import Usage
 from content_factory.api.views import (
     Board,
     EpisodeDetail,
     InboxIdea,
-    MonthlyUsage,
     SerialDetail,
 )
 from content_factory.publish_confirmation import Draft
@@ -98,7 +98,7 @@ def _reads(api: APIRouter, endpoints: Endpoints) -> None:
         return endpoints.board.inbox()
 
     @api.get("/usage")
-    def usage() -> MonthlyUsage:
+    def usage() -> Usage:
         return endpoints.usage.this_month()
 
 

@@ -20,6 +20,7 @@ from content_factory.settings import (
     API_OWNER_SECRET,
     DATA_DIR,
     DATABASE_URL,
+    ELEVENLABS_MONTHLY_CREDITS,
     is_set,
     load_settings,
 )
@@ -44,6 +45,11 @@ def run_serve(port: int) -> None:
     secret = (
         load_settings(API_OWNER_SECRET)[API_OWNER_SECRET]
         if is_set(API_OWNER_SECRET)
+        else None
+    )
+    monthly_credits = (
+        load_settings(ELEVENLABS_MONTHLY_CREDITS)[ELEVENLABS_MONTHLY_CREDITS]
+        if is_set(ELEVENLABS_MONTHLY_CREDITS)
         else None
     )
     data_dir = settings[DATA_DIR]
@@ -71,6 +77,7 @@ def run_serve(port: int) -> None:
             worker_state=worker.state,
             clock=partial(datetime.now, UTC),
             web=web,
+            monthly_credits=monthly_credits,
         )
         try:
             with _interrupted_by(_ALSO_INTERRUPTS), worker:

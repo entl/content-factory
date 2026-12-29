@@ -10,6 +10,7 @@ import type {
   MaterialListing,
   Verdict,
 } from "./model";
+import type { Usage } from "./usage";
 
 /** Why a write did not happen. */
 export type WriteFailure =
@@ -32,6 +33,7 @@ export type ConfirmOutcome = { kind: "confirmed" } | WriteFailure;
 export interface FactoryApi {
   board(): Promise<Board>;
   inbox(): Promise<InboxIdea[]>;
+  usage(): Promise<Usage>;
   /** Says what became of it; never rejects. */
   addIdea(text: string, secret: string): Promise<AddResult>;
   /** The open ones. */

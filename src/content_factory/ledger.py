@@ -147,9 +147,11 @@ class Ledger:
         """Copies of all requests, by ID."""
         return {number: replace(request) for number, request in self._requests.items()}
 
-    def month_credits(self) -> int:
-        """Credits of the requests sent in the current calendar month, UTC."""
-        now = datetime.now(UTC)
+    def month_credits(self, now: datetime | None = None) -> int:
+        """Credits of the requests sent in the calendar month, UTC, of `now`, which
+        is the present when not given.
+        """
+        now = (now or datetime.now(UTC)).astimezone(UTC)
         month = (now.year, now.month)
         total = 0
         for request in self._requests.values():
