@@ -53,6 +53,10 @@ _Avoid_: Marker, trigger
 A render of an Episode's picture alone, without sound, made and checked while its sound effects are not ready.
 _Avoid_: Preview, draft render
 
+**Intermediate file**:
+A file made on the way to an Episode's video, not needed to publish or render it again: a leftover render, a check result or a render log. It is deleted 7 days after publication.
+_Avoid_: Temporary file, which is a half-written file; cache
+
 **Shot**:
 One timed stretch of an Episode's picture, listed in the Script's shot table.
 _Avoid_: Scene, cut

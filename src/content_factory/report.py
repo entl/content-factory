@@ -1,11 +1,15 @@
 """The readable and JSON reports of the video checks."""
 
 import json
+import re
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 Status = Literal["pass", "fail", "not_verified"]
+
+# The name of a sample frame in `out/check/frames/`.
+FRAME_NAME = re.compile(r"shot-\d{2,}-[1-3]\.jpg")
 
 
 @dataclass(frozen=True)

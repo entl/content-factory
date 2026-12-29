@@ -77,6 +77,7 @@ designs/<id>/    DESIGN.md, the kit in kit/ and render.json (how to render)
 sfx/             sound library with source, licence and "elevenlabs" label
 voices.json      the voice list: names, ElevenLabs voice IDs, descriptions
 agent-runs.jsonl one line per agent run attempt
+cleanup.jsonl    what the cleanup after publication deleted
 voice/           saved voice and sound responses and usage.jsonl
 serials/<slug>/
   vision.md
@@ -87,7 +88,7 @@ serials/<slug>/
     run/         saved state, render logs and report of measure-episode
 ```
 
-- Only the final render and its sources are kept. Other renders and intermediate files are deleted 7 days after publication.
+- The final render and its sources are kept. 7 days after publication, leftover renders, check results and render logs are deleted; anything else stays ([cleanup.md](cleanup.md)).
 - Memory, designs, serial text and the database are backed up daily, while `serve` runs ([backup.md](backup.md)).
 - `voice` still records and counts its usage in `voice/usage.jsonl` (see [voice.md](voice.md)). `content-factory import-voice-usage` copies those requests into the database; running it again adds nothing twice.
 
