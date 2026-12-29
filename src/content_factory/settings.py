@@ -43,7 +43,7 @@ class Variable[T]:
     default: T | None = None  # used when missing or blank; None: it is needed
 
 
-def _repository_roots() -> list[Path]:
+def repository_roots() -> list[Path]:
     """The checkout this code runs from and, for a worktree, the main checkout."""
     for root in Path(__file__).resolve().parents:
         dot_git = root / ".git"
@@ -72,7 +72,7 @@ def _data_dir(value: str) -> Path:
     try:
         # Follows `..` and links, so folders are created where the check looked.
         path = path.resolve()
-        inside = any(is_within(path, root) for root in _repository_roots())
+        inside = any(is_within(path, root) for root in repository_roots())
     except (OSError, RuntimeError, ValueError):  # RuntimeError: a symlink loop
         raise ValueError("a path that can be resolved") from None
     if inside:
@@ -91,7 +91,7 @@ def _backup_dir(value: str) -> Path:
         raise ValueError("an absolute path")
     try:
         path = path.resolve()
-        others = _repository_roots()
+        others = repository_roots()
         data_dir = _read_values().get(DATA_DIR.name)
         if data_dir is not None and Path(data_dir).is_absolute():
             others.append(Path(data_dir).resolve())

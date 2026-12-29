@@ -1,5 +1,6 @@
 """The safety checker of the pipeline, as an agent role."""
 
+import tempfile
 from pathlib import Path
 
 from content_factory.pipeline.ports import AgentFactory, IdeaBrief, SafetyResult
@@ -20,9 +21,11 @@ class RoleSafetyChecker:
     def check(self, brief: IdeaBrief) -> SafetyResult:
         policy = required_text(policy_file(self._data_dir), self._data_dir)
         idea = required_text(brief.idea, self._data_dir)
-        agent = self._agents(working_folder=self._data_dir, run_id=brief.idea.stem)
         task = _task(policy, idea, brief.feedback)
-        result = agent.run(SAFETY_CHECKER, task, _RESULT)
+        # Empty: all it needs is in the task, and it can read its whole folder.
+        with tempfile.TemporaryDirectory(prefix="content-factory-safety-") as folder:
+            agent = self._agents(working_folder=Path(folder), run_id=brief.idea.stem)
+            result = agent.run(SAFETY_CHECKER, task, _RESULT)
         if not result["passed"] and not result["reason"].strip():
             raise InvalidAgentResult("the safety checker failed the idea, not why")
         return SafetyResult(result["passed"], result["reason"])

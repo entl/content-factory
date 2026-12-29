@@ -333,6 +333,24 @@ def test_the_safety_checker_is_a_web_role_and_no_other_is(
     assert [role.reads_web for role in ROLES] == [False] * 5
 
 
+@pytest.mark.parametrize("answer", [passed(), {"exit": 1}], ids=["passed", "failed"])
+def test_the_safety_checker_runs_in_an_empty_folder_of_its_own(
+    factory: Factory, stages: Fake, answer: dict[str, Any]
+) -> None:
+    stages.set(answer, visioned())
+    factory.submit()
+
+    factory.run()
+
+    checker = stages.runs()[0]
+    folder = Path(checker["cwd"])
+    assert checker["files"] == []
+    assert not folder.is_relative_to(factory.data_dir.resolve())
+    assert not folder.exists()
+    records = (factory.data_dir / "agent-runs.jsonl").read_text(encoding="utf-8")
+    assert json.loads(records.splitlines()[0])["role"] == "safety-checker"
+
+
 def test_the_checkers_task_keeps_policy_and_idea_apart(
     factory: Factory, stages: Fake
 ) -> None:
