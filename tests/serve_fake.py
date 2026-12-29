@@ -41,7 +41,6 @@ def _let_ctrl_c_through() -> None:
 def _fake_the_services(postiz_url: str) -> None:
     claude = Fake(Path(tempfile.mkdtemp(prefix="fake-claude-")) / "control")
     agent_run.CLAUDE = claude.program
-    https_client.HTTPSConnection = FakeTelegram()  # type: ignore[attr-defined, assignment]
     limits = {
         "ELEVENLABS_MONTHLY_CREDITS",
         "VOICE_MAX_CREDITS_PER_TAKE",
@@ -60,6 +59,8 @@ def main(port: str, *worker: str) -> int:
     _let_ctrl_c_through()
     if web_dir := os.environ.get("FAKE_WEB_DIR"):
         command.WEB_DIR = Path(web_dir)
+    # Also without a worker: nothing here may reach the real Telegram.
+    https_client.HTTPSConnection = FakeTelegram()  # type: ignore[attr-defined, assignment]
     if not worker:
         return cli.main(["serve", "--port", port, "--api-only"])
     command.WORKER_COMMAND = [sys.executable, *worker]

@@ -25,6 +25,7 @@ from content_factory.production.episode import policy_file
 from content_factory.production.ports import StepFailed
 from content_factory.settings import (
     API_OWNER_SECRET,
+    BACKUP_DIR,
     DATA_DIR,
     DATABASE_URL,
     ELEVENLABS_API_KEY,
@@ -129,8 +130,9 @@ def check_startup() -> CheckedSettings:
 
     for variable in _NEEDED:
         findings.passes(partial(read, variable))
-    if is_set(API_OWNER_SECRET):
-        findings.passes(lambda: read(API_OWNER_SECRET))
+    for optional in (API_OWNER_SECRET, BACKUP_DIR):
+        if is_set(optional):
+            findings.passes(partial(read, optional))
 
     def given(*variables: Variable[Any]) -> bool:
         return all(variable.name in values for variable in variables)

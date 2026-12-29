@@ -35,3 +35,7 @@ class StartupRefused(Exception):
     def __init__(self, problems: list[str]) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
+
+
+class BackupError(Exception):
+    """A backup or restore failed. The message is one line with no secret."""

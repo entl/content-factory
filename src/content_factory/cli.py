@@ -10,8 +10,10 @@ from pathlib import Path
 
 from content_factory.agent_run import RECORDS_FILE, PlanLimit, Success, run_role
 from content_factory.api.command import DEFAULT_PORT, run_serve
+from content_factory.backup.command import list_backups, run_backup, run_restore
 from content_factory.data_dir import create_layout
 from content_factory.errors import (
+    BackupError,
     ServeError,
     StartupRefused,
     StorageError,
@@ -161,6 +163,19 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _backup(args: argparse.Namespace) -> int:
+    run_backup()
+    return 0
+
+
+def _restore(args: argparse.Namespace) -> int:
+    if args.list:
+        list_backups()
+    else:
+        run_restore(args.name, overwrite=args.overwrite)
+    return 0
+
+
 def _import_voice_usage(args: argparse.Namespace) -> int:
     settings = load_settings(DATABASE_URL, DATA_DIR)
     folder = settings[DATA_DIR] / LEDGER_FOLDER
@@ -249,6 +264,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="serve the API and web UI only: no steps run and Telegram is off",
     )
     serve.set_defaults(run=_serve)
+    backup = commands.add_parser("backup", help="back up DATA_DIR and the database")
+    backup.set_defaults(run=_backup)
+    restore = commands.add_parser("restore", help="restore a backup")
+    restore.add_argument(
+        "--from", dest="name", metavar="<backup name>", help="default: the newest"
+    )
+    restore.add_argument(
+        "--overwrite", action="store_true", help="replace the data that is there"
+    )
+    restore.add_argument(
+        "--list", action="store_true", help="only print the good backups"
+    )
+    restore.set_defaults(run=_restore)
     args = parser.parse_args(argv)
 
     try:
@@ -258,6 +286,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error: {problem}", file=sys.stderr)
         return 1
     except (
+        BackupError,
         CheckError,
         ImportRefused,
         NotReady,

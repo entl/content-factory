@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_telegram import OWNER, TOKEN
 from ready_line import ready_data_folder
 from test_agent_run import alive
 
@@ -193,6 +194,19 @@ def test_api_only_needs_no_credentials_and_runs_no_step(
     assert "Traceback" not in running.output()
 
 
+def test_api_only_sends_no_backup_notice_to_telegram(
+    database: Secret, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", database.get_secret_value())
+    monkeypatch.setenv("DATA_DIR", str(ready_data_folder(tmp_path / "data")))
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEGRAM_OWNER_ID", str(OWNER))
+    # Without BACKUP_DIR there is a notice to send; only a logged one shows here.
+    with served(tmp_path) as running:
+        wait_until(lambda: "Content factory:" in running.output())
+        assert running.interrupt() == 0, running.output()
+
+
 def stand_in(folder: Path, name: str) -> list[str]:
     return [str(TESTS / "stand_in.py"), str(folder), name]
 
@@ -367,3 +381,27 @@ def test_not_migrated(
     monkeypatch.setenv("DATABASE_URL", empty_database.get_secret_value())
     assert main(["serve", "--api-only"]) == 1
     assert "not migrated" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("whole", [False, True], ids=["api-only", "whole"])
+@pytest.mark.usefixtures("settings")
+def test_takes_a_backup_soon_after_start(
+    whole: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    monkeypatch.setenv("BACKUP_DIR", str(backups))
+    worker = stand_in(tmp_path, "worker") if whole else []
+    with served(tmp_path, *worker) as running:
+        wait_until(lambda: bool(list(backups.glob("*.zip"))))
+        assert running.interrupt() == 0, running.output()
+    assert "Traceback" not in running.output()
+
+
+@pytest.mark.usefixtures("settings")
+def test_refused_backup_folder_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("BACKUP_DIR", "relative")
+    assert main(["serve", "--api-only", "--port", str(free_port())]) == 1
+    assert "BACKUP_DIR must be an absolute path" in capsys.readouterr().err

@@ -14,6 +14,8 @@ from content_factory.api.app import build_app
 from content_factory.api.child_process import ChildProcess
 from content_factory.api.server import HOST, bind, serve
 from content_factory.api.web_build import WebBuild
+from content_factory.backup.command import daily_backup, owner_notices
+from content_factory.backup.notice_adapters import LoggedNotices
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -117,7 +119,9 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
         )
         if checked is not None:
             _say_what_is_spent(checked.limits)
-        with worker, bot:
+        # Telegram is off with the API alone, so nothing is sent there.
+        notices = LoggedNotices() if checked is None else owner_notices()
+        with worker, bot, daily_backup(data_dir, address, notices):
             _announce(
                 port,
                 api_only=checked is None,

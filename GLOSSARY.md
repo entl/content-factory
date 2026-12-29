@@ -134,6 +134,10 @@ _Avoid_: Channel
 
 ### Production
 
+**Good backup**:
+A backup file whose every entry is as its manifest lists it. Only good backups count and are removed when old.
+_Avoid_: Valid backup, snapshot
+
 **Channel**:
 The outlet that Serials are made for. Everything the pipeline records belongs to one.
 _Avoid_: Account, tenant

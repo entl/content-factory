@@ -41,7 +41,7 @@ Before the worker and the bot start, `serve` checks everything they need:
   `ELEVENLABS_MONTHLY_CREDITS`, `VOICE_MAX_CREDITS_PER_TAKE`,
   `SFX_MAX_CREDITS_PER_EPISODE`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_ID`,
   `POSTIZ_URL` and `POSTIZ_API_KEY`, and `PUBLISH_HOUR`,
-  `MAX_UNPUBLISHED_DRAFTS` and `API_OWNER_SECRET` when set;
+  `MAX_UNPUBLISHED_DRAFTS`, `API_OWNER_SECRET` and `BACKUP_DIR` when set;
 - that the data folder exists, is writable and holds `policy/content.md` and a
   usable `voices.json`;
 - that the database can be reached and is migrated;
@@ -84,6 +84,13 @@ uv run content-factory serve --api-only [--port N]
 It starts neither the worker nor the bot, needs only `DATA_DIR` and a migrated
 database, and buys nothing. No steps run and Telegram is off: ideas you add stay
 in the inbox.
+
+### The daily backup
+
+While it runs, `serve` also takes the daily backup into `BACKUP_DIR` and tells
+you when that fails or `BACKUP_DIR` is not set; see [backup.md](backup.md). An
+invalid `BACKUP_DIR` stops it at the start. With `--api-only` the backup runs
+too, but its notices go to the log only, as Telegram is off.
 
 ## Endpoints
 

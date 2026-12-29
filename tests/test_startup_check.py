@@ -143,6 +143,10 @@ BROKEN: dict[str, tuple[Callable[[Line], object], str]] = {
         _read_only_data_folder,
         "DATA_DIR: the data folder cannot be written to",
     ),
+    "backup folder": (
+        lambda line: line.env.setenv("BACKUP_DIR", "relative"),
+        "BACKUP_DIR must be an absolute path",
+    ),
     "content policy": (
         lambda line: (line.data_dir / "policy" / "content.md").unlink(),
         "content policy: DATA_DIR/policy/content.md is missing",

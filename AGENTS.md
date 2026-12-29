@@ -69,10 +69,17 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   picture-only silent check, with `ffmpeg.py`, `episode_files.py` and
   `report.py`. The episode files it reads and writes are described in
   `docs/episode-files.md`.
+- `src/content_factory/backup/`: the `backup` and `restore` commands and the
+  daily backup of `serve`, described in [docs/backup.md](docs/backup.md).
+  `rules.py` is pure; `take.py`, `restore.py`, `daily.py` and `notices.py` run
+  them; `database.py` is what they need from the database; `backup_folder.py`,
+  `archive.py`, `data_folder.py` and `notice_adapters.py` touch disk and
+  Telegram; `command.py` wires them.
 - `src/content_factory/storage/`: pipeline state in Postgres. `records.py` (what
   goes in and out), `repositories.py` (the interfaces), `postgres.py` (the
-  store, the only way to reach the database), `migrator.py` and `migrations/`.
-  `usage_import.py` copies the voice ledger into it.
+  store, the only way to read and change the factory's state), `database_copy.py`
+  (copies the whole database out and in for backups), `migrator.py` and
+  `migrations/`. `usage_import.py` copies the voice ledger into it.
 - `src/content_factory/decisions.py`: opens, answers and repeats decisions, and
   tells the notifiers. `notifiers.py` is their interface and `material.py`
   checks the path a decision is about.
@@ -262,6 +269,8 @@ setting) marks itself `@pytest.mark.own_database` and gets a new one.
 | Run the factory: the API, the web UI, the pipeline worker and the Telegram bot, until Ctrl+C ([docs/api.md](docs/api.md); uses the Claude plan and spends ElevenLabs credits) | `uv run content-factory serve [--port N]` |
 | Serve the API and web UI only: no steps, no Telegram | `uv run content-factory serve --api-only [--port N]` |
 | Run the pipeline alone, as `serve` does in a child process (spends like `serve`) | `uv run content-factory pipeline-worker` |
+| Back up `DATA_DIR` and the database ([docs/backup.md](docs/backup.md)) | `uv run content-factory backup` |
+| Restore a backup, or list them | `uv run content-factory restore [--from <name>] [--overwrite]`, `restore --list` |
 | Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |

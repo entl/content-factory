@@ -69,13 +69,13 @@ _Connection = psycopg.Connection[Any]
 _Params = Mapping[str, object]
 
 
-def _storage_error(error: psycopg.Error) -> StorageError:
+def storage_error(error: psycopg.Error) -> StorageError:
     # Only the server's one-line summary: libpq's own messages name the address.
     summary = error.diag.message_primary or "the connection was lost"
     return StorageError(f"database error: {summary}")
 
 
-def _connect(address: Secret) -> _Connection:
+def connect(address: Secret) -> _Connection:
     """Connect within `_CONNECT_SECONDS`, whatever the address resolves to.
 
     psycopg's own timeout applies to each resolved address separately, so the
@@ -109,14 +109,14 @@ def _connect(address: Secret) -> _Connection:
 @contextmanager
 def _transaction(address: Secret) -> Iterator[_Connection]:
     """A connection whose work commits on normal exit and rolls back otherwise."""
-    connection = _connect(address)
+    connection = connect(address)
     try:
         connection.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
         connection.execute("SET TIME ZONE 'UTC'")
         with connection.transaction():
             yield connection
     except psycopg.Error as error:
-        raise _storage_error(error) from None
+        raise storage_error(error) from None
     finally:
         connection.close()
 
@@ -137,7 +137,7 @@ class _Table:
             ):
                 return cursor.execute(query, params).fetchall()
         except psycopg.Error as error:
-            raise _storage_error(error) from None
+            raise storage_error(error) from None
 
     def _run(self, query: LiteralString, params: _Params) -> None:
         """A statement whose result nobody reads."""
@@ -145,7 +145,7 @@ class _Table:
             with self._connection.transaction():
                 self._connection.execute(query, params)
         except psycopg.Error as error:
-            raise _storage_error(error) from None
+            raise storage_error(error) from None
 
     def _first[Record](
         self, record: type[Record], query: LiteralString, params: _Params
@@ -780,25 +780,25 @@ def migrate(address: Secret, folder: Path = migrator.MIGRATIONS) -> list[str]:
     migrations = migrator.read_migrations(folder)
     with _transaction(address) as connection:
         applied = migrator.apply(connection, migrations)
-    _set_up_saver(address)
+    set_up_saver(address)
     return applied
 
 
 @contextmanager
 def _saver_connection(address: Secret) -> Iterator[_Connection]:
     """A connection the way the checkpoint saver needs it: no transaction of ours."""
-    connection = _connect(address)
+    connection = connect(address)
     try:
         connection.row_factory = dict_row
         connection.prepare_threshold = 0
         yield connection
     except psycopg.Error as error:
-        raise _storage_error(error) from None
+        raise storage_error(error) from None
     finally:
         connection.close()
 
 
-def _set_up_saver(address: Secret) -> None:
+def set_up_saver(address: Secret) -> None:
     # The saver builds indexes concurrently, which no transaction may surround.
     with _saver_connection(address) as connection:
         # Asked again and again rather than waited for: the index builder waits
