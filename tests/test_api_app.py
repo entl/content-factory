@@ -14,6 +14,7 @@ from test_api_media import link_folder, put
 from test_api_reads_and_writes import IDEA, Api, seeded
 
 from content_factory.api.app import build_app
+from content_factory.api.web_build import WebBuild
 from content_factory.errors import StorageError
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -44,6 +45,7 @@ def web(api: Api, secret: str | None = SECRET, **changes: Any) -> TestClient:
         port=8765,
         worker_state=lambda: api.worker,
         clock=api.factory.clock,
+        web=WebBuild(changes.pop("web_dir", data_dir / "no-web-build")),
     )
     return TestClient(built.app, base_url=BASE)
 
@@ -248,9 +250,11 @@ def test_media(client: TestClient, episode: Path) -> None:
     assert past.headers["x-content-type-options"] == "nosniff"
 
 
-def asked(api: Api, path: str, headers: list[tuple[bytes, bytes]]) -> Any:
+def asked(
+    api: Api, path: str, headers: list[tuple[bytes, bytes]], **changes: Any
+) -> Any:
     """A GET handed to the application as written: a client would tidy `..`."""
-    client = web(api)
+    client = web(api, **changes)
     sent: list[MutableMapping[str, Any]] = []
 
     async def receive() -> dict[str, Any]:
