@@ -1,12 +1,13 @@
 """Asks the owner and acts on the answer."""
 
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from content_factory.decisions import DecisionService
 from content_factory.pipeline import answers, progress
 from content_factory.pipeline.answers import Effect
-from content_factory.pipeline.ports import BibleKeeper, UnusableVision
+from content_factory.pipeline.ports import BibleKeeper, Clock, UnusableVision
 from content_factory.pipeline.position import Node, Position, Question
 from content_factory.production.episode import EpisodePaths
 from content_factory.storage.records import Decision, Idea, NewDecision, Serial
@@ -18,8 +19,13 @@ _RELATIVE = Path()
 
 class Desk:
     def __init__(
-        self, open_store: OpenStore, decisions: DecisionService, bibles: BibleKeeper
+        self,
+        open_store: OpenStore,
+        decisions: DecisionService,
+        bibles: BibleKeeper,
+        clock: Clock,
     ) -> None:
+        self._clock = clock
         self._open_store = open_store
         self._decisions = decisions
         self._bibles = bibles
@@ -75,7 +81,7 @@ class Desk:
                 except UnusableVision as problem:
                     again = answers.apply(position, "request_changes", str(problem))
                     return again.position
-            _carry_out(store, idea, serial, position, answered)
+            _carry_out(store, idea, serial, position, answered, self._clock())
         return answered.position
 
     def _keep_bible(self, serial: Serial, episodes: int) -> None:
@@ -107,6 +113,7 @@ def _carry_out(
     serial: Serial | None,
     position: Position,
     answered: answers.Answered,
+    now: datetime,
 ) -> None:
     """Every effect may be carried out again after a crash."""
     effect = answered.effect
@@ -122,9 +129,10 @@ def _carry_out(
         episode = store.episodes.get(serial.id, position.episode)
         assert episode is not None
         if effect is Effect.RECORD_DRAFT:
-            progress.record_draft(store, serial, episode.id, None)
-        elif episode.status != "draft_sent":
-            store.episodes.change_status(episode.id, "approved")
+            progress.record_draft(store, serial, episode.id, None, now)
+        # Replayed, it must not move the time of the approval.
+        elif episode.status not in ("approved", "draft_sent"):
+            store.episodes.change_status(episode.id, "approved", now)
 
 
 def _material(idea: Idea, position: Position) -> str | None:

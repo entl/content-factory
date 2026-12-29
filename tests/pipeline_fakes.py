@@ -21,6 +21,7 @@ from content_factory.decisions import DecisionService
 from content_factory.errors import StorageError
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.idea_files import IdeaFiles
+from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.pipeline import Pipeline
 from content_factory.pipeline.ports import (
     DraftState,
@@ -36,6 +37,11 @@ from content_factory.pipeline.ports import (
     VideoReview,
     Vision,
     VisionBrief,
+)
+from content_factory.pipeline.publishing_calendar import (
+    LocalTime,
+    PublishingCalendar,
+    PublishingRules,
 )
 from content_factory.pipeline.vision_document import HEADINGS
 from content_factory.production.episode import Design, EpisodePaths
@@ -387,14 +393,28 @@ class Factory:
             "services": self.pipeline_services(),
             "inbox": IdeaFiles(self.data_dir),
             "clock": self.clock,
+            "calendar": PublishingCalendar(PublishingRules(18, 5), LocalTime(UTC)),
         }
         return Pipeline(**{**options, **changes})
 
     def submit(self, slug: str = SLUG) -> None:
         self.pipeline().submit(slug, f"an idea about a {slug}")
 
-    def run(self) -> datetime | None:
-        return self.pipeline().run()
+    def run(self, **changes: Any) -> datetime | None:
+        """Run over as many days as the calendar asks for, moving the clock.
+
+        It stops at a wait for the plan.
+        """
+        journal = Journal(self.open_store)
+        while True:
+            resume = self.run_once(**changes)
+            if resume is None or journal.plan_wait(self.clock()) is not None:
+                return resume
+            self.clock.now = resume
+
+    def run_once(self, **changes: Any) -> datetime | None:
+        """One run of the pipeline, at the clock's time."""
+        return self.pipeline(**changes).run()
 
     def open_decisions(self) -> list[Decision]:
         with self.open_store() as store:

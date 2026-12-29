@@ -40,6 +40,7 @@ class Variable[T]:
     name: str
     # Raises ValueError, saying what is expected, without repeating the value.
     parse: Callable[[str], T]
+    default: T | None = None  # used when missing or blank; None: it is needed
 
 
 def _repository_roots() -> list[Path]:
@@ -108,6 +109,20 @@ def _count(value: str) -> int:
     return int(digits)
 
 
+def _hour(value: str) -> int:
+    digits = value.strip()
+    if not (digits.isascii() and digits.isdigit() and int(digits) <= 23):
+        raise ValueError("an hour from 0 to 23")
+    return int(digits)
+
+
+def _positive(value: str) -> int:
+    digits = value.strip()
+    if not (digits.isascii() and digits.isdigit() and int(digits) > 0):
+        raise ValueError("a positive integer")
+    return int(digits)
+
+
 DATA_DIR = Variable("DATA_DIR", _data_dir)
 AI_VIDEOS_DIR = Variable("AI_VIDEOS_DIR", _source_dir)
 DATABASE_URL = Variable("DATABASE_URL", Secret)
@@ -120,6 +135,8 @@ TELEGRAM_BOT_TOKEN = Variable("TELEGRAM_BOT_TOKEN", Secret)
 TELEGRAM_OWNER_ID = Variable("TELEGRAM_OWNER_ID", _user_id)
 POSTIZ_URL = Variable("POSTIZ_URL", str)
 POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
+PUBLISH_HOUR = Variable("PUBLISH_HOUR", _hour, default=18)
+MAX_UNPUBLISHED_DRAFTS = Variable("MAX_UNPUBLISHED_DRAFTS", _positive, default=5)
 
 VARIABLES: tuple[Variable[Any], ...] = (
     DATA_DIR,
@@ -134,6 +151,8 @@ VARIABLES: tuple[Variable[Any], ...] = (
     TELEGRAM_OWNER_ID,
     POSTIZ_URL,
     POSTIZ_API_KEY,
+    PUBLISH_HOUR,
+    MAX_UNPUBLISHED_DRAFTS,
 )
 
 
@@ -174,7 +193,11 @@ def is_set(variable: Variable[Any]) -> bool:
 def load_settings(*needed: Variable[Any]) -> Settings:
     """Read and validate the needed variables, and no others."""
     values = _read_values()
-    missing = [variable.name for variable in needed if variable.name not in values]
+    missing = [
+        variable.name
+        for variable in needed
+        if variable.name not in values and variable.default is None
+    ]
     if missing:
         raise SettingsError(
             f"missing settings: {', '.join(missing)}. "
@@ -182,6 +205,9 @@ def load_settings(*needed: Variable[Any]) -> Settings:
         )
     parsed: dict[str, object] = {}
     for variable in needed:
+        if variable.name not in values:
+            parsed[variable.name] = variable.default
+            continue
         try:
             parsed[variable.name] = variable.parse(values[variable.name])
         except ValueError as error:
