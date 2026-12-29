@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -176,6 +177,27 @@ def test_each_failing_check_names_what_failed(
     (error,) = line.refused(capsys).splitlines()
 
     assert error.startswith(f"error: {expected}")
+
+
+def test_a_service_that_does_not_answer_is_given_up_on(
+    line: Line, capsys: pytest.CaptureFixture[str]
+) -> None:
+    release = threading.Event()
+
+    def hang(method: str) -> None:
+        release.wait(60)
+
+    line.telegram.on_request = hang
+    # Not the fake `claude`, which a limit this short could cut off.
+    line.env.setattr(startup_check, "sign_in_problem", lambda time_limit: None)
+    line.env.setattr(startup_check, "CHECK_SECONDS", 1.0)
+
+    try:
+        error = line.refused(capsys)
+    finally:
+        release.set()
+
+    assert "error: Telegram did not answer within 1 seconds" in error
 
 
 def test_no_message_holds_a_value(

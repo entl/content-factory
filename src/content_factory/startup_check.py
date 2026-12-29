@@ -38,6 +38,7 @@ from content_factory.settings import (
     TELEGRAM_BOT_TOKEN,
     TELEGRAM_OWNER_ID,
     VOICE_MAX_CREDITS_PER_TAKE,
+    InvalidSetting,
     Secret,
     SettingsError,
     Variable,
@@ -124,9 +125,10 @@ def check_startup() -> CheckedSettings:
     def read(variable: Variable[Any]) -> None:
         try:
             values[variable.name] = load_settings(variable)[variable]
+        except InvalidSetting as error:
+            raise _Problem(f"{error}: correct it in .env") from None
         except SettingsError as error:
-            what = "" if ".env" in str(error) else ": correct it in .env"
-            raise _Problem(f"{error}{what}") from None
+            raise _Problem(str(error)) from None
 
     for variable in _NEEDED:
         findings.passes(partial(read, variable))

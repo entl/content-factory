@@ -14,7 +14,6 @@ from types import TracebackType
 from typing import IO, Self
 
 from content_factory import process_tree
-from content_factory.api.views import WorkerState
 
 _log = logging.getLogger(__name__)
 
@@ -45,12 +44,8 @@ class ChildProcess:
         self._stop = threading.Event()
         self._supervisor: threading.Thread | None = None
 
-    def state(self) -> WorkerState:
-        if self._command is None:
-            return WorkerState.NOT_CONNECTED
-        if self._supervisor is not None and self._supervisor.is_alive():
-            return WorkerState.RUNNING
-        return WorkerState.STOPPED
+    def is_running(self) -> bool:
+        return self._supervisor is not None and self._supervisor.is_alive()
 
     def __enter__(self) -> Self:
         if self._command is not None:

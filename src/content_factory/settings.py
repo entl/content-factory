@@ -22,6 +22,10 @@ class SettingsError(Exception):
     """A needed variable is missing or invalid. The message never holds a value."""
 
 
+class InvalidSetting(SettingsError):
+    """A variable that has a value, which cannot be used."""
+
+
 class Secret:
     """A value that only `get_secret_value()` reveals."""
 
@@ -257,5 +261,5 @@ def load_settings(*needed: Variable[Any]) -> Settings:
         try:
             parsed[variable.name] = variable.parse(values[variable.name])
         except ValueError as error:
-            raise SettingsError(f"{variable.name} must be {error}") from None
+            raise InvalidSetting(f"{variable.name} must be {error}") from None
     return Settings(parsed)

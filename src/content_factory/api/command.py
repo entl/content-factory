@@ -13,6 +13,7 @@ from pathlib import Path
 from content_factory.api.app import build_app
 from content_factory.api.child_process import ChildProcess
 from content_factory.api.server import HOST, bind, serve
+from content_factory.api.views import WorkerState
 from content_factory.api.web_build import WebBuild
 from content_factory.backup.command import daily_backup, owner_notices
 from content_factory.backup.notice_adapters import LoggedNotices
@@ -105,6 +106,12 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
             name="Telegram bot",
             on_ended=_say_bot_ended,
         )
+        # With the API alone there is no worker that could run or have ended.
+        worker_state = (
+            (lambda: WorkerState.NOT_CONNECTED)
+            if checked is None
+            else partial(_state_of, worker)
+        )
         api = build_app(
             open_store=open_database,
             data_dir=data_dir,
@@ -112,7 +119,7 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
             decisions=DecisionService(open_database, data_dir, []),
             owner_secret=secret,
             port=port,
-            worker_state=worker.state,
+            worker_state=worker_state,
             clock=partial(datetime.now, UTC),
             web=web,
             monthly_credits=monthly_credits,
@@ -129,6 +136,10 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
                 has_web=web.is_built(),
             )
             serve(api, listener)
+
+
+def _state_of(worker: ChildProcess) -> WorkerState:
+    return WorkerState.RUNNING if worker.is_running() else WorkerState.STOPPED
 
 
 def _optional[T](variable: Variable[T]) -> T | None:

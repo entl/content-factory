@@ -9,7 +9,6 @@ from pathlib import Path
 from test_agent_run import alive
 
 from content_factory.api.child_process import ChildProcess
-from content_factory.api.views import WorkerState
 
 # A worker whose step runs a program the way the pipeline's steps do.
 WORKER = """
@@ -52,10 +51,10 @@ def test_leaving_stops_the_worker_and_what_it_started(tmp_path: Path) -> None:
         ) as worker,
     ):
         wait_for(tmp_path / "step.pid")
-        assert worker.state() is WorkerState.RUNNING
+        assert worker.is_running()
         started = time.monotonic()
     assert time.monotonic() - started < 10
-    assert worker.state() is WorkerState.STOPPED
+    assert not worker.is_running()
     assert not ended.is_set()
     for name in ("worker.pid", "step.pid"):
         assert not alive(int((tmp_path / name).read_text()))
@@ -75,12 +74,13 @@ def test_worker_that_ends_by_itself_is_reported(tmp_path: Path) -> None:
         ) as worker,
     ):
         wait_for(ended)
-        while worker.state() is WorkerState.RUNNING:
+        give_up = time.monotonic() + 60
+        while worker.is_running():
+            assert time.monotonic() < give_up
             time.sleep(0.02)
-        assert worker.state() is WorkerState.STOPPED
 
 
-def test_no_worker_to_run(tmp_path: Path) -> None:
+def test_nothing_to_run(tmp_path: Path) -> None:
     ended = threading.Event()
     with (
         (tmp_path / "output").open("wb") as output,
@@ -93,5 +93,5 @@ def test_no_worker_to_run(tmp_path: Path) -> None:
             on_ended=ended.set,
         ) as worker,
     ):
-        assert worker.state() is WorkerState.NOT_CONNECTED
+        assert not worker.is_running()
     assert not ended.is_set()
