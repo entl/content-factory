@@ -11,13 +11,18 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import pytest
+from backup_fakes import write_files
 from test_agent_run import alive
+from test_storage import add_episode, add_serial
 
 from content_factory.api.server import bind
 from content_factory.cli import main
 from content_factory.errors import ServeError
 from content_factory.settings import Secret
+from content_factory.storage.postgres import open_store
+from content_factory.storage.records import NewPublication
 
 TESTS = Path(__file__).parent
 SECRET = "owner-secret-" + "x" * 32
@@ -305,3 +310,33 @@ def test_refused_backup_folder_stops_the_start(
     monkeypatch.setenv("BACKUP_DIR", "relative")
     assert main(["serve", "--port", str(free_port())]) == 1
     assert "BACKUP_DIR must be an absolute path" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("settings")
+def test_cleans_a_due_episode_soon_after_start(
+    database: Secret, tmp_path: Path
+) -> None:
+    with open_store(database) as store:
+        episode = add_episode(store, add_serial(store, "fox"))
+        publication = store.publications.record_draft(
+            NewPublication(episode_id=episode.id, platform="tiktok")
+        )
+        store.publications.confirm_published(publication.id)
+        store.episodes.change_status(episode.id, "published")
+    with psycopg.connect(database.get_secret_value()) as connection:
+        connection.execute(
+            "UPDATE publications SET published_at = now() - interval '8 days'"
+        )
+    folder = tmp_path / "data" / "serials" / "fox" / "episodes" / "ep-01"
+    write_files(folder, {"out/episode.mp4": b"video", "out/silent-1.mp4": b"left"})
+    record = tmp_path / "data" / "cleanup.jsonl"
+
+    def finished() -> bool:
+        return record.exists() and b'"finished"' in record.read_bytes()
+
+    with served(tmp_path) as running:
+        wait_until(finished)
+        assert running.interrupt() == 0, running.output()
+    assert not (folder / "out" / "silent-1.mp4").exists()
+    assert (folder / "out" / "episode.mp4").read_bytes() == b"video"
+    assert "Traceback" not in running.output()
