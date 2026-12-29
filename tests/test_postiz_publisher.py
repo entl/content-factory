@@ -1,6 +1,7 @@
 """The Postiz publisher against a fake Postiz, alone and in the pipeline."""
 
 import logging
+import socket
 import traceback
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -15,7 +16,7 @@ from pipeline_fakes import START, Clock, Factory
 
 from content_factory.pipeline.ports import DraftState, DraftStatus, UnknownDraft
 from content_factory.postiz import http_client
-from content_factory.postiz.client import Media
+from content_factory.postiz.client import Media, Refused
 from content_factory.postiz.http_client import HttpPostizClient
 from content_factory.postiz.publisher import PostizPublisher
 from content_factory.production.episode import EpisodePaths
@@ -24,6 +25,7 @@ from content_factory.publish_confirmation import StorePublishConfirmation
 from content_factory.settings import Secret
 from content_factory.storage.postgres import open_store
 from content_factory.storage.records import (
+    EpisodeStatus,
     NewDraftAttempt,
     NewEpisode,
     NewSerial,
@@ -245,6 +247,33 @@ def test_a_safe_address_is_accepted(url: str) -> None:
     HttpPostizClient(url, Secret(KEY))
 
 
+@pytest.mark.parametrize(
+    ("url", "address"),
+    [
+        ("http://localhost", ("localhost", 80)),
+        ("http://[::1]", ("::1", 80)),
+        ("https://[::1]", ("::1", 443)),
+        ("https://[2001:db8::1]", ("2001:db8::1", 443)),
+        ("http://[::1]:4007", ("::1", 4007)),
+    ],
+)
+def test_the_client_connects_to_the_address_host_and_port(
+    monkeypatch: pytest.MonkeyPatch, url: str, address: tuple[str, int]
+) -> None:
+    looked_up = []
+
+    def lookup(host: str, port: int, *args: object) -> None:
+        looked_up.append((host, port))
+        raise OSError("no network in tests")
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+
+    with pytest.raises(Refused):
+        HttpPostizClient(url, Secret(KEY)).channels()
+
+    assert looked_up == [address]
+
+
 def test_a_key_that_no_header_can_hold_is_refused_without_showing_it() -> None:
     with pytest.raises(ValueError, match="POSTIZ_API_KEY") as error:
         HttpPostizClient("http://localhost", Secret(f"{KEY}\nmore"))
@@ -410,6 +439,20 @@ def test_the_client_errors_name_no_reply_body(postiz: FakePostiz) -> None:
         client.create_inbox_draft("channel-1", Media("m", "p.mp4"), "text", START)
 
     assert "private" not in "".join(traceback.format_exception(error.value))
+
+
+@pytest.mark.parametrize("status", ["production", "draft_sent", "dropped"])
+def test_only_an_approved_episode_is_posted(
+    episode: Episode, postiz: FakePostiz, status: EpisodeStatus
+) -> None:
+    with episode.store() as store:
+        store.episodes.change_status(episode.id, status)
+
+    with pytest.raises(StepFailed, match="not approved"):
+        episode.publisher().send_draft(episode.paths)
+
+    assert postiz.received("POST /posts") == []
+    assert episode.latest() is None
 
 
 # In the pipeline

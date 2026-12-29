@@ -22,6 +22,7 @@ UPLOAD_SECONDS = 300
 _CHUNK = 1024 * 1024
 _BASE = "/api/public/v1"
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+_DEFAULT_PORTS = {"http": 80, "https": 443}
 
 # Constants on purpose: no setting can turn a draft into a public post.
 _TIKTOK_INBOX = {
@@ -37,7 +38,7 @@ _TIKTOK_INBOX = {
 }
 
 
-def _address(url: str) -> tuple[str, str, int | None]:
+def _address(url: str) -> tuple[str, str, int]:
     """The scheme, host and port of a URL that the key may be sent to."""
     problem = (
         "POSTIZ_URL must be an https address, or an http one on this PC, without "
@@ -59,7 +60,9 @@ def _address(url: str) -> tuple[str, str, int | None]:
         or (parts.scheme == "http" and host not in _LOCAL_HOSTS)
     ):
         raise ValueError(problem)
-    return parts.scheme, host, port
+    # Always explicit: without one, `http.client` reads the last group of an
+    # IPv6 address as the port.
+    return parts.scheme, host, _DEFAULT_PORTS[parts.scheme] if port is None else port
 
 
 def _timestamp(instant: datetime) -> str:

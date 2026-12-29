@@ -27,6 +27,7 @@ from content_factory.production.ports import StepFailed
 from content_factory.storage.records import (
     DraftAttempt,
     DraftAttemptState,
+    Episode,
     NewDraftAttempt,
 )
 from content_factory.storage.repositories import OpenStore, Store
@@ -66,15 +67,12 @@ def _only_channel(channels: list[Channel]) -> Channel:
     return usable[0]
 
 
-def _latest_attempt(
-    store: Store, paths: EpisodePaths
-) -> tuple[int, DraftAttempt | None]:
-    """The episode's id and its latest attempt."""
+def _episode(store: Store, paths: EpisodePaths) -> Episode:
     serial = store.serials.get_by_slug(paths.slug)
     assert serial is not None  # the pipeline publishes only its own episodes
     episode = store.episodes.get(serial.id, paths.number)
     assert episode is not None
-    return episode.id, store.draft_attempts.latest(episode.id)
+    return episode
 
 
 class PostizPublisher:
@@ -92,7 +90,7 @@ class PostizPublisher:
 
     def find_draft(self, paths: EpisodePaths) -> DraftStatus:
         with self._open_store() as store:
-            _, attempt = _latest_attempt(store, paths)
+            attempt = store.draft_attempts.latest(_episode(store, paths).id)
         if attempt is None or attempt.state == "refused":
             return DraftStatus(DraftState.NOT_SENT)
         if attempt.state == "sent":
@@ -129,9 +127,12 @@ class PostizPublisher:
 
     def _start_attempt(self, paths: EpisodePaths) -> DraftAttempt:
         with self._open_store() as store:
-            episode_id, _ = _latest_attempt(store, paths)
+            episode = _episode(store, paths)
+            # The pipeline publishes only approved ones; a second guard here.
+            if episode.status != "approved":
+                raise StepFailed(f"the episode is {episode.status}, not approved")
             return store.draft_attempts.start(
-                NewDraftAttempt(episode_id=episode_id, started_at=self._clock())
+                NewDraftAttempt(episode_id=episode.id, started_at=self._clock())
             )
 
     def _create_post(
