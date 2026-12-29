@@ -4,6 +4,7 @@ import contextlib
 import os
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -14,9 +15,15 @@ _KILL_SECONDS = 5.0
 _POLL_SECONDS = 0.02
 
 
-def _wait(process: subprocess.Popen[bytes], deadline: float) -> int | None:
+def _wait(
+    process: subprocess.Popen[bytes],
+    deadline: float,
+    stop: threading.Event | None = None,
+) -> int | None:
     # Short waits: on Windows a long one holds back KeyboardInterrupt.
     while (code := process.poll()) is None and time.monotonic() < deadline:
+        if stop is not None and stop.is_set():
+            break
         time.sleep(_POLL_SECONDS)
     return code
 
@@ -28,6 +35,7 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
     _CREATE_SUSPENDED = 0x00000004
+    _CREATE_NEW_PROCESS_GROUP = 0x00000200
     _KILL_ON_JOB_CLOSE = 0x00002000
     _PROCESS_IDS = 3
     _SYNCHRONIZE = 0x00100000
@@ -122,10 +130,13 @@ if sys.platform == "win32":
         stdout: IO[bytes],
         stderr: int | IO[bytes],
         deadline: float,
+        stop: threading.Event | None = None,
     ) -> int | None:
-        """The exit code, or None when `deadline` (`time.monotonic`) passed.
+        """The exit code, or None when `deadline` (`time.monotonic`) passed or
+        `stop` was set.
 
-        No process started by the program is left running.
+        No process started by the program is left running. With `stop`, only the
+        caller ends the program: Ctrl+C in the console does not reach it.
         """
         job = _kernel32.CreateJobObjectW(None, None)
         _check(job)
@@ -141,6 +152,9 @@ if sys.platform == "win32":
                 )
             )
             # Suspended until it is in the job, so no child can start outside.
+            flags = _CREATE_SUSPENDED
+            if stop is not None:
+                flags |= _CREATE_NEW_PROCESS_GROUP
             process = subprocess.Popen(
                 command,
                 cwd=cwd,
@@ -148,13 +162,15 @@ if sys.platform == "win32":
                 stdin=stdin,
                 stdout=stdout,
                 stderr=stderr,
-                creationflags=_CREATE_SUSPENDED,
+                creationflags=flags,
             )
             try:
                 handle = int(process._handle)  # type: ignore[attr-defined]
                 _check(_kernel32.AssignProcessToJobObject(job, handle))
                 _ntdll.NtResumeProcess(handle)
-                return _wait(process, deadline)
+                if stop is None:
+                    return _wait(process, deadline)
+                return _wait(process, deadline, stop)
             finally:
                 _kill(job)
                 process.kill()  # in case it never got into the job
@@ -167,7 +183,8 @@ else:
     import uuid
 
     # Inherited by descendants. It finds those that left the process group, as
-    # commands started by Claude Code's shell tool do.
+    # commands started by Claude Code's shell tool do. Each run has a variable of
+    # its own, so a run within a run keeps the outer one's.
     _MARKER = "CONTENT_FACTORY_RUN"
 
     def _marked(entry: bytes) -> list[int]:
@@ -205,23 +222,28 @@ else:
         stdout: IO[bytes],
         stderr: int | IO[bytes],
         deadline: float,
+        stop: threading.Event | None = None,
     ) -> int | None:
-        """The exit code, or None when `deadline` (`time.monotonic`) passed.
+        """The exit code, or None when `deadline` (`time.monotonic`) passed or
+        `stop` was set.
 
-        No process started by the program is left running.
+        No process started by the program is left running. With `stop`, only the
+        caller ends the program: Ctrl+C in the console does not reach it.
         """
-        token = uuid.uuid4().hex
+        marker = f"{_MARKER}_{uuid.uuid4().hex}"
         process = subprocess.Popen(
             command,
             cwd=cwd,
-            env={**env, _MARKER: token},
+            env={**env, marker: "1"},
             stdin=stdin,
             stdout=stdout,
             stderr=stderr,
             start_new_session=True,
         )
         try:
-            return _wait(process, deadline)
+            if stop is None:
+                return _wait(process, deadline)
+            return _wait(process, deadline, stop)
         finally:
-            _kill(process.pid, f"{_MARKER}={token}".encode())
+            _kill(process.pid, f"{marker}=1".encode())
             process.wait()
