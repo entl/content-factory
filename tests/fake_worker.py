@@ -10,6 +10,10 @@ new folder and set in the environment `DATA_DIR` to `<folder>/data` (as an
 absolute path), `DATABASE_URL` and `API_OWNER_SECRET`. Then, from the repository:
 
     uv run python tests/serve_fake.py <port> tests/fake_worker.py <folder>
+
+A new idea waits while a serial is in production, so to see the escalation make
+`<folder>/escalate` before adding the first idea: answering it with approve then
+leads to the vision's approval.
 """
 
 import math
