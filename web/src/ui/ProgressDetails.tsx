@@ -1,4 +1,6 @@
+import { CircleHelp, Clock, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { stepRunLabel } from "../factory/labels";
 import type { Progress, Waiting } from "../factory/model";
 import { LocalTime } from "./LocalTime";
@@ -12,8 +14,12 @@ interface Props {
 export function ProgressDetails({ progress, status }: Props) {
   const { current_step, activity, waiting } = progress;
   return (
-    <dl>
-      {status !== undefined && <Detail term="Status">{status}</Detail>}
+    <dl className="flex flex-col gap-1.5 text-sm">
+      {status !== undefined && (
+        <Detail term="Status">
+          <Badge variant="outline">{status}</Badge>
+        </Detail>
+      )}
       <Detail term="Current step">
         {current_step === null ? "Nothing has run yet" : stepRunLabel(current_step)}
       </Detail>
@@ -30,7 +36,7 @@ export function ProgressDetails({ progress, status }: Props) {
       </Detail>
       {waiting !== null && (
         <Detail term="Waiting">
-          <WaitingReason waiting={waiting} />
+          <WaitingMark waiting={waiting} />
         </Detail>
       )}
     </dl>
@@ -39,10 +45,30 @@ export function ProgressDetails({ progress, status }: Props) {
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div>
-      <dt>{term}</dt>
+    <div className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-3">
+      <dt className="text-muted-foreground">{term}</dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+// A wait on a question needs the owner; a step's own wait ends by itself.
+const ASKS_OWNER = { icon: CircleHelp, look: "border-warning bg-warning-muted font-medium" };
+const WAIT_LOOKS: Record<Waiting["kind"], { icon: LucideIcon; look: string }> = {
+  decision: ASKS_OWNER,
+  paused: ASKS_OWNER,
+  step: { icon: Clock, look: "border-input" },
+};
+
+function WaitingMark({ waiting }: { waiting: Waiting }) {
+  const { icon: Icon, look } = WAIT_LOOKS[waiting.kind];
+  return (
+    <span className={`inline-flex items-start gap-1.5 rounded-md border px-2 py-0.5 ${look}`}>
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0">
+        <WaitingReason waiting={waiting} />
+      </span>
+    </span>
   );
 }
 

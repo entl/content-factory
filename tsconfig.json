@@ -14,7 +14,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["./web/src/*"] }
   },
   "include": ["web/src", "web/dev", "web/test", "vite.config.ts"]
 }

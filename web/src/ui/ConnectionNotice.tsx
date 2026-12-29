@@ -1,5 +1,7 @@
+import { WifiOff } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useServices } from "../live/services";
+import { Notice } from "./Notice";
 
 export function ConnectionNotice() {
   const { changes } = useServices();
@@ -7,8 +9,12 @@ export function ConnectionNotice() {
   // The region stays, so that screen readers hear what appears in it.
   return (
     <div role="status">
-      {connection === "lost" && <p className="notice">Disconnected, reconnecting</p>}
-      {connection === "restored" && <p className="visually-hidden">Connected again</p>}
+      {connection === "lost" && (
+        <Notice tone="warning" icon={WifiOff} className="mb-4">
+          <p>Disconnected, reconnecting</p>
+        </Notice>
+      )}
+      {connection === "restored" && <p className="sr-only">Connected again</p>}
     </div>
   );
 }

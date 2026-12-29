@@ -3,8 +3,10 @@ import { useServices } from "../live/services";
 import { useLiveReading } from "../live/useLiveReading";
 import { ReplaceSecretButton, SecretField } from "../owner/SecretControls";
 import { useSecretEntry, type SecretEntry } from "../owner/useSecretEntry";
+import { Hint } from "../ui/Hint";
 import { Loaded } from "../ui/Loaded";
 import { Page } from "../ui/Page";
+import { Section } from "../ui/Section";
 import { DecisionCard } from "./DecisionCard";
 import { DecisionLog } from "./DecisionLog";
 import { Drafts } from "./Drafts";
@@ -14,9 +16,9 @@ export function DecisionsPage({ title }: { title: string }) {
   return (
     <Page title={title}>
       {/* One field for every answer and confirmation of the page. */}
-      <form onSubmit={(event) => event.preventDefault()}>
+      <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-3">
         <SecretField entry={secret} />
-        <div className="actions">
+        <div className="flex flex-wrap gap-2">
           <ReplaceSecretButton entry={secret} />
         </div>
       </form>
@@ -31,14 +33,13 @@ function Decisions({ secret }: { secret: SecretEntry }) {
   const [log] = useState(() => new DecisionLog(api));
   const reading = useLiveReading(() => log.read());
   return (
-    <section aria-labelledby="decisions">
-      <h2 id="decisions">Waiting for you</h2>
+    <Section title="Waiting for you">
       <Loaded reading={reading} about="decisions">
         {(decisions) =>
           decisions.length === 0 ? (
-            <p>Nothing is open.</p>
+            <Hint>Nothing is open.</Hint>
           ) : (
-            <ul className="cards">
+            <ul className="flex flex-col gap-4">
               {decisions.map((decision) => (
                 <DecisionCard
                   key={decision.id}
@@ -51,6 +52,6 @@ function Decisions({ secret }: { secret: SecretEntry }) {
           )
         }
       </Loaded>
-    </section>
+    </Section>
   );
 }
