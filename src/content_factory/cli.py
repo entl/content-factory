@@ -11,7 +11,7 @@ from pathlib import Path
 
 from content_factory.agent_run import RECORDS_FILE, PlanLimit, Success, run_role
 from content_factory.data_dir import create_layout
-from content_factory.errors import StorageError, VoiceError
+from content_factory.errors import StorageError, TelegramBotError, VoiceError
 from content_factory.import_design import ImportRefused, import_design
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.measure_episode import measure_episode
@@ -27,6 +27,7 @@ from content_factory.settings import (
     load_settings,
 )
 from content_factory.storage.postgres import migrate, open_store
+from content_factory.telegram.command import run_telegram_bot
 from content_factory.usage_import import import_requests
 from content_factory.video_check import CheckError, check_video
 from content_factory.voice import voice
@@ -133,6 +134,11 @@ def _migrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _telegram_bot(args: argparse.Namespace) -> int:
+    run_telegram_bot()
+    return 0
+
+
 def _import_voice_usage(args: argparse.Namespace) -> int:
     settings = load_settings(DATABASE_URL, DATA_DIR)
     folder = settings[DATA_DIR] / LEDGER_FOLDER
@@ -200,6 +206,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "import-voice-usage", help="copy the voice ledger into the database"
     )
     usage.set_defaults(run=_import_voice_usage)
+    telegram = commands.add_parser(
+        "telegram-bot", help="send open decisions to Telegram and take the answers"
+    )
+    telegram.set_defaults(run=_telegram_bot)
     args = parser.parse_args(argv)
 
     try:
@@ -211,6 +221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         RunRefused,
         SettingsError,
         StorageError,
+        TelegramBotError,
         VoiceError,
     ) as error:
         print(f"error: {error}", file=sys.stderr)

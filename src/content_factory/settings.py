@@ -93,6 +93,14 @@ def _source_dir(value: str) -> Path:
     return path
 
 
+def _user_id(value: str) -> int:
+    digits = value.strip()
+    # 19 digits is past anything Telegram uses and what the database holds.
+    if not (digits.isascii() and digits.isdigit() and 0 < int(digits) < 10**18):
+        raise ValueError("a positive integer")
+    return int(digits)
+
+
 def _count(value: str) -> int:
     digits = value.strip()
     if not (digits.isascii() and digits.isdigit()):
@@ -109,7 +117,7 @@ VOICE_MAX_CREDITS_PER_TAKE = Variable("VOICE_MAX_CREDITS_PER_TAKE", _count)
 SFX_MAX_CREDITS_PER_EPISODE = Variable("SFX_MAX_CREDITS_PER_EPISODE", _count)
 ELEVENLABS_API_KEY = Variable("ELEVENLABS_API_KEY", Secret)
 TELEGRAM_BOT_TOKEN = Variable("TELEGRAM_BOT_TOKEN", Secret)
-TELEGRAM_OWNER_ID = Variable("TELEGRAM_OWNER_ID", str)
+TELEGRAM_OWNER_ID = Variable("TELEGRAM_OWNER_ID", _user_id)
 POSTIZ_URL = Variable("POSTIZ_URL", str)
 POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
 
@@ -156,6 +164,11 @@ def _read_values() -> dict[str, str]:
         for name, value in source.items()
         if value and value.strip()
     }
+
+
+def is_set(variable: Variable[Any]) -> bool:
+    """Whether it has a value that is not blank; the value is not checked."""
+    return variable.name in _read_values()
 
 
 def load_settings(*needed: Variable[Any]) -> Settings:

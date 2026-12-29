@@ -20,6 +20,7 @@ TABLES = {
     "decisions",
     "usage",
     "publications",
+    "telegram_messages",
 }
 ALL = [each.name for each in migrator.read_migrations(migrator.MIGRATIONS)]
 
@@ -108,6 +109,45 @@ def test_two_runs_at_once_apply_each_migration_once(
 
     assert sorted(results, key=repr) == sorted([[], [*ALL, "9999_slow.sql"]], key=repr)
     assert len(versions(empty_database)) == len(ALL) + 1
+
+
+def test_a_database_at_0002_gets_the_telegram_table_and_its_rules(
+    empty_database: Secret, tmp_path: Path
+) -> None:
+    folder = tmp_path / "migrations"
+    folder.mkdir()
+    for name in ALL[:2]:
+        shutil.copy(migrator.MIGRATIONS / name, folder / name)
+    migrate(empty_database, folder)
+
+    assert migrate(empty_database) == ALL[2:]
+
+    insert = (
+        "INSERT INTO telegram_messages (bot_id, chat_id, message_id, "
+        "decision_id, publication_id, has_buttons) VALUES ('1', 2, %s, {}, true)"
+    )
+    with psycopg.connect(
+        empty_database.get_secret_value(), autocommit=True
+    ) as connection:
+        connection.execute(
+            "INSERT INTO serials (channel_id, slug, status) "
+            "VALUES ('c', 'fox', 'vision'); "
+            "INSERT INTO episodes (channel_id, serial_id, number, status) "
+            "VALUES ('c', 1, 1, 'draft_sent'); "
+            "INSERT INTO publications (channel_id, episode_id, platform) "
+            "VALUES ('c', 1, 'tiktok'); "
+            "INSERT INTO decisions (channel_id, kind, subject, reason) "
+            "VALUES ('c', 'approval', 's', 'r')"
+        )
+        connection.execute(insert.format("1, NULL").encode(), [3])
+        for about, error in (
+            ("1, 1", psycopg.errors.CheckViolation),
+            ("NULL, NULL", psycopg.errors.CheckViolation),
+        ):
+            with pytest.raises(error):
+                connection.execute(insert.format(about).encode(), [4])
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            connection.execute(insert.format("NULL, 1").encode(), [3])
 
 
 def test_a_wrongly_named_migration_is_refused(tmp_path: Path) -> None:
