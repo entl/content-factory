@@ -9,6 +9,7 @@ from content_factory.storage.records import (
     AgentRun,
     Answer,
     AnswerResult,
+    BotChat,
     Decision,
     Episode,
     EpisodeStatus,
@@ -21,12 +22,14 @@ from content_factory.storage.records import (
     NewPublication,
     NewSerial,
     NewStepRun,
+    NewTelegramMessage,
     NewUsage,
     Publication,
     Serial,
     SerialStatus,
     StepResult,
     StepRun,
+    TelegramMessage,
     Usage,
     UsageOutcome,
 )
@@ -47,6 +50,8 @@ class SerialRepository(Protocol):
     def get(self, serial_id: int) -> Serial | None: ...
 
     def get_by_slug(self, slug: str) -> Serial | None: ...
+
+    def get_by_id(self, serial_id: int) -> Serial | None: ...
 
     def list_all(self) -> list[Serial]: ...
 
@@ -77,6 +82,8 @@ class EpisodeRepository(Protocol):
     def add(self, episode: NewEpisode) -> Episode: ...
 
     def get(self, serial_id: int, number: int) -> Episode | None: ...
+
+    def get_by_id(self, episode_id: int) -> Episode | None: ...
 
     def list_for_serial(self, serial_id: int) -> list[Episode]:
         """In number order."""
@@ -168,11 +175,31 @@ class PublicationRepository(Protocol):
 
     def confirm_published(self, publication_id: int) -> Publication: ...
 
+    def get(self, publication_id: int) -> Publication | None: ...
+
     def get_for_episode(self, episode_id: int) -> list[Publication]:
         """One per platform."""
         ...
 
     def list_unpublished(self) -> list[Publication]: ...
+
+
+class TelegramMessageRepository(Protocol):
+    def record(self, message: NewTelegramMessage) -> TelegramMessage: ...
+
+    def find(self, chat: BotChat, message_id: int) -> TelegramMessage | None: ...
+
+    def list_decisions_to_send(self, chat: BotChat, age: timedelta) -> list[Decision]:
+        """Open ones without a message with buttons sent here in the last `age`."""
+        ...
+
+    def publications_with_buttons(self, chat: BotChat) -> set[int]: ...
+
+    def list_outdated(self, chat: BotChat) -> list[TelegramMessage]:
+        """Messages whose buttons are left although there is nothing to answer."""
+        ...
+
+    def mark_settled(self, telegram_message_id: int) -> None: ...
 
 
 class Store(Protocol):
@@ -199,6 +226,9 @@ class Store(Protocol):
 
     @property
     def publications(self) -> PublicationRepository: ...
+
+    @property
+    def telegram_messages(self) -> TelegramMessageRepository: ...
 
 
 # Each call gives a store of its own, which commits when its block ends.

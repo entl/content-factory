@@ -45,6 +45,12 @@ A Python 3.12 project managed with `uv`. The product is specified in
 - `src/content_factory/decisions.py`: opens, answers and repeats decisions, and
   tells the notifiers. `notifiers.py` is their interface and `material.py`
   checks the path a decision is about.
+- `src/content_factory/telegram/`: the Telegram bot, described in
+  [docs/telegram.md](docs/telegram.md). `client.py` is what it needs from
+  Telegram and `https_client.py` the only code that talks to it; `bot.py` runs
+  the rounds of `outbox.py` and `inbox.py`; `command.py` wires the command.
+- `src/content_factory/publish_confirmation.py`: the drafts not yet confirmed
+  as published, and confirming one.
 - `src/content_factory/serials.py`: paused episodes, open serials and the only
   way production code starts a serial.
 - `tests/`: the pytest tests.
@@ -196,6 +202,7 @@ they are never skipped.
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
 | Bring the database up to date | `uv run content-factory migrate` |
+| Send decisions to Telegram and take the answers, until Ctrl+C ([docs/telegram.md](docs/telegram.md)) | `uv run content-factory telegram-bot` |
 | Copy the voice usage ledger into the database | `uv run content-factory import-voice-usage` |
 | Tests | `uv run pytest` |
 | Lint | `uv run ruff check` |

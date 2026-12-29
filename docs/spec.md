@@ -171,6 +171,8 @@ The owner always approves visions, new designs and suggestions. The director esc
 - **Request changes** needs instructions. Approve and Reject do not.
 - The material of a decision is one path inside `DATA_DIR`.
 - A decision that could not be delivered stays due to be asked again.
+- The Telegram bot works from the database, not from announcements, so it also sends decisions opened by another process or while it was off. It keeps its own 24-hour clock: an open decision is sent again 24 hours after its last Telegram message with buttons.
+- From a material folder Telegram gets at most 2 texts, 6 images and 1 video. A file of 50,000,000 bytes or more is never uploaded, and nothing is compressed. What was not sent is named in the message. Details are in [telegram.md](telegram.md).
 - An open escalation pauses that episode and all later ones in its serial. Approved earlier episodes still publish.
 - An escalation on a whole serial pauses all of it. One without a serial pauses nothing, and neither does a pending approval.
 - Any verdict (approve, reject or request changes) ends the pause of that escalation.
