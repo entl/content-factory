@@ -6,6 +6,7 @@ from pathlib import Path
 from content_factory.decisions import DecisionService
 from content_factory.pipeline import answers, progress
 from content_factory.pipeline.answers import Effect
+from content_factory.pipeline.ports import BibleKeeper, UnusableVision
 from content_factory.pipeline.position import Node, Position, Question
 from content_factory.production.episode import EpisodePaths
 from content_factory.storage.records import Decision, Idea, NewDecision, Serial
@@ -16,9 +17,12 @@ _RELATIVE = Path()
 
 
 class Desk:
-    def __init__(self, open_store: OpenStore, decisions: DecisionService) -> None:
+    def __init__(
+        self, open_store: OpenStore, decisions: DecisionService, bibles: BibleKeeper
+    ) -> None:
         self._open_store = open_store
         self._decisions = decisions
+        self._bibles = bibles
 
     def ask(self, position: Position) -> Position:
         """Open the question's decision; asking again opens no second one."""
@@ -63,8 +67,20 @@ class Desk:
             idea, serial = _idea_and_serial(store, position)
             if _dropped(store, idea, serial, position):
                 return replace(position, next=Node.END, asking=None)
+            # Once production has started, the approval was carried out before.
+            starting = answered.effect is Effect.START_PRODUCTION
+            if starting and serial is not None and serial.status == "vision":
+                try:
+                    self._keep_bible(serial, position.episodes)
+                except UnusableVision as problem:
+                    again = answers.apply(position, "request_changes", str(problem))
+                    return again.position
             _carry_out(store, idea, serial, position, answered)
         return answered.position
+
+    def _keep_bible(self, serial: Serial, episodes: int) -> None:
+        assert serial.design_id is not None
+        self._bibles.keep(serial.slug, episodes, serial.design_id)
 
 
 def _idea_and_serial(store: Store, position: Position) -> tuple[Idea, Serial | None]:

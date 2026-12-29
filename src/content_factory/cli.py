@@ -3,7 +3,6 @@
 import argparse
 import io
 import json
-import re
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -16,6 +15,7 @@ from content_factory.import_design import ImportRefused, import_design
 from content_factory.ledger import LEDGER_FILE, LEDGER_FOLDER, Ledger, lock
 from content_factory.measure_episode import measure_episode
 from content_factory.production.console import Console
+from content_factory.production.designs import ID_RULE, is_design_id
 from content_factory.production.keyboard import TerminalKeyboard
 from content_factory.production.preflight import NotReady
 from content_factory.production.run_store import RunRefused
@@ -34,10 +34,8 @@ from content_factory.voice import voice
 
 
 def _design_id(value: str) -> str:
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", value):
-        raise argparse.ArgumentTypeError(
-            "use letters, digits, - and _, starting with a letter or digit"
-        )
+    if not is_design_id(value):
+        raise argparse.ArgumentTypeError(ID_RULE)
     return value
 
 

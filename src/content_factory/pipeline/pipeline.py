@@ -13,9 +13,11 @@ from langsmith.run_helpers import tracing_context
 from content_factory.decisions import DecisionService
 from content_factory.locking import Locked, file_lock
 from content_factory.pipeline import graph
+from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.exclusive import ExclusiveRenderer
 from content_factory.pipeline.executor import StepExecutor
+from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import (
     Clock,
@@ -26,7 +28,6 @@ from content_factory.pipeline.ports import (
 )
 from content_factory.pipeline.scheduler import Scheduler
 from content_factory.pipeline.steps import step_handlers
-from content_factory.pipeline.submission import IdeaSubmission
 from content_factory.serials import Serials
 from content_factory.storage.repositories import OpenStore
 
@@ -59,11 +60,11 @@ class Pipeline:
         self._data_dir = data_dir
         self._open_store = open_store
         self._open_saver = open_saver
-        self._submission = IdeaSubmission(open_store, inbox)
+        self._intake = IdeaIntake(open_store, inbox)
         self._clock = clock
         self._serials = Serials(open_store)
         self._journal = Journal(open_store)
-        self._desk = Desk(open_store, decisions)
+        self._desk = Desk(open_store, decisions, Bibles(data_dir))
         self._executor = StepExecutor(
             data_dir=data_dir,
             open_store=open_store,
@@ -79,10 +80,12 @@ class Pipeline:
 
         Raises `IdeaConflict` when another idea has the slug.
         """
-        self._submission.submit(slug, text)
+        self._intake.submit(slug, text)
 
     def run(self) -> datetime | None:
-        """Run work until nothing can proceed; never sleeps.
+        """Take in new idea files, then run work until nothing can proceed.
+
+        Never sleeps.
 
         Returns the earliest time at which waiting work can resume, or None.
         Raises `PipelineBusy`, and `StorageError`, which leaves the step that was
@@ -94,6 +97,7 @@ class Pipeline:
             tracing_context(enabled=False),
             self._open_saver() as saver,
         ):
+            self._intake.pick_up()
             advances = graph.nodes(self._executor, self._desk)
             return Scheduler(
                 saved=graph.Threads(graph.build(advances, saver)),

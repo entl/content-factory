@@ -1,6 +1,6 @@
 """What a client may send."""
 
-from content_factory.pipeline.submission import is_slug
+from content_factory.pipeline.intake import is_slug
 
 __all__ = ["InvalidInput", "clean_text", "is_episode_number", "is_id", "is_slug"]
 

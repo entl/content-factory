@@ -11,16 +11,20 @@ class Role:
     name: str
     model: str
     time_limit: float  # seconds; a safety stop, not an expected duration
+    reads_web: bool  # web pages, comments or other text from strangers
 
     def instructions(self) -> str:
         resource = files("content_factory") / "roles" / f"{self.name}.md"
         return resource.read_text(encoding="utf-8")
 
 
-DIRECTOR = Role("director", "opus", _HOUR)
-SCRIPT_WRITER = Role("script-writer", "opus", _HOUR)
-SOUND_PRODUCER = Role("sound-producer", "sonnet", _HOUR)
-ANIMATOR = Role("animator", "opus", 4 * _HOUR)
-POST_PRODUCER = Role("post-producer", "sonnet", _HOUR)
+DIRECTOR = Role("director", "opus", _HOUR, reads_web=False)
+SCRIPT_WRITER = Role("script-writer", "opus", _HOUR, reads_web=False)
+SOUND_PRODUCER = Role("sound-producer", "sonnet", _HOUR, reads_web=False)
+ANIMATOR = Role("animator", "opus", 4 * _HOUR, reads_web=False)
+POST_PRODUCER = Role("post-producer", "sonnet", _HOUR, reads_web=False)
+# The idea it judges may be a stranger's text, and it has nothing to make.
+SAFETY_CHECKER = Role("safety-checker", "sonnet", _HOUR / 6, reads_web=True)
 
+# The roles that make an episode.
 ROLES = (DIRECTOR, SCRIPT_WRITER, SOUND_PRODUCER, ANIMATOR, POST_PRODUCER)

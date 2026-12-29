@@ -8,6 +8,10 @@ from pathlib import Path
 _SLUG_WORDS_LENGTH = 32
 
 
+def policy_file(data_dir: Path) -> Path:
+    return data_dir / "policy" / "content.md"
+
+
 def serial_slug(idea: str) -> str:
     """The folder name of an idea's serial: the same idea, the same name."""
     normalised = " ".join(idea.split())
@@ -40,6 +44,10 @@ class EpisodePaths:
         return self.serial / "vision.md"
 
     @property
+    def bible(self) -> Path:
+        return self.serial / "bible.md"
+
+    @property
     def script(self) -> Path:
         return self.episode / "script.md"
 
@@ -69,7 +77,7 @@ class EpisodePaths:
 
     @property
     def policy(self) -> Path:
-        return self.data_dir / "policy" / "content.md"
+        return policy_file(self.data_dir)
 
     @property
     def playbook(self) -> Path:

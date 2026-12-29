@@ -20,16 +20,21 @@ from content_factory.pipeline.ports import (
     Roles,
     Services,
     UnknownPurchase,
+    UnusableVision,
     VisionBrief,
     VoiceService,
 )
 from content_factory.pipeline.position import Piece
+from content_factory.pipeline.vision_document import (
+    MAX_EPISODES,
+    MIN_EPISODES,
+    VisionDocument,
+)
 from content_factory.production.episode import EpisodePaths
 from content_factory.production.ports import InvalidAgentResult
 from content_factory.storage.records import Episode, Idea, Serial, Step
 from content_factory.storage.repositories import Store
 
-MIN_EPISODES, MAX_EPISODES = 3, 5
 _REDOABLE = (*Piece, "post_production")
 
 
@@ -99,6 +104,10 @@ class VisionStep(StepHandler):
             )
         if storable(vision.design_id) != vision.design_id:
             raise InvalidAgentResult("the design's name holds unusable characters")
+        try:
+            VisionDocument.read(job.paths.vision, vision.episodes, vision.design_id)
+        except UnusableVision as problem:
+            raise InvalidAgentResult(str(problem)) from None
         return Outcome(episodes=vision.episodes, design_id=vision.design_id)
 
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:

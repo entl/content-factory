@@ -21,9 +21,9 @@ from content_factory.api.views import (
 )
 from content_factory.errors import StorageError
 from content_factory.pipeline.idea_files import IdeaFiles
+from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.pipeline import PipelineBusy
 from content_factory.pipeline.ports import IdeaConflict
-from content_factory.pipeline.submission import IdeaSubmission
 from content_factory.pipeline.worker import work
 from content_factory.production.episode import serial_slug
 from content_factory.settings import Secret
@@ -49,7 +49,7 @@ class Api:
         inbox = IdeaFiles(self.factory.data_dir)
         self.worker = WorkerState.RUNNING
         self.board = BoardReader(store, lambda: self.worker, inbox.read)
-        self.ideas = IdeaPosting(store, IdeaSubmission(store, inbox))
+        self.ideas = IdeaPosting(store, IdeaIntake(store, inbox))
         self.decisions = OwnerDecisions(store, self.factory.decisions)
         self.usage = UsageReader(store, self.factory.clock)
 
@@ -205,6 +205,17 @@ def test_inbox_text_of_a_missing_file(api: Api) -> None:
     (api.factory.data_dir / "memory" / "ideas" / f"{slug}.md").unlink()
     (waiting,) = api.board.inbox()
     assert waiting.text is None
+
+
+def test_inbox_shows_an_idea_added_as_a_file(api: Api) -> None:
+    folder = api.factory.data_dir / "memory" / "ideas"
+    folder.mkdir(parents=True)
+    # As an editor on Windows may save it.
+    (folder / "owl.md").write_bytes(b"\xef\xbb\xbfan owl")
+    inbox = IdeaFiles(api.factory.data_dir)
+    IdeaIntake(api.factory.open_store, inbox).pick_up()
+    (waiting,) = api.board.inbox()
+    assert (waiting.slug, waiting.text) == ("owl", "an owl")
 
 
 def test_nothing_stored(api: Api) -> None:

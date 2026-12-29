@@ -35,7 +35,7 @@ One voicing of all the spoken lines of one Episode, in order. It is what the per
 _Avoid_: Recording, voiceover
 
 **Bible**:
-The record of what must stay consistent across one Serial's Episodes.
+The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, narrator voice and content limits, copied from the approved Vision.
 
 **Shot**:
 One timed stretch of an Episode's picture, listed in the Script's shot table.
@@ -77,6 +77,10 @@ _Avoid_: Rule, best practice
 **Owner**:
 The one human who runs the factory, answers Escalations and publishes the drafts.
 _Avoid_: User, admin
+
+**Safety checker**:
+The role that judges each Idea against the content policy before the Director sees it.
+_Avoid_: Moderator, filter
 
 **Researcher**:
 The role that keeps Trends current and writes Ideas and Design briefs.

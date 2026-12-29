@@ -115,6 +115,8 @@ A finished step is never run again. One step runs at a time, except SFX with ani
 
 Holds the inspiration, why it is timely, links to trends and a reference to a design or design brief. It contains no plot details. Personally identifying details are changed before it is saved.
 
+An idea is a text file `DATA_DIR/memory/ideas/<slug>.md`; the slug is lowercase letters, digits and hyphens, starting with a letter or digit, and names the serial. A file placed there by hand enters the inbox on the next pipeline run, oldest first. It must be a regular file with non-blank UTF-8 text; any other file is skipped with a warning. An idea file is never changed. A changed file with a known name is not a new idea: to try again, use a new name.
+
 ### Safety check
 
 Runs on every idea, including the owner's, against the content policy in `DATA_DIR/policy/content.md`. A failed check goes to the owner. The director applies the same policy to scripts and final videos.
@@ -130,7 +132,11 @@ Runs on every idea, including the owner's, against the content policy in `DATA_D
 - Content limits
 - Publish-by date
 
-It contains no script. Approval creates the serial's bible.
+It contains no script. `vision.md` has a fixed set of headings, one for each item above, which are checked by code.
+
+The director chooses among the available designs: the folders of `DATA_DIR/designs` that have `DESIGN.md`, `kit/` and a valid `render.json`. A design the idea refers to is a preference.
+
+Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, narrator voice and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
 
 ### Script
 
