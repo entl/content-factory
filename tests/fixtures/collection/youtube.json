@@ -1,0 +1,16 @@
+{
+  "kind": "youtube#videoListResponse",
+  "items": [
+    {
+      "id": "madeUpVid_1",
+      "snippet": {
+        "publishedAt": "2030-01-01T08:00:00Z",
+        "channelTitle": "Never stored",
+        "title": "A made-up fox dances",
+        "description": "Never stored."
+      },
+      "statistics": {"viewCount": "150", "commentCount": "3"}
+    },
+    {"id": "broken"}
+  ]
+}

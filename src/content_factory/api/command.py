@@ -5,7 +5,7 @@ import os
 import signal
 import sys
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -18,6 +18,7 @@ from content_factory.api.web_build import WebBuild
 from content_factory.backup.command import daily_backup, owner_notices
 from content_factory.backup.notice_adapters import LoggedNotices
 from content_factory.cleanup.command import daily_cleanup
+from content_factory.collection.command import daily_collection
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -132,7 +133,9 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
         # The upkeep of the data folder, which runs with the API alone too.
         backups = daily_backup(data_dir, address, notices)
         cleanup = daily_cleanup(data_dir, open_database)
-        with worker, bot, backups, cleanup:
+        # Not with the API alone, which makes no request to anything outside.
+        collection = nullcontext() if checked is None else daily_collection(data_dir)
+        with worker, bot, backups, cleanup, collection:
             _announce(
                 port,
                 api_only=checked is None,

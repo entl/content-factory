@@ -209,7 +209,7 @@ def test_api_only_needs_no_credentials_and_runs_no_step(
     assert "Traceback" not in running.output()
 
 
-def test_api_only_sends_no_backup_notice_to_telegram(
+def test_api_only_collects_nothing_and_sends_no_notice_to_telegram(
     database: Secret, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", database.get_secret_value())
@@ -220,6 +220,7 @@ def test_api_only_sends_no_backup_notice_to_telegram(
     with served(tmp_path) as running:
         wait_until(lambda: "Content factory:" in running.output())
         assert running.interrupt() == 0, running.output()
+    assert not (tmp_path / "data" / "collected").exists()
 
 
 def stand_in(folder: Path, name: str) -> list[str]:
@@ -452,4 +453,23 @@ def test_cleans_a_due_episode_soon_after_start(
         assert running.interrupt() == 0, running.output()
     assert not (folder / "out" / "silent-1.mp4").exists()
     assert (folder / "out" / "episode.mp4").read_bytes() == b"video"
+    assert "Traceback" not in running.output()
+
+
+@pytest.mark.usefixtures("settings")
+def test_collects_soon_after_start_and_a_stop_ends_a_collection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One source fails, one works and the last collects until it is stopped."""
+    started = tmp_path / "collecting"
+    monkeypatch.setenv("FAKE_HANGING_SOURCE", str(started))
+    collected = tmp_path / "data" / "collected"
+    with served(tmp_path, *stand_in(tmp_path, "worker")) as running:
+        wait_until(started.exists)
+        assert len(list((collected / "working").glob("*.json"))) == 1
+        assert running.request("GET", "/api/board")["worker"] == "running"
+        assert running.interrupt() == 0, running.output()
+    assert sorted(path.name for path in collected.iterdir()) == ["working"]
+    assert "the collection from failing failed: made up to fail" in running.output()
+    assert "collected 1 items from working" in running.output()
     assert "Traceback" not in running.output()
