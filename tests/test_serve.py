@@ -274,9 +274,7 @@ def test_a_child_that_ends_is_named_and_the_rest_goes_on(
         wait_until(lambda: "API_OWNER_SECRET is not set" in running.output())
         expected = "stopped" if ended == "worker" else "running"
         # It says so just before the thread that watched the process is gone.
-        wait_until(
-            lambda: running.request("GET", "/api/board")["worker"] == expected
-        )
+        wait_until(lambda: running.request("GET", "/api/board")["worker"] == expected)
         assert running.interrupt() == 0, running.output()
 
 
