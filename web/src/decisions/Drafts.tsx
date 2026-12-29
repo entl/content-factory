@@ -1,11 +1,15 @@
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { Draft } from "../factory/model";
 import type { WriteFailure } from "../factory/ports";
 import { useServices } from "../live/services";
 import { useLiveReading } from "../live/useLiveReading";
 import { failureMessage } from "../owner/failureMessage";
 import { SECRET_NEEDED, type SecretEntry } from "../owner/useSecretEntry";
+import { Hint } from "../ui/Hint";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
+import { Section } from "../ui/Section";
 
 type Report = { failed: boolean; text: string };
 
@@ -24,22 +28,19 @@ export function Drafts({ secret }: { secret: SecretEntry }) {
   }
 
   return (
-    <section aria-labelledby="drafts">
-      <h2 id="drafts" ref={heading} tabIndex={-1}>
-        Drafts to confirm
-      </h2>
+    <Section title="Drafts to confirm" headingRef={heading}>
       <div role="status">{report?.failed === false && <p>{report.text}</p>}</div>
       {report?.failed && (
-        <p className="notice notice-error" role="alert">
-          {report.text}
-        </p>
+        <Notice tone="error" role="alert">
+          <p>{report.text}</p>
+        </Notice>
       )}
       <Loaded reading={reading} about="drafts">
         {(drafts) =>
           drafts.length === 0 ? (
-            <p>No drafts wait to be confirmed.</p>
+            <Hint>No drafts wait to be confirmed.</Hint>
           ) : (
-            <ul className="cards">
+            <ul className="divide-y">
               {drafts.map((draft) => (
                 <DraftItem
                   key={draft.publication_id}
@@ -54,7 +55,7 @@ export function Drafts({ secret }: { secret: SecretEntry }) {
           )
         }
       </Loaded>
-    </section>
+    </Section>
   );
 }
 
@@ -90,16 +91,17 @@ function DraftItem({ draft, secret, onSending, onConfirmed, onFailed }: ItemProp
   }
 
   return (
-    <li className="card">
-      <p>{nameOf(draft)}</p>
-      <button
+    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+      <p className="min-w-0">{nameOf(draft)}</p>
+      <Button
         type="button"
+        variant="outline"
         aria-label={`Confirm published: ${nameOf(draft)}`}
         aria-disabled={sending}
         onClick={() => void confirm()}
       >
         {sending ? "Confirming…" : "Confirm published"}
-      </button>
+      </Button>
     </li>
   );
 }

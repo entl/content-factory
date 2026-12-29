@@ -1,10 +1,12 @@
 import type { InboxIdea } from "../factory/model";
 import { useServices } from "../live/services";
 import { useLiveReading } from "../live/useLiveReading";
+import { Hint } from "../ui/Hint";
 import { Loaded } from "../ui/Loaded";
 import { LocalTime } from "../ui/LocalTime";
 import { Page } from "../ui/Page";
 import { ProgressDetails } from "../ui/ProgressDetails";
+import { Section } from "../ui/Section";
 import { IdeaForm } from "./IdeaForm";
 
 export function InboxPage({ title }: { title: string }) {
@@ -13,29 +15,30 @@ export function InboxPage({ title }: { title: string }) {
   return (
     <Page title={title}>
       <IdeaForm onAdded={reading.readNow} />
-      <h2>Waiting ideas</h2>
-      <Loaded reading={reading}>{(ideas) => <Ideas ideas={ideas} />}</Loaded>
+      <Section title="Waiting ideas">
+        <Loaded reading={reading}>{(ideas) => <Ideas ideas={ideas} />}</Loaded>
+      </Section>
     </Page>
   );
 }
 
 function Ideas({ ideas }: { ideas: InboxIdea[] }) {
-  if (ideas.length === 0) return <p>The inbox is empty. Add an idea above.</p>;
+  if (ideas.length === 0) return <Hint>The inbox is empty. Add an idea above.</Hint>;
   return (
-    <ul className="cards">
+    <ul className="divide-y">
       {ideas.map((idea) => (
-        <li key={idea.slug} className="card">
+        <li key={idea.slug} className="flex flex-col gap-2 py-3 first:pt-0">
           {idea.text === null ? (
             <>
               <h3>{idea.slug}</h3>
               <p>The text of this idea is missing.</p>
             </>
           ) : (
-            <p className="idea-text">{idea.text}</p>
+            <p className="whitespace-pre-wrap">{idea.text}</p>
           )}
-          <p className="muted">
+          <Hint>
             Added <LocalTime value={idea.created_at} />
-          </p>
+          </Hint>
           <ProgressDetails progress={idea} />
         </li>
       ))}
