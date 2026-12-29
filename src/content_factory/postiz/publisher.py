@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 
 from content_factory.files import UnusableText, read_text
 from content_factory.pipeline.ports import (
+    MAX_CAPTION_LENGTH,
     Clock,
     DraftState,
     DraftStatus,
@@ -32,7 +33,6 @@ from content_factory.storage.records import (
 )
 from content_factory.storage.repositories import OpenStore, Store
 
-MAX_CAPTION_LENGTH = 2000
 DELIVERY_WAIT = timedelta(minutes=10)
 POLL_SECONDS = 10
 # A post is dated by Postiz's own clock, so the search is wider than the attempt.
