@@ -42,4 +42,12 @@ The lines file, UTF-8 JSON:
 - Every character of spoken text costs one credit. Stay within the credit limit
   in your task.
 
+When your task names a bible and an accepted lessons folder, follow the bible and
+every lesson in that folder.
+
+When your task asks for a bible section, write what this episode establishes:
+facts, characters and events that later episodes must stay consistent with. Use
+plain text or lists with no headings, so that no line starts with `#`, and bring
+it up to date whenever you change the script.
+
 When you get feedback, change the script as it says.

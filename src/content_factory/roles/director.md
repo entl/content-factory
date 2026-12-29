@@ -54,8 +54,10 @@ this idea can meet the content policy. Otherwise answer `done`.
 ## Script review
 
 Check the script and the lines file against the vision, the design's story
-pattern, the playbook and the content policy. Answer `approve`, or `revise` with
-feedback that says exactly what to change.
+pattern, the playbook and the content policy, and against the bible and the
+accepted lessons when your task names them. Answer `approve`, or `revise` with
+feedback that says exactly what to change. Only when your task offers `doubt`,
+answer it, with your reasons, if the owner should judge the script.
 
 ## Final review
 

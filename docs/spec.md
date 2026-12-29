@@ -138,9 +138,13 @@ The director chooses among the available designs: the folders of `DATA_DIR/desig
 
 Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, narrator voice and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
 
+The bible then grows by one section for each episode. The script writer supplies it with the script (`bible-section.md`: the facts, characters and events the episode establishes, without headings), and the director reviews it. Once the script is accepted, by the director or by the owner, code appends it under `## Established in episode <n>` at the start of the voice step. It is added once and never changes existing text.
+
 ### Script
 
 Follows the playbook, the design's story pattern, accepted lessons and the bible. It includes a shot table, spoken lines, SFX cues, on-screen text and an estimated credit cost. The default length keeps a take within `VOICE_MAX_CREDITS_PER_TAKE`.
+
+Before the director reviews a script, code checks that `script.md`, `lines.json` and the bible section are usable and that the take's price, as `voice` calculates it, is within that limit. A failed check uses one of the script rounds, and the director does not run.
 
 ### Voice, SFX and animation
 

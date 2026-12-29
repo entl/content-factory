@@ -11,6 +11,7 @@ from typing import ClassVar
 from content_factory.pipeline import progress
 from content_factory.pipeline.outcome import Outcome, Verdict, storable
 from content_factory.pipeline.ports import (
+    BibleKeeper,
     DesignCatalog,
     DraftState,
     EpisodeBrief,
@@ -25,6 +26,7 @@ from content_factory.pipeline.ports import (
     VoiceService,
 )
 from content_factory.pipeline.position import Piece
+from content_factory.pipeline.script_checks import ScriptChecks
 from content_factory.pipeline.vision_document import (
     MAX_EPISODES,
     MIN_EPISODES,
@@ -135,14 +137,20 @@ class ScriptStep(_EpisodeStep):
         "doubt": Verdict.DOUBT,
     }
 
-    def __init__(self, roles: Roles, designs: DesignCatalog) -> None:
+    def __init__(
+        self, roles: Roles, voice: VoiceService, designs: DesignCatalog
+    ) -> None:
         super().__init__(designs)
         self._writer = roles.script_writer
         self._director = roles.director
+        self._checks = ScriptChecks(voice)
 
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
         self._writer.write(brief)
+        problem = self._checks.problem(brief.paths)
+        if problem is not None:
+            return Outcome(Verdict.REJECTED, problem)
         review = self._director.review_script(brief)
         return Outcome(self._VERDICTS[review.verdict], review.feedback)
 
@@ -151,14 +159,23 @@ class VoiceStep(_EpisodeStep):
     step = "voice"
 
     def __init__(
-        self, roles: Roles, voice: VoiceService, designs: DesignCatalog
+        self,
+        roles: Roles,
+        voice: VoiceService,
+        bibles: BibleKeeper,
+        designs: DesignCatalog,
     ) -> None:
         super().__init__(designs)
         self._producer = roles.sound_producer
         self._voice = voice
+        self._bibles = bibles
 
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
+        # Every accepted script passes here, whether the director or the owner
+        # accepted it. Adding it again changes nothing.
+        assert job.episode is not None
+        self._bibles.add_episode(job.paths, job.episode.number)
         try:
             self._voice.buy(job.paths, job.take, frozenset(job.rebuy))
         except UnknownPurchase as unknown:
@@ -275,8 +292,8 @@ def step_handlers(roles: Roles, services: Services) -> dict[Step, StepHandler]:
     handlers: tuple[StepHandler, ...] = (
         SafetyCheckStep(roles),
         VisionStep(roles),
-        ScriptStep(roles, designs),
-        VoiceStep(roles, services.voice, designs),
+        ScriptStep(roles, services.voice, designs),
+        VoiceStep(roles, services.voice, services.bibles, designs),
         SfxStep(roles, designs),
         AnimationStep(roles, services.silent, designs),
         PostProductionStep(roles, services.final, designs),

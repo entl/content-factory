@@ -35,7 +35,7 @@ One voicing of all the spoken lines of one Episode, in order. It is what the per
 _Avoid_: Recording, voiceover
 
 **Bible**:
-The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, narrator voice and content limits, copied from the approved Vision.
+The record of what must stay consistent across one Serial's Episodes: its characters, world rules, Design, narrator voice and content limits, copied from the approved Vision, followed by what each Episode with an accepted Script establishes.
 
 **Shot**:
 One timed stretch of an Episode's picture, listed in the Script's shot table.

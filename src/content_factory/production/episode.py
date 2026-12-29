@@ -56,6 +56,10 @@ class EpisodePaths:
         return self.episode / "lines.json"
 
     @property
+    def bible_section(self) -> Path:
+        return self.episode / "bible-section.md"
+
+    @property
     def public(self) -> Path:
         return self.episode / "public"
 
@@ -82,6 +86,10 @@ class EpisodePaths:
     @property
     def playbook(self) -> Path:
         return self.data_dir / "memory" / "playbook"
+
+    @property
+    def lessons(self) -> Path:
+        return self.data_dir / "memory" / "lessons"
 
     @property
     def sound_library(self) -> Path:
