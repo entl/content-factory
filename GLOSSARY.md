@@ -153,3 +153,13 @@ _Avoid_: Session, call
 **Publication**:
 The record of one Episode on one platform, from the draft sent to the confirmed post.
 _Avoid_: Post, upload
+
+**Draft**:
+An Episode's video in the TikTok inbox, waiting for the Owner to publish it.
+
+**Draft attempt**:
+One try to send a Draft, recorded before the request: sent, refused or unknown.
+
+**Publishing slot**:
+The time from which the calendar lets the next Draft be sent.
+_Avoid_: Schedule

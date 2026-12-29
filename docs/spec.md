@@ -24,7 +24,7 @@ All values are settings.
 | Claude | Owner's own plan, through `claude -p` | All roles share it. Work waits when it runs out |
 | ElevenLabs | `ELEVENLABS_MONTHLY_CREDITS`, `VOICE_MAX_CREDITS_PER_TAKE` | Scripts are sized to fit; escalate when the month runs out |
 | Paid SFX | `SFX_MAX_CREDITS_PER_EPISODE` | Beyond that, escalate |
-| TikTok drafts | About 5 pending per 24 hours | Do not send more while drafts are unpublished |
+| TikTok drafts | About 5 pending per 24 hours, `MAX_UNPUBLISHED_DRAFTS` | Do not send more while that many drafts of the last 24 hours are unpublished |
 | Trend data | Free sources only | Weak TikTok-specific signals at first |
 
 ## 3. Architecture
@@ -166,9 +166,11 @@ The director then compares sampled frames with the shot table.
 
 ### Publishing
 
-- At most one episode a day, at a set hour, in order.
-- Serials do not overlap unless one is paused, in which case the other may use the day.
-- Postiz reports a draft as published once it is uploaded. The factory therefore marks an episode "draft sent", and the owner confirms publication with a Telegram or UI button.
+- At most one episode a day, not before a set hour (`PUBLISH_HOUR`) in the PC's local time, in order. After the PC was off, one overdue draft is sent at once; missed days do not add up.
+- Serials do not overlap unless one is paused, in which case the other may use the day. Approved earlier episodes of a paused serial still publish.
+- A draft goes to the TikTok inbox only, never as a public post. Every send is saved before the request. One with an unknown outcome is never repeated by itself, uses up its day and goes to the owner.
+- An episode waiting for its slot does not block other serials. Details are in [publishing.md](publishing.md).
+- Postiz reports a draft as published once it is in the TikTok inbox. The factory therefore marks an episode "draft sent", and the owner confirms publication with a Telegram or UI button.
 - Labels and disclosures follow the content policy.
 - YouTube Shorts follows TikTok.
 

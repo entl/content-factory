@@ -27,6 +27,8 @@ from content_factory.pipeline.ports import (
     Roles,
     Services,
 )
+from content_factory.pipeline.publishing_calendar import PublishingCalendar
+from content_factory.pipeline.publishing_gate import PublishingGate
 from content_factory.pipeline.scheduler import Scheduler
 from content_factory.pipeline.steps import step_handlers
 from content_factory.serials import Serials
@@ -54,6 +56,7 @@ class Pipeline:
         services: Services,
         inbox: IdeaInbox,
         clock: Clock,
+        calendar: PublishingCalendar,
         plan_wait: timedelta = PLAN_WAIT,
     ) -> None:
         """`plan_wait` is how long to wait when the plan names no reset time."""
@@ -66,13 +69,14 @@ class Pipeline:
         self._clock = clock
         self._serials = Serials(open_store)
         self._journal = Journal(open_store)
-        self._desk = Desk(open_store, decisions, Bibles(data_dir))
+        self._desk = Desk(open_store, decisions, Bibles(data_dir), clock)
+        self._gate = PublishingGate(open_store, self._serials, calendar)
         self._executor = StepExecutor(
             data_dir=data_dir,
             open_store=open_store,
             serials=self._serials,
             journal=self._journal,
-            handlers=step_handlers(roles, _one_render_at_a_time(services, turn)),
+            handlers=step_handlers(roles, _one_render_at_a_time(services, turn), clock),
             clock=clock,
             plan_wait=plan_wait,
         )
@@ -123,6 +127,7 @@ class Pipeline:
                 journal=self._journal,
                 desk=self._desk,
                 clock=self._clock,
+                gate=self._gate,
             ).run()
 
     @contextmanager

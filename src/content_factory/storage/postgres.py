@@ -26,12 +26,15 @@ from content_factory.storage.records import (
     AnswerResult,
     BotChat,
     Decision,
+    DraftAttempt,
+    DraftAttemptState,
     Episode,
     EpisodeStatus,
     Idea,
     IdeaStatus,
     NewAgentRun,
     NewDecision,
+    NewDraftAttempt,
     NewEpisode,
     NewIdea,
     NewPublication,
@@ -272,12 +275,15 @@ class _Episodes(_Table):
             {"serial_id": serial_id},
         )
 
-    def change_status(self, episode_id: int, status: EpisodeStatus) -> Episode:
+    def change_status(
+        self, episode_id: int, status: EpisodeStatus, at: datetime | None = None
+    ) -> Episode:
         return self._one(
             Episode,
             "UPDATE episodes SET status = %(status)s, "
-            "updated_at = statement_timestamp() WHERE id = %(id)s RETURNING *",
-            {"id": episode_id, "status": status},
+            "updated_at = coalesce(%(at)s, statement_timestamp()) "
+            "WHERE id = %(id)s RETURNING *",
+            {"id": episode_id, "status": status, "at": at},
             f"there is no episode {episode_id}",
         )
 
@@ -536,9 +542,10 @@ class _Publications(_Table):
         return self._one(
             Publication,
             "INSERT INTO publications "
-            "(channel_id, episode_id, platform, postiz_post_id) "
+            "(channel_id, episode_id, platform, postiz_post_id, draft_sent_at) "
             "VALUES (%(channel_id)s, %(episode_id)s, %(platform)s, "
-            "%(postiz_post_id)s) RETURNING *",
+            "%(postiz_post_id)s, "
+            "coalesce(%(draft_sent_at)s, statement_timestamp())) RETURNING *",
             vars(publication),
         )
 
@@ -572,6 +579,60 @@ class _Publications(_Table):
             Publication,
             "SELECT * FROM publications WHERE published_at IS NULL ORDER BY id",
             {},
+        )
+
+    def list_all(self) -> list[Publication]:
+        return self._fetch(Publication, "SELECT * FROM publications ORDER BY id", {})
+
+
+class _DraftAttempts(_Table):
+    def start(self, attempt: NewDraftAttempt) -> DraftAttempt:
+        return self._one(
+            DraftAttempt,
+            "INSERT INTO draft_attempts (channel_id, episode_id, started_at, state) "
+            "VALUES (%(channel_id)s, %(episode_id)s, %(started_at)s, 'started') "
+            "RETURNING *",
+            vars(attempt),
+        )
+
+    def record_post_id(self, attempt_id: int, post_id: str) -> DraftAttempt:
+        return self._change(
+            attempt_id,
+            "UPDATE draft_attempts SET postiz_post_id = %(post_id)s "
+            "WHERE id = %(id)s RETURNING *",
+            {"post_id": post_id},
+        )
+
+    def settle(self, attempt_id: int, state: DraftAttemptState) -> DraftAttempt:
+        return self._change(
+            attempt_id,
+            "UPDATE draft_attempts SET state = %(state)s WHERE id = %(id)s RETURNING *",
+            {"state": state},
+        )
+
+    def latest(self, episode_id: int) -> DraftAttempt | None:
+        return self._first(
+            DraftAttempt,
+            "SELECT * FROM draft_attempts WHERE episode_id = %(episode_id)s "
+            "ORDER BY id DESC LIMIT 1",
+            {"episode_id": episode_id},
+        )
+
+    def list_possible(self) -> list[DraftAttempt]:
+        return self._fetch(
+            DraftAttempt,
+            "SELECT * FROM draft_attempts WHERE state <> 'refused' ORDER BY id",
+            {},
+        )
+
+    def _change(
+        self, attempt_id: int, query: LiteralString, params: _Params
+    ) -> DraftAttempt:
+        return self._one(
+            DraftAttempt,
+            query,
+            {"id": attempt_id, **params},
+            f"there is no draft attempt {attempt_id}",
         )
 
 
@@ -651,6 +712,7 @@ class _PostgresStore:
         self.decisions = _Decisions(connection)
         self.usage = _Usage(connection)
         self.publications = _Publications(connection)
+        self.draft_attempts = _DraftAttempts(connection)
         self.telegram_messages = _TelegramMessages(connection)
 
 

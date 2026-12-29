@@ -4,6 +4,8 @@ Every function changes one store, so that its changes are saved together with
 whatever else that store's transaction holds.
 """
 
+from datetime import datetime
+
 from content_factory.storage.records import (
     NewEpisode,
     NewPublication,
@@ -26,12 +28,19 @@ def start_production(store: Store, serial: Serial, episodes: int) -> None:
 
 
 def record_draft(
-    store: Store, serial: Serial, episode_id: int, post_id: str | None
+    store: Store,
+    serial: Serial,
+    episode_id: int,
+    post_id: str | None,
+    sent_at: datetime,
 ) -> None:
     if not store.publications.get_for_episode(episode_id):
         store.publications.record_draft(
             NewPublication(
-                episode_id=episode_id, platform=PLATFORM, postiz_post_id=post_id
+                episode_id=episode_id,
+                platform=PLATFORM,
+                postiz_post_id=post_id,
+                draft_sent_at=sent_at,
             )
         )
     # The owner may have confirmed it since: an answer is replayed after a crash.

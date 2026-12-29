@@ -523,9 +523,10 @@ def test_the_configured_wait_is_used(factory: Factory) -> None:
 
 def test_a_draft_is_still_sent_during_a_plan_wait(factory: Factory) -> None:
     factory.world.answers["send_draft"] = [StepFailed("Postiz is down")]
+    factory.clock.advance(18 * 3600)  # the calendar's hour
     factory.approve_vision()
     factory.run()
-    until = START + timedelta(hours=1)
+    until = factory.clock() + timedelta(hours=1)
     factory.world.answers["write"] = [PlanReached("limit", until, None)]
     factory.submit("owl")
     factory.run()
@@ -768,7 +769,7 @@ def test_an_escalation_pauses_its_episode_and_the_later_ones(
     factory.run()
     assert factory.statuses()[2] == ["draft_sent", "production", "pending"]
 
-    until = START + timedelta(hours=1)
+    until = factory.clock() + timedelta(hours=1)
     factory.world.answers["write:ep-01"] = [PlanReached("limit", until, None)]
     factory.submit("owl")
     factory.run()  # a second serial may start

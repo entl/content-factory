@@ -14,6 +14,7 @@ from content_factory.pipeline.outcome import Outcome, Verdict, storable
 from content_factory.pipeline.ports import (
     BibleKeeper,
     Casting,
+    Clock,
     DesignCatalog,
     DraftState,
     EpisodeBrief,
@@ -23,6 +24,7 @@ from content_factory.pipeline.ports import (
     Roles,
     Services,
     SoundService,
+    UnknownDraft,
     UnknownPurchase,
     UnusableVision,
     VisionBrief,
@@ -268,9 +270,10 @@ class PostProductionStep(_EpisodeStep):
 class FinalReviewStep(_EpisodeStep):
     step = "final_review"
 
-    def __init__(self, roles: Roles, designs: DesignCatalog) -> None:
+    def __init__(self, roles: Roles, designs: DesignCatalog, clock: Clock) -> None:
         super().__init__(designs)
         self._director = roles.director
+        self._clock = clock
 
     def work(self, job: Job) -> Outcome:
         review = self._director.review_video(self._brief(job))
@@ -285,33 +288,41 @@ class FinalReviewStep(_EpisodeStep):
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:
         if outcome.verdict is Verdict.DONE:
             assert job.episode is not None
-            store.episodes.change_status(job.episode.id, "approved")
+            store.episodes.change_status(job.episode.id, "approved", self._clock())
 
 
 class PublishingStep(StepHandler):
     step = "publishing"
 
-    def __init__(self, publisher: Publisher) -> None:
+    def __init__(self, publisher: Publisher, clock: Clock) -> None:
         self._publisher = publisher
+        self._clock = clock
 
     def work(self, job: Job) -> Outcome:
         # The running step run records that a draft is about to be sent. Only
         # the owner's "send again" may skip asking, and only the first time.
-        if not (job.fresh and job.send_again):
-            found = self._publisher.find_draft(job.paths)
-            if found.state is DraftState.SENT:
-                return Outcome(post_id=found.post_id)
-            if found.state is DraftState.UNKNOWN:
-                return Outcome(Verdict.UNKNOWN, "the publisher cannot tell")
-        return Outcome(post_id=self._publisher.send_draft(job.paths))
+        try:
+            if not (job.fresh and job.send_again):
+                found = self._publisher.find_draft(job.paths)
+                if found.state is DraftState.SENT:
+                    return Outcome(post_id=found.post_id)
+                if found.state is DraftState.UNKNOWN:
+                    return Outcome(Verdict.UNKNOWN, found.reason)
+            return Outcome(post_id=self._publisher.send_draft(job.paths))
+        except UnknownDraft as unknown:
+            return Outcome(Verdict.UNKNOWN, str(unknown))
 
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:
         if outcome.verdict is Verdict.DONE:
             assert job.serial is not None and job.episode is not None
-            progress.record_draft(store, job.serial, job.episode.id, outcome.post_id)
+            progress.record_draft(
+                store, job.serial, job.episode.id, outcome.post_id, self._clock()
+            )
 
 
-def step_handlers(roles: Roles, services: Services) -> dict[Step, StepHandler]:
+def step_handlers(
+    roles: Roles, services: Services, clock: Clock
+) -> dict[Step, StepHandler]:
     designs = services.designs
     handlers: tuple[StepHandler, ...] = (
         SafetyCheckStep(roles),
@@ -321,7 +332,7 @@ def step_handlers(roles: Roles, services: Services) -> dict[Step, StepHandler]:
         SfxStep(services.sounds, designs),
         AnimationStep(roles, services.silent, designs),
         PostProductionStep(roles, services.final, designs),
-        FinalReviewStep(roles, designs),
-        PublishingStep(services.publisher),
+        FinalReviewStep(roles, designs, clock),
+        PublishingStep(services.publisher, clock),
     )
     return {handler.step: handler for handler in handlers}

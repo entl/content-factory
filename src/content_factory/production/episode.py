@@ -28,6 +28,10 @@ class EpisodePaths:
     episode_id: str
 
     @property
+    def number(self) -> int:
+        return int(self.episode_id.removeprefix("ep-"))
+
+    @property
     def serial(self) -> Path:
         return self.data_dir / "serials" / self.slug
 
