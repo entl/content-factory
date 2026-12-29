@@ -5,13 +5,19 @@ cut off and is run again.
 """
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
 from content_factory.analysis import escalation, rules
-from content_factory.analysis.ports import Brief, Researcher, TrendMemory
+from content_factory.analysis.ports import (
+    Brief,
+    Research,
+    Researcher,
+    TrendMemory,
+)
 from content_factory.analysis.result import RefusedResult
-from content_factory.errors import StorageError
+from content_factory.errors import StorageError, UnstorableValue
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import Clock
 from content_factory.production.ports import (
@@ -116,12 +122,25 @@ class TrendAnalysis:
         except Exception as error:  # noqa: BLE001 - every failure escalates
             self._fail(analysis, escalation.unexpected(error), type(error).__name__)
         else:
+            self._accept(analysis, research, read_until)
+
+    def _accept(
+        self,
+        analysis: Analysis,
+        research: Research,
+        read_until: Mapping[str, datetime],
+    ) -> None:
+        try:
             with self._open_store() as store:
                 accepted = store.analyses.accept(
                     analysis.id,
                     research.result,
                     {**read_until, **research.read_until},
                 )
+        except UnstorableValue as error:
+            # Left unfinished, the role would run again and again.
+            self._fail(analysis, escalation.NOT_STORED, error)
+        else:
             self._apply(accepted)
 
     def _writes(self, result: Any) -> tuple[TrendWrite, ...]:
@@ -147,7 +166,7 @@ class TrendAnalysis:
             _log.warning("the trends are busy: the analysis is saved later")
         except OSError as error:
             _log.warning("saving the analysis is tried again: %s", type(error).__name__)
-        except (RefusedResult, TrendError) as error:
+        except (RefusedResult, TrendError, UnstorableValue) as error:
             self._fail(analysis, escalation.NOT_APPLIED, error)
         except StorageError:
             raise

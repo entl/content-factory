@@ -9,6 +9,10 @@ class StorageError(Exception):
     """A database failure. The message is one line with no password or address."""
 
 
+class UnstorableValue(StorageError):
+    """The database refuses a value, so trying again cannot help."""
+
+
 class MaterialError(Exception):
     """A decision's material is not a path inside DATA_DIR."""
 

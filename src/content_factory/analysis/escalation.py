@@ -7,6 +7,7 @@ from content_factory.storage.records import NewDecision
 
 REFUSED = "its result was refused, also on the second attempt"
 ROLE_FAILED = "the researcher did not finish. agent-runs.jsonl says how it ended"
+NOT_STORED = "its result could not be stored in the database"
 NOT_APPLIED = (
     "its result could not be saved to the trends, perhaps only in part. Check "
     "memory/trends"

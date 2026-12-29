@@ -210,7 +210,9 @@ def _recorded_attempt(
         # What is recorded when the attempt is interrupted.
         attempt = _Attempt(OtherError("interrupted"))
         try:
-            attempt = _checked(request, _attempt(request, start + request.time_limit))
+            # Kept before the check, so that a failing check loses no usage.
+            attempt = _attempt(request, start + request.time_limit)
+            attempt = _checked(request, attempt)
         finally:
             record = {
                 "started_at": started_at.isoformat(),

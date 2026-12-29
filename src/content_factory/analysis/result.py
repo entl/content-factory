@@ -7,7 +7,13 @@ from typing import Any
 
 from content_factory.production.schema import object_schema
 from content_factory.trends.merge import TrendUpdate
-from content_factory.trends.model import Detail, Evidence, Stage, Trend
+from content_factory.trends.model import (
+    Detail,
+    Evidence,
+    Stage,
+    Trend,
+    trend_name,
+)
 
 MAX_ADDITIONS = 10
 MAX_LINES = 10  # of an entry's evidence and of each of its detail sections
@@ -82,7 +88,9 @@ def _update(entry: Mapping[str, Any], today: date) -> Update:
         _details(entry),
         _evidence(entry, today),
     )
-    return Update(entry["name"], changes, entry["archive"])
+    # Checked although only its identity is used: the whole result is stored, and
+    # an identity passes over characters that the database refuses.
+    return Update(trend_name(entry["name"]), changes, entry["archive"])
 
 
 def _addition(entry: Mapping[str, Any], today: date) -> Trend:

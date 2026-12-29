@@ -66,8 +66,7 @@ class Trend:
     details: Mapping[Detail, Sequence[str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        name = _one_line(self.name, "the name", _NAME_LENGTH)
-        identity(name)  # refuses a name that no trend can be found by
+        name = trend_name(self.name)
         _check_date(self.last_seen, "the last-seen date")
         if not self.evidence:
             raise InvalidTrend("there is no evidence")
@@ -104,6 +103,13 @@ class TrendListing:
     active: tuple[Trend, ...]
     archived: tuple[Trend, ...]
     skipped: tuple[SkippedTrend, ...]
+
+
+def trend_name(value: str) -> str:
+    """`value` as a trend's name. Raises `InvalidTrend` when it can be none."""
+    name = _one_line(value, "the name", _NAME_LENGTH)
+    identity(name)  # refuses a name that no trend can be found by
+    return name
 
 
 def _one_line(value: str, what: str, limit: int) -> str:

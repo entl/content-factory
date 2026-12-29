@@ -241,6 +241,10 @@ STORED = {"seen": "2029-12-01", "address": SEEN.address, "text": SEEN.text}
         ([update("Lamps", details={"Hooks": ["x"] * 11})], []),
         ([update("Lamps")], [entry("../..")]),
         ([update("Lamps")], [entry("Damaged")]),
+        # They match "Lamps", but the database takes neither.
+        ([update("Lamps\x00")], []),
+        ([update("Lamps\ud800")], []),
+        ([update("Lamps" + "!" * 100)], []),
     ],
 )
 def test_a_bad_result_changes_no_trend(
@@ -259,6 +263,27 @@ def test_a_bad_result_changes_no_trend(
     assert files(folder) == before
     (question,) = analyses.factory.open_decisions()
     assert "refused" in question.reason
+
+
+class UncheckedResearcher(FakeResearcher):
+    """Gives a result that its check would not have passed."""
+
+    def research(self, brief: Brief, check: ResultCheck) -> Research:
+        return super().research(brief, lambda result: None)
+
+
+@pytest.mark.parametrize("text", ["\x00", "\ud800"])
+def test_a_result_the_database_refuses_is_not_researched_again(
+    analyses: Analyses, text: str
+) -> None:
+    researcher = UncheckedResearcher(found() | {"extra": text})
+
+    analyses.run(researcher)
+    analyses.run(researcher)
+
+    assert len(researcher.briefs) == 1
+    (question,) = analyses.factory.open_decisions()
+    assert "could not be stored" in question.reason
 
 
 @pytest.mark.parametrize("second_is_valid", [True, False])

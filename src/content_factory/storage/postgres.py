@@ -17,7 +17,7 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 
-from content_factory.errors import StorageError
+from content_factory.errors import StorageError, UnstorableValue
 from content_factory.settings import Secret
 from content_factory.storage import migrator
 from content_factory.storage.records import (
@@ -75,7 +75,8 @@ _Params = Mapping[str, object]
 def storage_error(error: psycopg.Error) -> StorageError:
     # Only the server's one-line summary: libpq's own messages name the address.
     summary = error.diag.message_primary or "the connection was lost"
-    return StorageError(f"database error: {summary}")
+    kind = UnstorableValue if isinstance(error, psycopg.DataError) else StorageError
+    return kind(f"database error: {summary}")
 
 
 def connect(address: Secret) -> _Connection:
