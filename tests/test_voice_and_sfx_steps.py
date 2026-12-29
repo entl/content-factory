@@ -4,11 +4,11 @@ sound services on fake connections."""
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from pipeline_fakes import VOICE_NAME, Factory, FakeRoles, vision_text
-from sound_fakes import Eleven, Reply, connect
+from sound_fakes import FREESOUND_KEY, Eleven, Reply, Sounds, connect, found, wav
 
 from content_factory import freesound, voice
 from content_factory.lines import Row
@@ -21,7 +21,7 @@ from content_factory.pipeline.ports import (
     UnusableVision,
 )
 from content_factory.pipeline.script_checks import ScriptChecks
-from content_factory.pipeline.sfx_plan import Cue, FindCue
+from content_factory.pipeline.sfx_plan import Cue, FindCue, LibraryCue, MadeCue
 from content_factory.pipeline.vision_document import VisionDocument
 from content_factory.pipeline.voice_list import SerialCasting, read_voice_list
 from content_factory.pipeline.voice_service import LedgerVoice
@@ -44,7 +44,7 @@ class Died(BaseException):
 class Roles(FakeRoles):
     """Writes these rows; plans one bought sound for each cue."""
 
-    rows: list[dict[str, str]] = ROWS
+    rows: ClassVar[list[dict[str, str]]] = ROWS
 
     def write(self, brief: EpisodeBrief) -> None:
         super().write(brief)
@@ -419,6 +419,49 @@ def test_an_unknown_voice_request_needs_a_new_approval_each_time(
 
 
 # Sounds
+
+
+class FromEverySource(Roles):
+    """One cue for each source."""
+
+    rows: ClassVar[list[dict[str, str]]] = [
+        ROWS[0],
+        *({"type": "SFX", "text": t} for t in ("a", "b", "c", "d")),
+    ]
+
+    def plan_sfx(self, brief: EpisodeBrief) -> Sequence[Cue]:
+        made = brief.paths.episode / "made.wav"
+        made.write_bytes(wav(0.2))
+        return (
+            LibraryCue(1, "wind.wav"),
+            MadeCue(2, "made.wav"),
+            FindCue(3, "door", "a door", 2),
+            FindCue(4, "owl", "an owl", 2),
+        )
+
+
+def test_a_run_fills_a_cue_from_each_source(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web = Sounds(results={"door": [found()]})
+    monkeypatch.setattr(freesound, "HTTPSConnection", web)
+    monkeypatch.setenv("FREESOUND_API_KEY", FREESOUND_KEY)
+    (studio.data_dir / "sfx").mkdir()
+    (studio.data_dir / "sfx" / "wind.wav").write_bytes(wav())
+    studio.roles = FromEverySource(studio.world)
+
+    studio.produce()
+
+    listed = json.loads(studio.paths.sfx_cues.read_bytes())
+    assert [each["source"] for each in listed] == [
+        "library",
+        "code",
+        "freesound",
+        "elevenlabs",
+    ]
+    for each in listed:
+        assert (studio.paths.episode / each["file"]).is_file()
+    assert studio.questions() == []
 
 
 @pytest.fixture
