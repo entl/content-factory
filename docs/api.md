@@ -49,12 +49,16 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/serials/{slug}/episodes/{number}/media/{path}` | One of them; byte ranges work |
 | `GET /api/decisions` | The open decisions |
 | `GET /api/decisions/{id}` | One decision, open or answered |
+| `GET /api/decisions/{id}/material` | The files of a decision's [material](#material) |
+| `GET /api/decisions/{id}/material/{path}` | One of them; byte ranges work |
+| `GET /api/publications/unconfirmed` | The sent drafts not yet confirmed as published |
 | `GET /api/inbox` | The ideas not yet started, oldest first |
 | `GET /api/usage` | This UTC month: credits by provider and every request, newest first |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
 | `POST /api/inbox` | Adds an idea |
 | `POST /api/decisions/{id}/answer` | Answers a decision |
+| `POST /api/publications/{id}/confirm` | Confirms that a draft was published |
 
 ### What the board says
 
@@ -106,6 +110,38 @@ the `decision` as stored and `recorded`. The first answer wins, from here or fro
 Telegram: `recorded` is false when it was decided before, and `decision` shows the
 answer that counts.
 
+### Material
+
+A decision is about one file or folder in `DATA_DIR`, or nothing. The listing
+has `state` (`none`, `missing`, `empty` or `found`), `files` with `path`, `size`
+and `content_type`, and `truncated`. A single file and a folder look the same: a
+file's `path` is its name, a folder's files have paths within it. At most 1000
+entries of a folder are looked at, and `truncated` says that there were more. An
+unknown decision is 404; missing and empty material are not errors.
+
+Served are the types of [media](#media), and `.md` and `.txt` as
+`text/plain; charset=utf-8`. Other files are listed with a null `content_type`
+and not served, and every file that is not in the listing is 404.
+
+Each request checks again, so what changed since the decision was opened is
+refused too:
+
+- Links and junctions are never followed, also when the material or a folder
+  above it has become one.
+- `run`, `node_modules` and names starting with a dot are neither listed nor
+  served, in any letter case, at any depth, also as part of the material's path.
+- Files are sent with `Cache-Control: no-cache` and
+  `Content-Security-Policy: default-src 'none'; sandbox`.
+
+### Confirming a draft
+
+```
+POST /api/publications/3/confirm
+```
+
+It marks the publication and its episode as published, as the button in Telegram
+does. Confirming again is 200 and changes nothing. An unknown id is 404.
+
 ### Media
 
 Only `.mp4`, `.webm`, `.wav`, `.mp3`, `.png`, `.jpg`, `.jpeg` and `.webp` files of
@@ -126,9 +162,15 @@ Changes of files, such as a render's progress or a new media file, send no event
 ## Web UI
 
 `serve` gives the built app on the API's own address: the Board at `/` (every
-serial with its episodes) and the Inbox at `/inbox` (the ideas not yet started,
-and a form to add one). Both update themselves over the event stream. Answering a
-decision is not part of it yet.
+serial with its episodes), the Inbox at `/inbox` (the ideas not yet started, and
+a form to add one) and Decisions at `/decisions`. All update themselves over the
+event stream, and the navigation shows how many decisions are open.
+
+Decisions lists each open decision with its material and takes the answer. Text
+is shown as written, without Markdown. A decision answered there or in Telegram
+stays on the page as decided until you leave it. Material is read when a decision
+first appears; reload the page to see files that changed since. Below are the
+drafts to confirm as published.
 
 Build it once, and again after a change, from the repository's root:
 
@@ -146,7 +188,7 @@ build made while it runs is picked up.
 - The app's page is sent with `Cache-Control: no-cache`. Everything outside `/api`
   has a Content-Security-Policy that allows only the own origin and no framing.
 
-To add an idea, type the owner secret into the form. It is kept in the tab's
+To add an idea, answer or confirm, type the owner secret into the page. It is kept in the tab's
 `sessionStorage`: it survives a reload, goes when the tab closes, and is sent only
 in the `Authorization` header of writes. A wrong one is forgotten and asked for
 again; "Replace secret" changes it.
