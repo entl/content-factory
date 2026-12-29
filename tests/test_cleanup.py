@@ -21,6 +21,7 @@ from content_factory.cleanup.command import build_cleaner
 from content_factory.cleanup.rules import INTERMEDIATE, Candidate, due_episodes
 from content_factory.cleanup.schedule import ScheduledCleanup
 from content_factory.cli import main
+from content_factory.files import replace_file
 from content_factory.locking import file_lock
 from content_factory.settings import Secret
 from content_factory.storage.postgres import open_store
@@ -275,7 +276,9 @@ def link_folder(link: Path, target: Path) -> None:
 
 
 def replace_with_link(folder: Path, elsewhere: Path) -> None:
-    folder.rename(elsewhere)
+    # Windows refuses to rename a folder while anything, a virus scanner say,
+    # has a file in it open. `replace_file` waits a moment for that to pass.
+    replace_file(folder, elsewhere)
     link_folder(folder, elsewhere)
 
 
