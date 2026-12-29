@@ -334,6 +334,27 @@ def spent_credits(
     )
 
 
+def buy_take(serial: str, episode: str, rebuy: AbstractSet[str]) -> None:
+    """Like `voice`, for a caller that approves resends request by request.
+
+    A row that may already have been paid for is sent again only when `rebuy`
+    names every such request; otherwise `Unresolved` is raised with all of them,
+    also when the request that left the row unresolved was made by this call.
+    """
+    settings = load_voice_settings()
+    episode_dir = _episode_dir(settings.data_dir, serial, episode)
+    rows = read_lines(episode_dir / "lines.json")
+
+    with _locked_take(settings, rows) as take:
+        take.ledger.require_approval(take.missing(), rebuy)
+        try:
+            take.buy(settings.api_key, resend=True)
+        except (VoiceError, OSError):
+            take.ledger.require_approval(take.missing(), rebuy)
+            raise
+        _write(episode_dir / "public", _outputs(rows, take.speech))
+
+
 def voice(
     serial: str, episode: str, resend: bool, approved: AbstractSet[str] | None = None
 ) -> Result:

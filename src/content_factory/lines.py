@@ -38,6 +38,10 @@ def _is_text(value: object) -> TypeGuard[str]:
     return True
 
 
+def is_voice_id(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9]+", value) is not None
+
+
 def _row(path: Path, line: int, row: object, voices: dict[str, object]) -> Row:
     where = f"{path}: rows[{line}]"
     if not isinstance(row, dict):
@@ -55,7 +59,7 @@ def _row(path: Path, line: int, row: object, voices: dict[str, object]) -> Row:
     voice_id = voices.get(speaker)
     if voice_id is None or voice_id == "":
         raise VoiceError(f"{where}: speaker {speaker!r} has no voice ID in voices")
-    if not isinstance(voice_id, str) or not re.fullmatch(r"[A-Za-z0-9]+", voice_id):
+    if not is_voice_id(voice_id):
         raise VoiceError(
             f"{where}: the voice ID of speaker {speaker!r} must be only ASCII "
             "letters and digits"
@@ -73,6 +77,11 @@ def read_lines(path: Path) -> list[Row]:
         raw = path.read_bytes()
     except FileNotFoundError:
         raise VoiceError(f"{path} does not exist") from None
+    return parse_lines(path, raw)
+
+
+def parse_lines(path: Path, raw: bytes) -> list[Row]:
+    """The rows of this content; `path` only names it in errors."""
     try:
         document = json.loads(raw.decode("utf-8-sig"))
     except (ValueError, RecursionError):

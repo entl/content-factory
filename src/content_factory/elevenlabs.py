@@ -1,4 +1,4 @@
-"""One ElevenLabs text-to-speech request, and what its response holds."""
+"""One ElevenLabs request, speech or sound effect, and what speech holds."""
 
 import base64
 import json
@@ -12,6 +12,9 @@ from content_factory import mp3
 
 HOST = "api.elevenlabs.io"
 MODEL = "eleven_v4"
+# v2 is removed on 2027-03-01.
+SOUND_MODEL = "eleven_text_to_sound_v3"
+SOUND_FORMAT = "mp3_44100_128"
 TIMEOUT_SECONDS = 300
 # Text in square brackets directs the delivery, such as [whispers]; it is not
 # a spoken word.
@@ -65,6 +68,23 @@ def _refusal(response: HTTPResponse) -> str:
 
 def request_speech(api_key: str, voice_id: str, text: str) -> Reply:
     """Send one request, once. Errors are returned, never raised."""
+    return _post(
+        api_key,
+        f"/v1/text-to-speech/{voice_id}/with-timestamps?output_format=mp3_44100_128",
+        {"text": text, "model_id": MODEL},
+    )
+
+
+def request_sound(api_key: str, prompt: str, seconds: float) -> Reply:
+    """Send one sound effect request, once. Errors are returned, never raised."""
+    return _post(
+        api_key,
+        f"/v1/sound-generation?output_format={SOUND_FORMAT}",
+        {"text": prompt, "duration_seconds": seconds, "model_id": SOUND_MODEL},
+    )
+
+
+def _post(api_key: str, path: str, payload: dict[str, object]) -> Reply:
     connection = HTTPSConnection(
         HOST, timeout=TIMEOUT_SECONDS, context=ssl.create_default_context()
     )
@@ -78,9 +98,8 @@ def request_speech(api_key: str, voice_id: str, text: str) -> Reply:
         try:
             connection.request(
                 "POST",
-                f"/v1/text-to-speech/{voice_id}/with-timestamps"
-                "?output_format=mp3_44100_128",
-                body=json.dumps({"text": text, "model_id": MODEL}).encode(),
+                path,
+                body=json.dumps(payload).encode(),
                 headers={"xi-api-key": api_key, "Content-Type": "application/json"},
             )
             response = connection.getresponse()

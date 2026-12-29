@@ -6,7 +6,7 @@ counted across processes and restarts.
 
 import json
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -37,7 +37,9 @@ from content_factory.pipeline.ports import (
     Vision,
     VisionBrief,
 )
+from content_factory.pipeline.sfx_plan import Cue
 from content_factory.pipeline.vision_document import HEADINGS
+from content_factory.pipeline.voice_list import SerialCasting
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import CheckResult, RenderResult
 from content_factory.production.state import CheckRecord
@@ -79,6 +81,7 @@ class KeptConnections:
 
 
 SLUG = "fox"
+VOICE_NAME = "teller"
 START = datetime(2030, 1, 1, tzinfo=UTC)
 
 
@@ -172,6 +175,7 @@ def vision_text(episodes: int = 3, design_id: str = "v6") -> str:
     bodies = {heading: f"The {heading.lower()} of a fox story." for heading in HEADINGS}
     bodies["Episodes"] = plan
     bodies["Design"] = f"The design {design_id}."
+    bodies["Voices"] = f"- Narrator: {VOICE_NAME}"
     sections = (f"## {heading}\n\n{body}\n" for heading, body in bodies.items())
     return "\n".join(("# Vision\n", *sections))
 
@@ -231,9 +235,16 @@ class FakeRoles:
         self.world.done("judge_take", brief.paths.episode_id)
         return result
 
-    def make_sfx(self, brief: EpisodeBrief) -> None:
-        self._episode("sfx", brief)
-        self.world.done("sfx", brief.paths.episode_id)
+    def revise_lines(self, brief: EpisodeBrief) -> Mapping[int, str]:
+        """A tag more on the first row: a change of delivery only."""
+        rows = json.loads(brief.paths.lines.read_bytes())["rows"]
+        default = {0: f"[again] {rows[0]['text']}"}
+        result: Mapping[int, str] = self._episode("revise_lines", brief, default)
+        self.world.done("revise_lines", brief.paths.episode_id)
+        return result
+
+    def plan_sfx(self, brief: EpisodeBrief) -> Sequence[Cue]:
+        raise AssertionError("FakeSounds plans nothing")
 
     def animate(self, brief: EpisodeBrief) -> None:
         self._episode("animate", brief)
@@ -275,6 +286,16 @@ class FakeVoice:
     def price(self, paths: EpisodePaths) -> Quote:
         """Free: every take is within the limit."""
         return Quote(frozenset(), frozenset(), 0, 0, (), 1000, 1000)
+
+
+class FakeSounds:
+    def __init__(self, world: World) -> None:
+        self.world = world
+
+    def make(self, brief: EpisodeBrief, rebuy: AbstractSet[str]) -> None:
+        episode = brief.paths.episode_id
+        self.world.call("sfx", episode, feedback=brief.feedback)
+        self.world.done("sfx", episode)
 
 
 class FakeRenderer:
@@ -352,6 +373,9 @@ class Factory:
         self.database = database
         self.data_dir = folder / "data"
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        (self.data_dir / "voices.json").write_text(
+            json.dumps({VOICE_NAME: {"id": "fakeVoice"}}), encoding="utf-8"
+        )
         self.world = World(folder / "world")
         self.clock = Clock()
         self.open_store: OpenStore = open_store_with or KeptConnections(database)
@@ -363,6 +387,8 @@ class Factory:
         world = self.world
         services: dict[str, Any] = {
             "voice": self.voice,
+            "casting": SerialCasting(self.data_dir),
+            "sounds": FakeSounds(world),
             "silent": Filming(
                 FakeRenderer(world, "silent_render"),
                 FakeChecker(world, "silent_check"),

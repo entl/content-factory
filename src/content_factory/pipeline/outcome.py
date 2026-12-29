@@ -33,7 +33,7 @@ class Outcome:
     verdict: Verdict = Verdict.DONE
     reason: str = ""
     redo: str | None = None  # what the final review wants redone
-    requests: tuple[str, ...] = ()  # voice requests with an unknown outcome
+    requests: tuple[str, ...] = ()  # paid requests with an unknown outcome
     episodes: int = 0  # planned by the vision
     design_id: str | None = None  # chosen by the vision
     post_id: str | None = None  # of a sent draft

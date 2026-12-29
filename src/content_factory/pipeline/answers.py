@@ -52,7 +52,7 @@ def _treat_as_sent(position: Position) -> Answered:
 
 def _allow_rebuy(position: Position) -> Answered:
     assert position.asking is not None
-    return _go(Node.VOICE, rebuy=position.asking.requests)(position)
+    return _again(replace(position, rebuy=position.asking.requests))
 
 
 def _another_take(position: Position) -> Answered:
@@ -105,7 +105,7 @@ _TABLE: Mapping[Question, _Row] = {
         "buy that request again, which may charge you twice",
         _allow_rebuy,
         "run the step again with your instructions, without buying that request",
-        _go(Node.VOICE, rebuy=()),
+        _again,
     ),
     Question.DRAFT: _Row(
         "treat the draft as sent and send nothing",
@@ -131,7 +131,9 @@ def apply(position: Position, answer: Verdict, instructions: str) -> Answered:
     if answer == "approve":
         change = row.approve(position)
     else:
-        change = row.request_changes(replace(position, feedback=instructions))
+        # A permission to buy again does not outlive a request for changes.
+        changed = replace(position, feedback=instructions, rebuy=())
+        change = row.request_changes(changed)
     return replace(change, position=replace(change.position, asking=None))
 
 

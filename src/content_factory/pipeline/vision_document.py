@@ -17,7 +17,7 @@ HEADINGS = (
     "Twists",
     "Episodes",
     "Design",
-    "Narrator voice",
+    "Voices",
     "Content limits",
     "Publish by",
 )
@@ -25,9 +25,11 @@ _BIBLE_HEADINGS = (
     "Characters",
     "World rules",
     "Design",
-    "Narrator voice",
+    "Voices",
     "Content limits",
 )
+_NARRATOR = "Narrator"
+_SPEAKER_LINE = re.compile(r"-[ \t]+([^:]+?)[ \t]*:[ \t]*(\S.*?)[ \t]*")
 
 
 class VisionDocument:
@@ -50,6 +52,10 @@ class VisionDocument:
                 self._sections[heading] = bodies[0]
         if "Episodes" in self._sections:
             problems += _episode_problems(self._sections["Episodes"], episodes)
+        self.speakers: dict[str, str] = {}  # speaker to voice name
+        if "Voices" in self._sections:
+            self.speakers, wrong = _speakers(self._sections["Voices"])
+            problems += wrong
         design = self._sections.get("Design")
         if design is not None and not _names(design, design_id):
             problems.append(f"## Design does not name the design {design_id}")
@@ -72,6 +78,32 @@ class VisionDocument:
             for heading in _BIBLE_HEADINGS
         )
         return "\n".join((f"# Bible: {title}\n", *sections))
+
+
+def bible_speakers(text: str) -> tuple[dict[str, str], list[str]]:
+    """Each speaker's voice name in a bible, and what is wrong with the section."""
+    bodies = [body for name, body in _sections(text, level=2) if name == "Voices"]
+    if len(bodies) != 1:
+        return {}, ["it needs the heading ## Voices exactly once"]
+    return _speakers(bodies[0])
+
+
+def _speakers(section: str) -> tuple[dict[str, str], list[str]]:
+    speakers: dict[str, str] = {}
+    problems = []
+    for line in section.splitlines():
+        if not line.strip():
+            continue
+        match = _SPEAKER_LINE.fullmatch(line.strip())
+        if match is None:
+            problems.append("## Voices has a line that is not - <speaker>: <voice>")
+        elif match[1] in speakers:
+            problems.append(f"## Voices names {match[1]} twice")
+        else:
+            speakers[match[1]] = match[2]
+    if _NARRATOR not in speakers:
+        problems.append(f"## Voices has no line for {_NARRATOR}")
+    return speakers, problems
 
 
 def _sections(text: str, *, level: int) -> list[tuple[str, str]]:

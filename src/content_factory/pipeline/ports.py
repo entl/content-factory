@@ -5,6 +5,7 @@ when it gave no valid result and `PlanReached` when the Claude plan is used up.
 The renderer and the video checker are those of `production.ports`.
 """
 
+from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,12 +13,14 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal, Protocol
 
+from content_factory.pipeline.casting import Cast, VoiceList
+from content_factory.pipeline.sfx_plan import Cue
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import Agent, Quote, Renderer, VideoChecker
 
 
 class UnknownPurchase(Exception):
-    """Voice requests that may or may not have been paid for. Nothing was bought."""
+    """Voice or sound requests that may or may not have been paid for."""
 
     def __init__(self, requests: tuple[str, ...]) -> None:
         super().__init__(f"requests with an unknown outcome: {', '.join(requests)}")
@@ -96,7 +99,13 @@ class SoundProducer(Protocol):
         """Why one retake is needed, or None when the take is good."""
         ...
 
-    def make_sfx(self, brief: EpisodeBrief) -> None: ...
+    def revise_lines(self, brief: EpisodeBrief) -> Mapping[int, str]:
+        """New text for the rows a retake changes, by their index."""
+        ...
+
+    def plan_sfx(self, brief: EpisodeBrief) -> Sequence[Cue]:
+        """One entry for each sound cue."""
+        ...
 
 
 class Animator(Protocol):
@@ -120,6 +129,25 @@ class VoiceService(Protocol):
 
     def price(self, paths: EpisodePaths) -> Quote:
         """What `voice.quote_voice` says of the episode's take. It buys nothing."""
+        ...
+
+
+class SoundService(Protocol):
+    def make(self, brief: EpisodeBrief, rebuy: AbstractSet[str]) -> None:
+        """Make a sound for every cue and write sfx_cues.json.
+
+        A bought sound is reported and repeated as `VoiceService.buy` says.
+        """
+        ...
+
+
+class Casting(Protocol):
+    def voice_list(self) -> VoiceList:
+        """Raises `UnusableVoiceList`."""
+        ...
+
+    def cast(self, paths: EpisodePaths) -> Cast:
+        """The serial's speakers and voices. Raises `UnusableVoiceList`."""
         ...
 
 
@@ -236,6 +264,8 @@ class Filming:
 @dataclass(frozen=True)
 class Services:
     voice: VoiceService
+    casting: Casting
+    sounds: SoundService
     silent: Filming  # the animation alone
     final: Filming
     publisher: Publisher
