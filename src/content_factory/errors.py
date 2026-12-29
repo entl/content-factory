@@ -27,3 +27,7 @@ class SerialLimitError(Exception):
 
 class ServeError(Exception):
     """The API cannot be served. The message is one line with no secret."""
+
+
+class BackupError(Exception):
+    """A backup or restore failed. The message is one line with no secret."""

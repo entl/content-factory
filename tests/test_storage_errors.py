@@ -127,4 +127,8 @@ def test_only_the_postgres_modules_import_psycopg() -> None:
                 continue
             if any(name.split(".")[0] == "psycopg" for name in names):
                 importers.add(path.relative_to(package).as_posix())
-    assert importers == {"storage/postgres.py", "storage/migrator.py"}
+    assert importers == {
+        "storage/database_copy.py",
+        "storage/migrator.py",
+        "storage/postgres.py",
+    }
