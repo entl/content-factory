@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import ClassVar
 
 from content_factory.pipeline import progress
+from content_factory.pipeline.delivery import Delivery
 from content_factory.pipeline.outcome import Outcome, Verdict, storable
 from content_factory.pipeline.ports import (
     BibleKeeper,
+    Casting,
     Clock,
     DesignCatalog,
     DraftState,
@@ -21,6 +23,7 @@ from content_factory.pipeline.ports import (
     Publisher,
     Roles,
     Services,
+    SoundService,
     UnknownDraft,
     UnknownPurchase,
     UnusableVision,
@@ -94,10 +97,13 @@ class SafetyCheckStep(StepHandler):
 class VisionStep(StepHandler):
     step = "vision"
 
-    def __init__(self, roles: Roles) -> None:
+    def __init__(self, roles: Roles, casting: Casting) -> None:
         self._director = roles.director
+        self._casting = casting
 
     def work(self, job: Job) -> Outcome:
+        # Read before the director runs, so that no run is spent without it.
+        voices = self._casting.voice_list()
         vision = self._director.vision(
             VisionBrief(job.idea_file, job.paths, job.feedback)
         )
@@ -109,9 +115,14 @@ class VisionStep(StepHandler):
         if storable(vision.design_id) != vision.design_id:
             raise InvalidAgentResult("the design's name holds unusable characters")
         try:
-            VisionDocument.read(job.paths.vision, vision.episodes, vision.design_id)
+            document = VisionDocument.read(
+                job.paths.vision, vision.episodes, vision.design_id
+            )
         except UnusableVision as problem:
             raise InvalidAgentResult(str(problem)) from None
+        unknown = voices.problem(document.speakers)
+        if unknown is not None:
+            raise InvalidAgentResult(f"vision.md: {unknown}")
         return Outcome(episodes=vision.episodes, design_id=vision.design_id)
 
     def record(self, store: Store, job: Job, outcome: Outcome) -> None:
@@ -140,12 +151,16 @@ class ScriptStep(_EpisodeStep):
     }
 
     def __init__(
-        self, roles: Roles, voice: VoiceService, designs: DesignCatalog
+        self,
+        roles: Roles,
+        voice: VoiceService,
+        casting: Casting,
+        designs: DesignCatalog,
     ) -> None:
         super().__init__(designs)
         self._writer = roles.script_writer
         self._director = roles.director
-        self._checks = ScriptChecks(voice)
+        self._checks = ScriptChecks(voice, casting)
 
     def work(self, job: Job) -> Outcome:
         brief = self._brief(job)
@@ -169,6 +184,7 @@ class VoiceStep(_EpisodeStep):
     ) -> None:
         super().__init__(designs)
         self._producer = roles.sound_producer
+        self._delivery = Delivery(roles.sound_producer)
         self._voice = voice
         self._bibles = bibles
 
@@ -178,6 +194,11 @@ class VoiceStep(_EpisodeStep):
         # accepted it. Adding it again changes nothing.
         assert job.episode is not None
         self._bibles.add_episode(job.paths, job.episode.number)
+        if not self._delivery.prepare(brief, job.take):
+            return Outcome(
+                Verdict.REJECTED,
+                "the retake changed nothing, so no voice was bought",
+            )
         try:
             self._voice.buy(job.paths, job.take, frozenset(job.rebuy))
         except UnknownPurchase as unknown:
@@ -191,12 +212,15 @@ class VoiceStep(_EpisodeStep):
 class SfxStep(_EpisodeStep):
     step = "sfx"
 
-    def __init__(self, roles: Roles, designs: DesignCatalog) -> None:
+    def __init__(self, sounds: SoundService, designs: DesignCatalog) -> None:
         super().__init__(designs)
-        self._producer = roles.sound_producer
+        self._sounds = sounds
 
     def work(self, job: Job) -> Outcome:
-        self._producer.make_sfx(self._brief(job))
+        try:
+            self._sounds.make(self._brief(job), frozenset(job.rebuy))
+        except UnknownPurchase as unknown:
+            return Outcome(Verdict.UNKNOWN, str(unknown), requests=unknown.requests)
         return Outcome()
 
 
@@ -302,10 +326,10 @@ def step_handlers(
     designs = services.designs
     handlers: tuple[StepHandler, ...] = (
         SafetyCheckStep(roles),
-        VisionStep(roles),
-        ScriptStep(roles, services.voice, designs),
+        VisionStep(roles, services.casting),
+        ScriptStep(roles, services.voice, services.casting, designs),
         VoiceStep(roles, services.voice, services.bibles, designs),
-        SfxStep(roles, designs),
+        SfxStep(services.sounds, designs),
         AnimationStep(roles, services.silent, designs),
         PostProductionStep(roles, services.final, designs),
         FinalReviewStep(roles, designs, clock),

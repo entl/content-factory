@@ -13,6 +13,9 @@ A Python 3.12 project managed with `uv`. The product is specified in
   role through `claude -p`. `process_tree.py` stops the processes it started.
 - `src/content_factory/voice.py`: the `voice` command; input, output, ledger
   and limits are described in `docs/voice.md`.
+- `src/content_factory/sound_buying.py`: sound effects bought from ElevenLabs
+  within the limits, in the same ledger. `freesound.py` is the only code that
+  talks to Freesound. See [docs/sfx.md](docs/sfx.md).
 - `src/content_factory/measure_episode.py`: wires the `measure-episode` command,
   described in [docs/measure-episode.md](docs/measure-episode.md).
 - `src/content_factory/production/`: the production line. `steps.py` (one class
@@ -31,9 +34,14 @@ A Python 3.12 project managed with `uv`. The product is specified in
   `desk.py`, `journal.py` and `progress.py` run them. `ports.py` is what it
   needs from outside; no command runs it yet. The real safety checker
   (`safety_checker.py`), the director's vision and script review
-  (`director.py`) and the script writer (`script_writer.py`) exist, but no
-  command wires them; the other roles have no real implementation in the
-  pipeline. `script_checks.py` checks a script before the director does.
+  (`director.py`), the script writer (`script_writer.py`) and the sound producer
+  (`sound_producer.py`) exist, as do the voice service (`voice_service.py`) and
+  the sound service (`episode_sounds.py`, with `sfx_planner.py`, `sfx_plan.py`,
+  `sound_library.py` and `free_sounds.py`), but no command wires them; the animator, the
+  post-producer and the director's video review have no real implementation.
+  `script_checks.py` checks a script before the director does. `casting.py` and
+  `voice_list.py` hold the voice list and each serial's voices, and `delivery.py`
+  what a retake may change.
   `intake.py` takes in ideas, submitted or found as files
   (`idea_files.py`). `vision_document.py` holds the format of `vision.md`, and
   `bible.py` writes the serial's bible from it and adds each accepted episode's

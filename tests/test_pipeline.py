@@ -609,7 +609,7 @@ def _set_up(factory: Factory, question: str) -> None:
         ("script", "request_changes", "write:ep-02", DONE),
         ("script", "reject", None, DROPPED_FROM_2),
         ("take", "approve", "sfx:ep-02", DONE),
-        ("take", "request_changes", "voice:ep-02", DONE),
+        ("take", "request_changes", "revise_lines:ep-02", DONE),
         ("take", "reject", None, DROPPED_FROM_2),
         ("video", "approve", "find_draft:ep-02", DONE),
         ("video", "request_changes", "sfx:ep-02", DONE),

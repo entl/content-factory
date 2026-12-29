@@ -99,6 +99,10 @@ class EpisodePaths:
     def sound_library(self) -> Path:
         return self.data_dir / "sfx"
 
+    @property
+    def voice_list(self) -> Path:
+        return self.data_dir / "voices.json"
+
 
 @dataclass(frozen=True)
 class Design:

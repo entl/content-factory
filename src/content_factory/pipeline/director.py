@@ -87,7 +87,7 @@ def _task(
         f"Write it to: {paths.vision}",
         f"Content policy: {paths.policy}",
         f"Playbook folder: {paths.playbook}",
-        f"Data folder, to find a narrator voice the owner uses: {paths.data_dir}",
+        f"Voice list: {paths.voice_list}",
         "",
         "Available designs, each with its instructions:",
         *(f"- {design.folder.name}: {design.instructions}" for design in designs),

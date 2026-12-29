@@ -75,8 +75,9 @@ memory/
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md, the kit in kit/ and render.json (how to render)
 sfx/             sound library with source, licence and "elevenlabs" label
+voices.json      the voice list: names, ElevenLabs voice IDs, descriptions
 agent-runs.jsonl one line per agent run attempt
-voice/           saved voice responses and usage.jsonl
+voice/           saved voice and sound responses and usage.jsonl
 serials/<slug>/
   vision.md
   bible.md
@@ -128,15 +129,15 @@ Runs on every idea, including the owner's, against the content policy in `DATA_D
 - Main characters and world rules
 - High-level twists
 - Number of episodes, with each one's purpose and closing cliffhanger
-- Design and narrator voice
+- Design, and the voice of each speaker
 - Content limits
 - Publish-by date
 
-It contains no script. `vision.md` has a fixed set of headings, one for each item above, which are checked by code.
+It contains no script. `vision.md` has a fixed set of headings, one for each item above, which are checked by code. `## Voices` holds one line per speaker, `- <speaker>: <voice name>`, with `Narrator` among them, and every name must be in the voice list `DATA_DIR/voices.json`. The script uses only these voices, and code checks them again before anything is bought.
 
 The director chooses among the available designs: the folders of `DATA_DIR/designs` that have `DESIGN.md`, `kit/` and a valid `render.json`. A design the idea refers to is a preference.
 
-Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, narrator voice and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
+Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, `## Voices` and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
 
 The bible then grows by one section for each episode. The script writer supplies it with the script (`bible-section.md`: the facts, characters and events the episode establishes, without headings), and the director reviews it. Once the script is accepted, by the director or by the owner, code appends it under `## Established in episode <n>` at the start of the voice step. It is added once and never changes existing text.
 
@@ -149,7 +150,8 @@ Before the director reviews a script, code checks that `script.md`, `lines.json`
 ### Voice, SFX and animation
 
 - Voice comes first, because animation is timed from its word timestamps.
-- SFX sources, in order: own library, code-made, Mixkit or Freesound CC0, ElevenLabs. Every ElevenLabs sound is labelled and saved for reuse.
+- SFX sources, in order: own library, code-made, Freesound CC0, ElevenLabs. Freesound CC0 is the only web source used automatically; Mixkit sounds are added to the library by hand. Every ElevenLabs sound is labelled and saved for reuse ([sfx.md](sfx.md)).
+- A retake changes only the delivery: audio tags and punctuation, never the words.
 - Episode 1 starts with the serial assets. Later episodes reuse them.
 - Animation is code only and uses the serial's one design.
 
@@ -201,7 +203,7 @@ The owner always approves visions, new designs and suggestions. The director esc
 | Script rounds used up, or the director's doubt about a script | Accept the script as it is | New set of 3 rounds with the instructions | Drop this and later episodes |
 | Second take still not good | Accept the take | One more take with the instructions | Drop this and later episodes |
 | Fix rounds used up with a finished video, or the director's doubt about a video | Accept the video as it is | New set of 2 fix rounds: redo SFX, animation and post-production with the instructions | Drop this and later episodes |
-| Voice request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
+| Voice or sound request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
 | Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
 | Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
 

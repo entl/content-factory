@@ -18,6 +18,7 @@ from content_factory.pipeline.director import RoleDirector
 from content_factory.pipeline.ports import EpisodeBrief, ScriptReview
 from content_factory.pipeline.script_checks import ScriptChecks
 from content_factory.pipeline.script_writer import RoleScriptWriter
+from content_factory.pipeline.voice_list import SerialCasting
 from content_factory.production.claude_agent import ClaudeAgent
 from content_factory.production.designs import DesignFolders
 from content_factory.production.episode import Design, EpisodePaths
@@ -76,7 +77,7 @@ def factory(
     monkeypatch.setenv("VOICE_MAX_CREDITS_PER_TAKE", str(LIMIT))
     agents = partial(ClaudeAgent, run_role, data_dir=data_dir)
     roles = RealScriptRoles(factory.world)
-    roles.writer = RoleScriptWriter(agents, LIMIT)
+    roles.writer = RoleScriptWriter(agents, LIMIT, SerialCasting(data_dir))
     roles.director = RoleDirector(agents, DesignFolders(data_dir))
     factory.roles = roles
     factory.voice = PricedVoice(factory.world)
@@ -308,6 +309,9 @@ def test_the_price_is_the_one_voice_would_charge(
     paths.episode.mkdir(parents=True)
     paths.script.write_text("The shot table.", encoding="utf-8")
     paths.bible_section.write_text("A fox.", encoding="utf-8")
+    paths.bible.write_text("## Voices\n\n- Narrator: teller\n", encoding="utf-8")
+    listed = {"teller": {"id": "fakeVoiceNarrator"}}
+    paths.voice_list.write_text(json.dumps(listed), encoding="utf-8")
     # The bought row cost 1 credit, not the 8 its length would suggest.
     service = ElevenLabs(answers=[Answer(cost="1")])
     monkeypatch.setattr(elevenlabs, "HTTPSConnection", service)
@@ -318,7 +322,7 @@ def test_the_price_is_the_one_voice_would_charge(
     )
     quote = quote_voice("fox", "ep-01")
     assert (quote.take_credits, len(quote.to_buy)) == (4, 1)
-    checks = ScriptChecks(PricedVoice(factory.world))
+    checks = ScriptChecks(PricedVoice(factory.world), SerialCasting(factory.data_dir))
 
     monkeypatch.setenv("VOICE_MAX_CREDITS_PER_TAKE", str(quote.take_credits))
     assert checks.problem(paths) is None
