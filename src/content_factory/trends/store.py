@@ -2,7 +2,7 @@
 
 import os
 import stat
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from enum import Enum, auto
 from pathlib import Path, PurePosixPath
@@ -18,6 +18,7 @@ from content_factory.files import (
     write_atomically,
 )
 from content_factory.locking import Locked, file_lock
+from content_factory.trends.batch import Place, TrendWrite
 from content_factory.trends.document import parse, render
 from content_factory.trends.errors import (
     InvalidTrend,
@@ -94,6 +95,40 @@ class TrendStore:
             if self._load(_ARCHIVE, stored) is not None:
                 raise TrendAlreadyArchived(f"{_ARCHIVE / stored} already exists")
             self._move(_ACTIVE / stored, _ARCHIVE / stored)
+
+    def check(self, writes: Sequence[TrendWrite]) -> None:
+        """Refuse new writes that need a damaged file or a taken archive path."""
+        for write in writes:
+            self._check_files(write)
+            name = write.trend.file_name
+            if write.place is Place.ARCHIVED and self._load(_ARCHIVE, name):
+                raise TrendAlreadyArchived(f"{_ARCHIVE / name} already exists")
+
+    @contextmanager
+    def changing(self) -> Iterator[Callable[[Sequence[TrendWrite]], None]]:
+        """Hold the lock and give the way to write several trends as a whole."""
+        with self._changing():
+            yield self._write_all
+
+    def _write_all(self, writes: Sequence[TrendWrite]) -> None:
+        """Also finishes writes that were cut off: every file is checked first."""
+        for write in writes:
+            self._check_files(write)
+        for write in writes:
+            name = write.trend.file_name
+            archived = self._data_dir / _ARCHIVE / name
+            if write.place is Place.RETURNED and os.path.lexists(archived):
+                self._move(_ARCHIVE / name, _ACTIVE / name)
+            self._write(name, write.trend)
+            if write.place is Place.ARCHIVED:
+                self._move(_ACTIVE / name, _ARCHIVE / name)
+
+    def _check_files(self, write: TrendWrite) -> None:
+        name = write.trend.file_name
+        self._load(_ACTIVE, name)
+        # An update in place leaves the archive alone, whatever is in it.
+        if write.place is not Place.UPDATED:
+            self._load(_ARCHIVE, name)
 
     @contextmanager
     def _changing(self) -> Iterator[None]:
