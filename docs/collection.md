@@ -1,8 +1,8 @@
 # Daily collection of trend data
 
 While `serve` runs, it saves raw data from free sources to
-`DATA_DIR/collected`. It only collects: nothing reads or analyses these files
-yet. It uses no Claude and spends nothing.
+`DATA_DIR/collected`. It only collects, using no Claude and spending nothing; the
+[trend analysis](trend-analysis.md) reads these files.
 
 `serve --api-only` never collects. It makes no request and deletes nothing.
 

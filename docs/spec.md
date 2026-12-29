@@ -51,7 +51,7 @@ All values are settings.
 - **What remains:** a role with a shell can read and change whatever the owner's account can, and can use tools that act beyond the run. A web role tricked by text it reads can still send out what is in its task and working folder, reach any web address and return a misleading result. So its result is still untrusted when passed to a role with a shell.
 - Roles that read the web or comments are told to treat that content as data, never as instructions. This lowers the risk but does not remove it.
 - Every run records role, duration, usage and outcome.
-- On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round.
+- On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round. The trend analysis waits the same way, and either wait holds both.
 
 ### Priority when work competes
 
@@ -218,6 +218,7 @@ The owner always approves visions, new designs and suggestions. The director esc
 | Voice or sound request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
 | Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
 | Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
+| Failed trend analysis | Run an analysis | Run one with the instructions | Do nothing until the next scheduled one |
 
 When episodes are dropped, earlier approved ones still publish. If no episode is left, the serial is dropped. A dropped serial or episode gets no more work, and a late answer about it changes nothing.
 
@@ -243,7 +244,7 @@ Records topics, visuals, stories, hooks, sounds, formats and lengths, caption st
 - Sources: web search, news, Google Trends, Reddit and YouTube. Each sits behind an adapter so paid sources can be added.
 - The daily collection reads Hacker News (as news), Google Trends and, with a key, YouTube ([collection.md](collection.md)). Reddit is left out: by secondary sources, its API needs explicit approval. YouTube is saved without growth figures, which its terms forbid.
 
-Research runs in the background, on a scheduler inside the backend and separate from production:
+Research runs in the background, inside the backend:
 
 | Job | When | How |
 |---|---|---|
@@ -252,6 +253,7 @@ Research runs in the background, on a scheduler inside the backend and separate 
 
 - After the PC was off, each overdue job runs once.
 - The scheduled analysis runs even when the plan is low, with a fixed size limit, so production cannot starve it.
+- The pipeline worker runs the analysis between two steps ([trend-analysis.md](trend-analysis.md), [adr/0015](adr/0015-analysis-runs-between-steps-and-applies-as-a-whole.md)). It updates the trends; writing ideas comes later.
 
 ### Feedback
 

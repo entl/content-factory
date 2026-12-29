@@ -1,0 +1,106 @@
+# Trend analysis
+
+Every 3 days the researcher reads the newly collected data
+([collection.md](collection.md)), searches the web and updates the trends
+([trends.md](trends.md)). The code is in `src/content_factory/analysis/`. It
+writes no ideas yet.
+
+## When it runs
+
+The pipeline worker of `serve` runs it between two steps, never while a step
+runs, and before the next step also when more are ready
+([adr/0015](adr/0015-analysis-runs-between-steps-and-applies-as-a-whole.md)).
+
+A scheduled analysis is due when none has ended yet, or 3 days after the last one
+ended, whether it succeeded or failed and however it was started. The time is in
+the database, so after any pause one analysis runs.
+
+On a plan limit the same analysis waits until the reset, or 30 minutes when none
+is named, and then runs. That is no failure and opens no decision. The wait holds
+both ways: no pipeline role starts during it, and no analysis starts during a
+step's wait. Publishing goes on. An analysis cut off by a stop or a crash runs
+again after the restart.
+
+## Starting it by hand
+
+```
+uv run content-factory analyse-trends
+```
+
+or `POST /api/trends/analysis` with the owner secret ([api.md](api.md)). Both
+save a request that the worker picks up, also with the schedule off. A request
+made while `serve` is off is kept. While an analysis is requested, running or
+waiting, nothing more is saved: the command ends with code 1 and the API answers
+409, both saying which it is.
+
+## Limits and settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TREND_ANALYSIS` | `on` | `off` stops the scheduled analyses, also one left waiting or cut off. Anything but `on` or `off` is refused at start |
+| `TREND_ANALYSIS_MAX_TURNS` | `60` | The most turns of each attempt, passed as Claude Code's [`--max-turns`](https://code.claude.com/docs/en/cli-reference). Reaching it is a failure that is not retried |
+
+Each attempt also has 30 minutes. The researcher runs with the model `sonnet`.
+Its attempts are in `agent-runs.jsonl` and `GET /api/usage`, with the role
+`researcher`.
+
+## What the role gets
+
+It is a web role (see [AGENTS.md](../AGENTS.md#agent-roles)). Its working folder
+is a new temporary folder, removed afterwards, that holds only:
+
+- `collected/<source>/`: copies of the files newer than the newest one the last
+  successful analysis read for that source, or all kept files without one. Newest
+  files go first, up to 1,000,000 bytes in all. A file that does not fit is left
+  out and never read later; the log says how many. Links are not followed.
+- `trends/`: every valid active trend, fading ones included, and the archived
+  ones in `trends/archive/`.
+
+An analysis without new files still runs, on web search and the trends. The task
+holds no text from the data or the trends.
+
+## The result
+
+Two lists: updates of the active trends (each may be marked to be archived) and
+trends to add or bring back. The whole result is refused when:
+
+- a valid active trend has no update, or more than one;
+- an update names a trend that is not active, an addition names one that is, or
+  two entries are about one trend;
+- an entry has no evidence, or an update only evidence that is already stored;
+- a trend that is not `fading` is to be archived, or a `fading` one added;
+- a date is in the future;
+- there are more than 10 additions, or an entry has more than 10 evidence lines
+  or 10 lines in a detail section;
+- a value breaks the format of a trend file, or an entry needs a damaged one.
+
+A result refused by these rules or by its fixed form is retried once. An accepted
+result is stored in the database and then written under `trends.lock`, after
+every file it needs was checked. If the process stops or a write fails partway,
+the worker finishes the same result later without running the role. While another
+process holds the lock, it is tried again.
+
+## When it fails
+
+No trend changes, the same files are read again by the next one, and an
+escalation asks you, in Telegram and the UI. Its reason is written by code. While
+one is open, no second one is opened; it holds back neither the schedule nor a
+manual start.
+
+| Answer | What happens |
+|---|---|
+| Approve | An analysis is requested |
+| Request changes | One is requested with your instructions |
+| Reject | Nothing until the next scheduled one |
+
+When one is already requested, running or waiting, an answer starts no second
+one, and its instructions are not used.
+
+## What stays untrusted
+
+Collected data and web pages are written by strangers. The role is told to treat
+them as data, which lowers the risk but does not remove it. A tricked role cannot
+change anything but the files in `memory/trends/`: no value of its result is used
+as a path, command, address to open or setting. It can still save misleading
+trends, within the limits above, and send what is in its folder to a web address.
+So trend text stays untrusted for whatever reads it.

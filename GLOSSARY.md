@@ -88,6 +88,10 @@ _Avoid_: Hype, hot topic
 The raw data saved from one source at one time. It is not a Trend: nobody has judged it, and most of it never becomes one.
 _Avoid_: Trend data, scrape, snapshot
 
+**Analysis**:
+One run of the Researcher over the newly collected data and the web, which updates the Trends.
+_Avoid_: Research run, scan
+
 **Suggestion**:
 A proposed improvement, with evidence from published Episodes, that the owner has not accepted yet.
 _Avoid_: Feedback, recommendation
