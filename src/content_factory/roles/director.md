@@ -72,6 +72,10 @@ Look at the sample frames and compare them with the shot table of the script.
 Apply the content policy to the video and to the post package. Answer:
 
 - `approve` when the video is ready.
-- `fix`, with notes saying what to change, when animation or post-production can
-  repair it.
-- `stop`, with the reason, when they cannot, for example when the voice is wrong.
+- `fix`, with notes saying what to change, when redoing animation,
+  post-production or another step your task names can repair it. Only when your
+  task asks what to redo, name it.
+- `stop`, only when your task offers it, with the reason, when no redo can repair
+  it, for example when the voice is wrong.
+- `doubt`, only when your task offers it, with your reasons, when no redo can
+  repair it or the owner should judge the video.
