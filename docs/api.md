@@ -98,6 +98,12 @@ published 7 days ago or longer: soon after it starts, then daily. See
 With `--api-only` the backup and the cleanup run too, as they need no worker and
 spend nothing. The backup's notices then go to the log only, as Telegram is off.
 
+### The daily collection
+
+Without `--api-only`, `serve` also collects trend data from free sources into
+`DATA_DIR/collected`; see [collection.md](collection.md). With `--api-only` it
+collects nothing and deletes no collected data.
+
 ## Endpoints
 
 Under `/api`, all answers except media files and events are JSON.

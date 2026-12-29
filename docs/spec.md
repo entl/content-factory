@@ -79,6 +79,7 @@ voices.json      the voice list: names, ElevenLabs voice IDs, descriptions
 agent-runs.jsonl one line per agent run attempt
 cleanup.jsonl    what the cleanup after publication deleted
 voice/           saved voice and sound responses and usage.jsonl
+collected/<source>/ raw trend data, one file per collection, kept 28 days
 serials/<slug>/
   vision.md
   bible.md
@@ -238,6 +239,7 @@ Records topics, visuals, stories, hooks, sounds, formats and lengths, caption st
 - Every analysis updates the stages. Roles see only rising and peak entries.
 - Faded entries are archived so returning trends can be recognised.
 - Sources: web search, news, Google Trends, Reddit and YouTube. Each sits behind an adapter so paid sources can be added.
+- The daily collection reads Hacker News (as news), Google Trends and, with a key, YouTube ([collection.md](collection.md)). Reddit is pending: its terms could not be read. YouTube is saved without growth figures, which its terms forbid.
 
 Research runs in the background, on a scheduler inside the backend and separate from production:
 
