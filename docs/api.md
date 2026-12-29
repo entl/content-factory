@@ -33,6 +33,10 @@ The port is 8765 unless you name another. It runs until you press Ctrl+C. That
 also stops the worker and everything it started, within 10 seconds. A step that
 was cut off resumes at the next start, and may repeat the work it had done.
 
+While it runs, `serve` also takes the daily backup into `BACKUP_DIR` and tells
+you when that fails or `BACKUP_DIR` is not set; see [backup.md](backup.md). An
+invalid `BACKUP_DIR` stops it at the start.
+
 The command does not start the Telegram bot; see [telegram.md](telegram.md). Run
 it next to this one if you want it.
 

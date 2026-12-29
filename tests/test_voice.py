@@ -5,6 +5,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -284,6 +285,25 @@ def test_sample_produces_the_three_files(
     assert str(episode(data_dir) / "public") in out
     assert "Credits used: 24" in out
     assert "Rows reused: 0" in out
+
+
+def test_a_reader_of_an_output_file_does_not_fail_the_run(
+    data_dir: Path, fake: Fake
+) -> None:
+    """A backup reads these files while the factory works."""
+    write_lines(data_dir, take(vo("aaaa")))
+    words = episode(data_dir) / "public" / "words.json"
+    words.parent.mkdir()
+    words.write_bytes(b"old")
+
+    def read_while_the_files_are_written() -> None:
+        reader = words.open("rb")
+        threading.Timer(0.3, reader.close).start()
+
+    fake.on_request = read_while_the_files_are_written
+
+    assert run() == 0
+    assert words.read_bytes() != b"old"
 
 
 def test_words_are_what_check_video_reads(data_dir: Path, fake: Fake) -> None:
