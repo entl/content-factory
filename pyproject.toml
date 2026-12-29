@@ -18,10 +18,12 @@ content-factory = "content_factory.cli:main"
 
 [dependency-groups]
 dev = [
+    "execnet>=2.1.2",
     "httpx2>=2.18.1",
     "mypy>=2.5.0",
     "pixeltable-pgserver>=0.7.2",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
     "types-jsonschema>=4.26.0.20261224",
 ]
@@ -32,7 +34,15 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["kit_folder(name): where the made-up design keeps its kit"]
+# Four workers: the factory runs up to three jobs' checks at once, and 3 x 4
+# fits the 12 logical processors of the PC it runs on.
+# loadgroup: an idle worker takes the next test, and tests of one `xdist_group`
+# stay on one worker.
+addopts = "-n 4 --dist loadgroup"
+markers = [
+    "kit_folder(name): where the made-up design keeps its kit",
+    "own_database: the test changes more than rows in its `database`",
+]
 
 [tool.ruff]
 include = ["src/**/*.py", "tests/**/*.py", "scripts/**/*.py"]

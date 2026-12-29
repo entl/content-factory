@@ -216,13 +216,18 @@ Two files with the same number are refused.
 
 The tests need neither Docker nor your database, and never read
 `DATABASE_URL`. `uv sync` installs a real Postgres with the
-`pixeltable-pgserver` dev dependency. The first test that needs it starts it
-(about 10 seconds) with its data in a pytest temp folder, and each test gets a
-new database, except the tests in `tests/test_storage_rules.py` that expect a
-refusal, which share one. It listens on 127.0.0.1 without a password, and is
-stopped at the end, also when the test run is killed. Each test process has its
-own server (`tests/postgres_server.py`). If it cannot start, those tests fail;
-they are never skipped.
+`pixeltable-pgserver` dev dependency. Each test process has its own server
+(`tests/postgres_server.py`), so a run has one per worker. The first test that
+needs it starts it (about 10 seconds) with its data in a pytest temp folder. It
+listens on 127.0.0.1 without a password, and is stopped at the end, also when
+the test run is killed. If it cannot start, those tests fail; they are never
+skipped.
+
+The `database` fixture is one migrated database per server, emptied for each
+test. A test that changes more than rows (the schema, a trigger, a database
+setting) marks itself `@pytest.mark.own_database` and gets a new one.
+`empty_database` is a new one with nothing in it. The tests in
+`tests/test_storage_rules.py` that expect a refusal share one of their own.
 
 ## Commands
 
@@ -249,9 +254,26 @@ they are never skipped.
 | Test helper | `uv run python scripts/test.py` |
 | Check all (lint, format check, type check, tests) | `uv run python scripts/check.py` |
 
-To run one test:
+Tests run in parallel by default, on 4 workers, set by `addopts` under
+`[tool.pytest.ini_options]` in `pyproject.toml`. To run everything in one
+process:
 
-`uv run pytest tests/test_init.py::test_help_lists_init`
+`uv run pytest -n 0`
+
+To run one test, without workers:
+
+`uv run pytest -n 0 tests/test_init.py::test_help_lists_init`
+
+### When to add a test
+
+Add one for behaviour that no test would notice breaking: above all spending,
+publishing, approvals, secrets, path and access checks, stored data, resuming
+after a crash and stopping processes. Extend an existing test or its parameters
+before writing a new one, and add a parameter only when it takes another path
+through the code. Do not test the test helpers. Check a rule at the lowest layer
+that has it, with one test that the layers above use it. A test that takes 2
+seconds or more needs a reason: a real process, a real time limit or a real
+render.
 
 ## The real run
 
