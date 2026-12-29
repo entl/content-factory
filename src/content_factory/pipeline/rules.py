@@ -70,7 +70,10 @@ def after_step(position: Position, step: Step, run: Finished) -> Position:
     if step == "final_review":
         return _after_review(position, outcome, ask)
     if outcome.verdict is Verdict.UNKNOWN:
-        return ask(Question.DRAFT, "It is unknown whether the draft was sent.")
+        return ask(
+            Question.DRAFT,
+            f"It is unknown whether the draft was sent: {outcome.reason}",
+        )
     return position.next_episode()
 
 

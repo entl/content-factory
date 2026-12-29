@@ -13,7 +13,6 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -106,12 +105,12 @@ def main(address: str, folder: str, *args: str) -> None:
     point = Point(database, Path(folder), list(args))
     factory = Factory(database, Path(folder), open_store_with=watched(database, point))
     factory.world.hook = point.reached
-    pipeline = partial(factory.pipeline, inbox=WatchedIdeas(factory.data_dir, point))
-    pipeline().submit(SLUG, f"an idea about a {SLUG}")
-    pipeline().run()
+    inbox = WatchedIdeas(factory.data_dir, point)
+    factory.pipeline(inbox=inbox).submit(SLUG, f"an idea about a {SLUG}")
+    factory.run(inbox=inbox)
     if factory.open_decisions():
         factory.answer()
-        pipeline().run()
+        factory.run(inbox=inbox)
 
 
 if __name__ == "__main__":

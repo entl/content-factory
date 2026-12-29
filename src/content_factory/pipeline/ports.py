@@ -151,6 +151,13 @@ class Casting(Protocol):
         ...
 
 
+class UnknownDraft(Exception):
+    """A draft that may or may not have been sent. The message says why.
+
+    It holds nothing secret and nothing the publishing service answered.
+    """
+
+
 class DraftState(StrEnum):
     SENT = "sent"
     NOT_SENT = "not sent"
@@ -161,15 +168,26 @@ class DraftState(StrEnum):
 class DraftStatus:
     state: DraftState
     post_id: str | None = None
+    reason: str = ""  # why it is unknown
 
 
 class Publisher(Protocol):
+    """Sends drafts, never public posts.
+
+    What it tried to send is on record before the request goes out, so a send
+    that may have happened is never answered with "not sent".
+    """
+
     def find_draft(self, paths: EpisodePaths) -> DraftStatus:
-        """Whether the episode's draft exists."""
+        """Whether the episode's draft exists. It never sends one."""
         ...
 
     def send_draft(self, paths: EpisodePaths) -> str | None:
-        """Send the draft and return the post's id."""
+        """Send the draft and return the post's id once it is delivered.
+
+        Raises `StepFailed` when certainly nothing was sent, and `UnknownDraft`
+        when a draft may have been.
+        """
         ...
 
 

@@ -6,10 +6,13 @@ from datetime import datetime
 
 from content_factory.pipeline.choice import Candidate, Level, choose
 from content_factory.pipeline.desk import Desk
+from content_factory.pipeline.executor import Work
 from content_factory.pipeline.graph import Threads
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import Clock
 from content_factory.pipeline.position import Node, Position
+from content_factory.pipeline.publishing_calendar import Slot
+from content_factory.pipeline.publishing_gate import PublishingGate
 from content_factory.serials import Serials
 from content_factory.storage.records import Idea, Serial
 from content_factory.storage.repositories import OpenStore
@@ -36,6 +39,7 @@ class Scheduler:
         journal: Journal,
         desk: Desk,
         clock: Clock,
+        gate: PublishingGate,
     ) -> None:
         self._saved = saved
         self._open_store = open_store
@@ -43,6 +47,7 @@ class Scheduler:
         self._journal = journal
         self._desk = desk
         self._clock = clock
+        self._gate = gate
 
     def run(self) -> datetime | None:
         """Return when waiting work can resume, or None. Never sleeps."""
@@ -52,23 +57,39 @@ class Scheduler:
             if due is not None:
                 self._saved.advance(due.position)
                 continue
-            plan_wait = self._journal.plan_wait(self._clock())
-            eligible = {
-                each.idea.id: (each, candidate)
-                for each in threads
-                if (candidate := self._candidate(each)) is not None
-            }
-            chosen = choose(
-                [
-                    candidate
-                    for thread, candidate in eligible.values()
-                    # Publishing uses no role, so it goes on during a plan wait.
-                    if plan_wait is None or thread.position.next is Node.PUBLISHING
-                ]
-            )
+            now = self._clock()
+            plan_wait = self._journal.plan_wait(now)
+            ready: dict[int, tuple[_Thread, Candidate]] = {}
+            waits: list[datetime] = []
+            for thread in threads:
+                candidate = self._candidate(thread)
+                if candidate is None:
+                    continue
+                # Publishing uses no role: it goes on during a plan wait, and
+                # only the calendar holds it.
+                if thread.position.next is Node.PUBLISHING:
+                    slot = self._publishing_slot(thread, now)
+                    if slot.at is not None:
+                        waits.append(slot.at)
+                    if not slot.now:
+                        continue
+                elif plan_wait is not None:
+                    waits.append(plan_wait)
+                    continue
+                ready[thread.idea.id] = (thread, candidate)
+            chosen = choose([candidate for _, candidate in ready.values()])
             if chosen is None:
-                return plan_wait if eligible else None
-            self._saved.advance(eligible[chosen.idea_id][0].position)
+                return min(waits, default=None)
+            self._saved.advance(ready[chosen.idea_id][0].position)
+
+    def _publishing_slot(self, thread: _Thread, now: datetime) -> Slot:
+        assert thread.serial is not None
+        with self._open_store() as store:
+            episode = store.episodes.get(thread.serial.id, thread.position.episode)
+        assert episode is not None
+        work = Work(thread.idea, thread.serial, episode)
+        run = work.step_run("publishing", thread.position.round_of("publishing"))
+        return self._gate.slot(run, now)
 
     def _threads(self) -> Iterator[_Thread]:
         """Every idea that can still get work, oldest first."""

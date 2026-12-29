@@ -28,7 +28,7 @@ _VISION_STAGE: frozenset[Step] = frozenset({"safety_check", "vision"})
 
 
 @dataclass(frozen=True)
-class _Work:
+class Work:
     """What the step run is about, as stored before the step starts."""
 
     idea: Idea
@@ -105,7 +105,7 @@ class StepExecutor:
             return resets_at
         return now + self._plan_wait
 
-    def _work(self, step: Step, position: Position) -> _Work:
+    def _work(self, step: Step, position: Position) -> Work:
         with self._open_store() as store:
             idea = store.ideas.get(position.idea_id)
             assert idea is not None
@@ -115,7 +115,7 @@ class StepExecutor:
                 episode = store.episodes.get(serial.id, position.episode)
         if step == "vision" and serial is None:
             serial = self._start_serial(idea)
-        return _Work(idea, serial, episode)
+        return Work(idea, serial, episode)
 
     def _start_serial(self, idea: Idea) -> Serial:
         def link(store: Store, serial: Serial) -> None:
@@ -123,7 +123,7 @@ class StepExecutor:
 
         return self._serials.start(idea.slug, also=link)
 
-    def _job(self, position: Position, work: _Work, entry: Entry) -> Job:
+    def _job(self, position: Position, work: Work, entry: Entry) -> Job:
         return Job(
             data_dir=self._data_dir,
             idea=work.idea,
