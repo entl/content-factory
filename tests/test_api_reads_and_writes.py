@@ -1,20 +1,26 @@
 """The API's reads and writes, and the pipeline acting on what they save."""
 
+import json
 import threading
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from pipeline_fakes import START, Factory
 
 from content_factory.api.board import BoardReader
+from content_factory.api.changes import Fingerprint
 from content_factory.api.decisions import OwnerDecisions
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
+from content_factory.api.renders import RenderFiles
 from content_factory.api.usage import UsageReader
 from content_factory.api.views import (
+    DraftAttemptView,
     Paused,
+    RenderView,
     WaitingForDecision,
     WaitingStep,
     WorkerState,
@@ -30,6 +36,7 @@ from content_factory.settings import Secret
 from content_factory.storage.records import (
     Answer,
     NewDecision,
+    NewDraftAttempt,
     NewEpisode,
     NewPublication,
     NewSerial,
@@ -48,7 +55,12 @@ class Api:
         store = self.factory.open_store
         inbox = IdeaFiles(self.factory.data_dir)
         self.worker = WorkerState.RUNNING
-        self.board = BoardReader(store, lambda: self.worker, inbox.read)
+        self.board = BoardReader(
+            store,
+            lambda: self.worker,
+            inbox.read,
+            RenderFiles(self.factory.data_dir).unfinished,
+        )
         self.ideas = IdeaPosting(store, IdeaIntake(store, inbox))
         self.decisions = OwnerDecisions(store, self.factory.decisions)
         self.usage = UsageReader(store, self.factory.clock)
@@ -92,9 +104,18 @@ def test_posted_idea_and_answer_reach_the_pipeline(api: Api, channel: str) -> No
 
     assert api.factory.world.count("write") >= 1
     (serial,) = api.board.board().serials
-    # The fakes never stop at a question, so every episode gets done.
-    assert serial.status == "finished"
-    current = serial.episodes[0].progress.current_step
+    # The fakes never stop at a question, so work goes on until the calendar holds
+    # the first draft for its hour.
+    assert serial.status == "production"
+    assert serial.episodes[0].status == "approved"
+
+    api.factory.clock.advance(24 * 3600)
+    api.work_once()
+
+    (serial,) = api.board.board().serials
+    first = serial.episodes[0]
+    assert first.status == "draft_sent"
+    current = first.progress.current_step
     assert current is not None and current.step == "publishing"
 
 
@@ -303,6 +324,70 @@ def test_no_activity_without_a_worker(api: Api, worker: WorkerState) -> None:
     assert board.serials[0].progress.activity == []
     assert board.serials[0].episodes[1].progress.activity == []
     assert board.serials[0].episodes[1].progress.current_step is not None
+
+
+def write_progress(api: Api, content: str) -> None:
+    run = api.factory.data_dir / "serials" / "fox" / "episodes" / "ep-02" / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "render-progress.json").write_text(content, encoding="utf-8")
+
+
+def progress(state: str) -> str:
+    return json.dumps(
+        {
+            "render": "silent-1",
+            "state": state,
+            "started_at": START.isoformat(),
+            "updated_at": START.isoformat(),
+            "seconds": 2.5,
+            "output": "the render's log",
+        }
+    )
+
+
+@pytest.mark.parametrize("state", ["waiting", "running"])
+def test_unfinished_render(api: Api, state: Literal["waiting", "running"]) -> None:
+    seeded(api)
+    write_progress(api, progress(state))
+    episode = api.board.episode("fox", 2)
+    assert episode is not None
+    assert episode.render == RenderView("silent-1", state, START, START, 2.5)
+    assert "the render's log" not in str(asdict(episode))
+    api.worker = WorkerState.STOPPED
+    episode = api.board.episode("fox", 2)
+    assert episode is not None and episode.render is None
+
+
+@pytest.mark.parametrize(
+    "content", [progress("succeeded"), progress("failed"), "{", "[]", "{}"]
+)
+def test_no_render_to_show(api: Api, content: str) -> None:
+    seeded(api)
+    write_progress(api, content)
+    episode = api.board.episode("fox", 2)
+    assert episode is not None and episode.render is None
+
+
+def test_draft_attempt(api: Api) -> None:
+    seeded(api)
+    read = Fingerprint(api.factory.open_store, lambda: api.worker)
+    episode = api.board.episode("fox", 1)
+    assert episode is not None and episode.draft_attempt is None
+    with api.factory.open_store() as store:
+        serial = store.serials.get_by_slug("fox")
+        assert serial is not None
+        first = store.episodes.get(serial.id, 1)
+        assert first is not None
+        attempt = store.draft_attempts.start(
+            NewDraftAttempt(episode_id=first.id, started_at=START)
+        )
+    before = read()
+    with api.factory.open_store() as store:
+        store.draft_attempts.settle(attempt.id, "unknown")
+    assert read() != before
+    episode = api.board.episode("fox", 1)
+    assert episode is not None
+    assert episode.draft_attempt == DraftAttemptView("unknown", START)
 
 
 def test_plan_wait(api: Api) -> None:

@@ -8,9 +8,11 @@ from content_factory.api.inputs import is_episode_number, is_slug
 from content_factory.api.progress import progress_of
 from content_factory.api.views import (
     Board,
+    DraftAttemptView,
     EpisodeDetail,
     EpisodeEntry,
     InboxIdea,
+    RenderView,
     SerialDetail,
     SerialEntry,
     StepRunView,
@@ -22,6 +24,8 @@ from content_factory.storage.repositories import OpenStore
 
 # The text of an idea by its path in DATA_DIR, or None when it is missing.
 ReadIdea = Callable[[str], str | None]
+# The unfinished render of a serial's episode, or None.
+ReadRender = Callable[[str, int], RenderView | None]
 
 
 @dataclass(frozen=True)
@@ -74,10 +78,12 @@ class BoardReader:
         open_store: OpenStore,
         worker: Callable[[], WorkerState],
         read_idea: ReadIdea,
+        read_render: ReadRender,
     ) -> None:
         self._open_store = open_store
         self._worker = worker
         self._read_idea = read_idea
+        self._read_render = read_render
 
     def board(self) -> Board:
         """As many queries for many serials as for one."""
@@ -119,12 +125,23 @@ class BoardReader:
             return None
         with self._open_store() as store:
             publications = store.publications.get_for_episode(episode.id)
+            attempt = store.draft_attempts.latest(episode.id)
         paused = episode in paused_among(work.episodes, work.decisions)
+        entry = work.episode_entry(episode, self._worker(), paused=paused)
         return EpisodeDetail(
-            episode=work.episode_entry(episode, self._worker(), paused=paused),
+            episode=entry,
             step_runs=[StepRunView.of(run) for run in work.runs_of(episode.id)],
             decisions=work.decisions_of(episode.id),
             publications=publications,
+            draft_attempt=(
+                None
+                if attempt is None
+                else DraftAttemptView(attempt.state, attempt.started_at)
+            ),
+            # Without activity, what the file says is left over from a cut-off run.
+            render=(
+                self._read_render(slug, number) if entry.progress.activity else None
+            ),
         )
 
     def inbox(self) -> list[InboxIdea]:

@@ -741,6 +741,7 @@ class _Changes(_Table):
             "UNION ALL SELECT 'decisions', id, xmin::text FROM decisions "
             "UNION ALL SELECT 'usage', id, xmin::text FROM usage "
             "UNION ALL SELECT 'publications', id, xmin::text FROM publications "
+            "UNION ALL SELECT 'draft_attempts', id, xmin::text FROM draft_attempts "
             # So that an empty database has a value too.
             "UNION ALL SELECT '', 0, '') AS rows",
             {},

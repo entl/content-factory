@@ -7,6 +7,7 @@ from typing import Literal
 
 from content_factory.storage.records import (
     Decision,
+    DraftAttemptState,
     EpisodeStatus,
     Publication,
     SerialStatus,
@@ -111,11 +112,34 @@ class SerialDetail:
 
 
 @dataclass(frozen=True)
+class DraftAttemptView:
+    """The latest try to send the draft. One that is not `refused` may have
+    reached TikTok, also while there is no publication.
+    """
+
+    state: DraftAttemptState
+    started_at: datetime
+
+
+@dataclass(frozen=True)
+class RenderView:
+    """A render that waits for its turn or runs; its log stays on disk."""
+
+    render: str
+    state: Literal["waiting", "running"]
+    started_at: datetime  # when this state began
+    updated_at: datetime  # old: the render was killed
+    seconds: float
+
+
+@dataclass(frozen=True)
 class EpisodeDetail:
     episode: EpisodeEntry
     step_runs: list[StepRunView]
     decisions: list[Decision]  # open
     publications: list[Publication]  # one per platform
+    draft_attempt: DraftAttemptView | None
+    render: RenderView | None
 
 
 @dataclass(frozen=True)
