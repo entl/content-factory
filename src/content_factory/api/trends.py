@@ -3,6 +3,7 @@
 from collections import defaultdict
 from collections.abc import Callable
 
+from content_factory.api.board import ReadIdea
 from content_factory.api.trend_links import link_id, named_trends
 from content_factory.api.views import (
     EvidenceView,
@@ -13,9 +14,6 @@ from content_factory.api.views import (
 )
 from content_factory.storage.repositories import OpenStore
 from content_factory.trends.model import Trend, TrendListing
-
-# The text of an idea by its path in DATA_DIR, or None when it gives none.
-ReadIdea = Callable[[str], str | None]
 
 
 class TrendViews:
