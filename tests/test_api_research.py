@@ -167,6 +167,13 @@ def test_a_request_held_by_a_plan_wait(database: Secret, tmp_path: Path) -> None
     assert date.fromisoformat(found["next_due"][:10]) == until.date()
 
 
+def test_with_the_schedule_off_nothing_is_due(api: Api) -> None:
+    with web(api, scheduled_analysis=False) as client:
+        found = client.get("/api/research").json()["analysis"]
+
+    assert (found["scheduled"], found["next_due"]) == (False, None)
+
+
 def test_every_design_job_is_listed(api: Api) -> None:
     now = api.factory.clock()
     with api.factory.open_store() as store:
