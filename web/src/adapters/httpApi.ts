@@ -9,10 +9,13 @@ import type {
   IdeaStatus,
   InboxIdea,
   MaterialListing,
+  ResearchStatus,
+  Trends,
   Verdict,
 } from "../factory/model";
 import type {
   AddResult,
+  AnalysisOutcome,
   AnswerOutcome,
   ConfirmOutcome,
   DesignOutcome,
@@ -41,6 +44,20 @@ export class HttpApi implements FactoryApi {
 
   usage(): Promise<Usage> {
     return this.#read<Usage>("/api/usage");
+  }
+
+  trends(): Promise<Trends> {
+    return this.#read<Trends>("/api/trends");
+  }
+
+  research(): Promise<ResearchStatus> {
+    return this.#read<ResearchStatus>("/api/research");
+  }
+
+  async requestAnalysis(secret: string): Promise<AnalysisOutcome> {
+    const response = await this.#post("/api/trends/analysis", null, secret);
+    if ("kind" in response) return response;
+    return response.ok ? { kind: "requested" } : failureOf(response);
   }
 
   designJobs(): Promise<DesignJob[]> {

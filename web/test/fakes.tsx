@@ -13,8 +13,12 @@ import type {
   Episode,
   InboxIdea,
   MaterialListing,
+  ResearchStatus,
   Serial,
+  SourceStatus,
   StepRun,
+  Trend,
+  Trends,
 } from "../src/factory/model";
 import type { EventStream } from "../src/factory/ports";
 import type { AgentRun, RunRecords, Usage } from "../src/factory/usage";
@@ -48,6 +52,8 @@ export class FakeServer {
   /** Open and answered; the list has the open ones. */
   decisions: Decision[] = [];
   designJobs: DesignJob[] = [];
+  trends: Trends = { active: [], archived: [], unreadable: [] };
+  research: ResearchStatus = research();
   drafts: Draft[] = [];
   readonly materials = new Map<number, MaterialListing>();
   text = "content";
@@ -82,6 +88,8 @@ export class FakeServer {
     if (url === "/api/inbox") return json(this.inbox);
     if (url === "/api/usage") return json(this.usage);
     if (url === "/api/design-jobs") return json(this.designJobs);
+    if (url === "/api/trends") return json(this.trends);
+    if (url === "/api/research") return json(this.research);
     if (url === "/api/publications/unconfirmed") return json(this.drafts);
     if (url === "/api/decisions") return json(this.decisions.filter((each) => !each.answer));
     const [, id, rest] = /^\/api\/decisions\/(\d+)(\/.*)?$/.exec(url) ?? [];
@@ -100,8 +108,21 @@ export class FakeServer {
     return json(job, 202);
   }
 
+  #requestAnalysis(): Response {
+    this.research = research({
+      unfinished: {
+        status: "requested",
+        origin: "owner",
+        requested_at: "2030-01-01T10:00:00Z",
+        waits_until: null,
+      },
+    });
+    return json({ detail: "requested" }, 202);
+  }
+
   #write(url: string, init: RequestInit | undefined): Response {
     if (url === "/api/inbox") return json({ slug: "a-p", status: "inbox" }, 201);
+    if (url === "/api/trends/analysis") return this.#requestAnalysis();
     if (url.endsWith("/design")) return this.#startDesign(url.split("/")[3]!);
     const confirmed = /^\/api\/publications\/(\d+)\/confirm$/.exec(url);
     if (confirmed) {
@@ -200,10 +221,12 @@ export const idea = (changes: Partial<InboxIdea> = {}): InboxIdea => ({
   waiting: null,
   design_brief: false,
   design_job: null,
+  trends: [],
   ...changes,
 });
 
 export const designJob = (changes: Partial<DesignJob> = {}): DesignJob => ({
+  id: 1,
   name: "paper-cut",
   idea_slug: "fox-p",
   status: "ready",
@@ -271,4 +294,39 @@ export const listing = (
   state: "found",
   files: files.map(([path, content_type]) => ({ path, size: 7, content_type })),
   truncated: false,
+});
+
+export const source = (changes: Partial<SourceStatus> = {}): SourceStatus => ({
+  name: "hacker-news",
+  state: "ok",
+  newest: "2030-01-01T10:00:00Z",
+  next_due: "2030-01-02T10:00:00Z",
+  missing_setting: null,
+  failure: null,
+  ...changes,
+});
+
+export const research = (
+  analysis: Partial<ResearchStatus["analysis"]> = {},
+  sources: SourceStatus[] = [],
+): ResearchStatus => ({
+  analysis: {
+    unfinished: null,
+    last: null,
+    scheduled: true,
+    next_due: "2030-01-04T10:00:00Z",
+    worker: "running",
+    ...analysis,
+  },
+  sources,
+});
+
+export const trend = (changes: Partial<Trend> = {}): Trend => ({
+  id: "lamps-1",
+  name: "Lamps",
+  stage: "rising",
+  last_seen: "2030-01-01",
+  evidence: [{ seen: "2030-01-01", address: "https://example.com/a", text: "Three clips" }],
+  ideas: [],
+  ...changes,
 });

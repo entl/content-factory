@@ -5,7 +5,7 @@ import { Loaded } from "../ui/Loaded";
 import { Section } from "../ui/Section";
 import { DesignState } from "./DesignState";
 
-/** The unfinished design jobs; an idea can leave the inbox before its job ends. */
+/** Every design job, also of an idea that has left the inbox. */
 export function DesignJobs() {
   const { api } = useServices();
   const reading = useLiveReading(() => api.designJobs());
@@ -24,7 +24,7 @@ function Jobs({ jobs }: { jobs: DesignJob[] }) {
   return (
     <ul className="divide-y text-sm">
       {jobs.map((job) => (
-        <li key={job.idea_slug} className="py-2 first:pt-0">
+        <li key={job.id} className="py-2 first:pt-0">
           <DesignState job={job} />
         </li>
       ))}

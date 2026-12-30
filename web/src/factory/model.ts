@@ -120,6 +120,7 @@ export type DesignStep =
   | "publishing";
 
 export interface DesignJob {
+  id: number;
   name: string;
   idea_slug: string;
   status: DesignStatus;
@@ -137,4 +138,86 @@ export interface InboxIdea extends Progress {
   created_at: string;
   design_brief: boolean;
   design_job: DesignJob | null;
+  trends: IdeaTrend[];
+}
+
+export type TrendState = "active" | "archived" | "not_found";
+
+/** A trend an idea was made from. */
+export interface IdeaTrend {
+  id: string;
+  name: string;
+  state: TrendState;
+}
+
+export type TrendStage = "rising" | "peak" | "fading";
+
+export interface Evidence {
+  seen: string; // a date without a time
+  address: string;
+  text: string;
+}
+
+export interface TrendIdea {
+  slug: string;
+  status: IdeaStatus;
+  serial_slug: string | null; // null: it was not started
+}
+
+export interface Trend {
+  id: string;
+  name: string;
+  stage: TrendStage;
+  last_seen: string; // a date without a time
+  evidence: Evidence[];
+  ideas: TrendIdea[];
+}
+
+export interface UnreadableTrend {
+  name: string;
+  archived: boolean;
+  reason: string;
+}
+
+export interface Trends {
+  active: Trend[];
+  archived: Trend[];
+  unreadable: UnreadableTrend[];
+}
+
+export interface UnfinishedAnalysis {
+  status: "requested" | "running" | "waiting";
+  origin: "owner" | "schedule";
+  requested_at: string;
+  waits_until: string | null;
+}
+
+export interface EndedAnalysis {
+  status: "succeeded" | "failed";
+  ended_at: string;
+  failure_reason: string | null;
+  decision_id: number | null;
+  decision_open: boolean;
+}
+
+export interface Analysis {
+  unfinished: UnfinishedAnalysis | null;
+  last: EndedAnalysis | null;
+  scheduled: boolean;
+  next_due: string | null; // null: the schedule is off
+  worker: WorkerState;
+}
+
+export interface SourceStatus {
+  name: string;
+  state: "off" | "failing" | "ok" | "not_checked" | "not_running";
+  newest: string | null;
+  next_due: string | null;
+  missing_setting: string | null;
+  failure: string | null;
+}
+
+export interface ResearchStatus {
+  analysis: Analysis;
+  sources: SourceStatus[];
 }

@@ -9,9 +9,11 @@ import { LocalTime } from "../ui/LocalTime";
 import { Page } from "../ui/Page";
 import { ProgressDetails } from "../ui/ProgressDetails";
 import { Section } from "../ui/Section";
+import { useLinkedItem } from "../ui/useLinkedItem";
 import { DesignJobs } from "./DesignJobs";
 import { IdeaDesign } from "./IdeaDesign";
 import { IdeaForm } from "./IdeaForm";
+import { IdeaTrends } from "./IdeaTrends";
 
 export function InboxPage({ title }: { title: string }) {
   const { api } = useServices();
@@ -42,23 +44,37 @@ function Ideas({ ideas, secret, onStarted }: IdeasProps) {
   return (
     <ul className="divide-y">
       {ideas.map((idea) => (
-        <li key={idea.slug} className="flex flex-col gap-2 py-3 first:pt-0">
-          {idea.origin === "researcher" && <Badge variant="outline">From the researcher</Badge>}
-          {idea.text === null ? (
-            <>
-              <h3>{idea.slug}</h3>
-              <p>The text of this idea is missing.</p>
-            </>
-          ) : (
-            <p className="wrap-break-word whitespace-pre-wrap">{idea.text}</p>
-          )}
-          <Hint>
-            Added <LocalTime value={idea.created_at} />
-          </Hint>
-          <ProgressDetails progress={idea} />
-          <IdeaDesign idea={idea} secret={secret} onStarted={onStarted} />
-        </li>
+        <Idea key={idea.slug} idea={idea} secret={secret} onStarted={onStarted} />
       ))}
     </ul>
+  );
+}
+
+interface IdeaProps {
+  idea: InboxIdea;
+  secret: SecretEntry;
+  onStarted: () => void;
+}
+
+function Idea({ idea, secret, onStarted }: IdeaProps) {
+  const linked = useLinkedItem<HTMLLIElement>(`idea-${idea.slug}`);
+  return (
+    <li {...linked} className="flex flex-col gap-2 py-3 first:pt-0">
+      {idea.origin === "researcher" && <Badge variant="outline">From the researcher</Badge>}
+      {idea.text === null ? (
+        <>
+          <h3>{idea.slug}</h3>
+          <p>The text of this idea is missing.</p>
+        </>
+      ) : (
+        <p className="wrap-break-word whitespace-pre-wrap">{idea.text}</p>
+      )}
+      <IdeaTrends trends={idea.trends} />
+      <Hint>
+        Added <LocalTime value={idea.created_at} />
+      </Hint>
+      <ProgressDetails progress={idea} />
+      <IdeaDesign idea={idea} secret={secret} onStarted={onStarted} />
+    </li>
   );
 }
