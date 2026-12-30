@@ -13,6 +13,7 @@ from content_factory.decisions import DecisionService
 from content_factory.locking import Locked, file_lock
 from content_factory.pipeline import graph
 from content_factory.pipeline.bible import Bibles
+from content_factory.pipeline.design_wait import DesignWait
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import StepExecutor
 from content_factory.pipeline.intake import IdeaIntake
@@ -71,7 +72,9 @@ class Pipeline:
         self._clock = clock
         self._serials = Serials(open_store)
         self._journal = Journal(open_store)
-        self._desk = Desk(open_store, decisions, Bibles(data_dir), clock)
+        bibles = Bibles(data_dir)
+        self._design_wait = DesignWait(open_store, bibles)
+        self._desk = Desk(open_store, decisions, bibles, clock, self._design_wait)
         self._gate = PublishingGate(open_store, self._serials, calendar)
         self._executor = StepExecutor(
             data_dir=data_dir,
@@ -106,13 +109,14 @@ class Pipeline:
             self._open_saver() as saver,
         ):
             self._intake.pick_up()
-            advances = graph.nodes(self._executor, self._desk)
+            advances = graph.nodes(self._executor, self._desk, self._design_wait)
             return Scheduler(
                 saved=graph.Threads(graph.build(advances, saver)),
                 open_store=self._open_store,
                 serials=self._serials,
                 journal=self._journal,
                 desk=self._desk,
+                design_wait=self._design_wait,
                 clock=self._clock,
                 gate=self._gate,
                 between_steps=self._between_steps,

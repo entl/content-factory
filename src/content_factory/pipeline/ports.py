@@ -36,11 +36,30 @@ class IdeaBrief:
 
 
 @dataclass(frozen=True)
+class ApprovedDesign:
+    """The design a vision has to use."""
+
+    name: str
+
+
+@dataclass(frozen=True)
+class DesignInTheMaking:
+    """The design a vision has to be written for, which does not exist yet."""
+
+    name: str
+    brief: str  # of its design job, as JSON
+
+
+RequiredDesign = ApprovedDesign | DesignInTheMaking
+
+
+@dataclass(frozen=True)
 class VisionBrief:
     idea: Path
     paths: EpisodePaths  # only the serial's paths exist yet
     feedback: str
     origin: IdeaOrigin
+    design: RequiredDesign | None = None  # None: the director chooses
 
 
 @dataclass(frozen=True)
@@ -228,10 +247,15 @@ class UnusableVision(Exception):
 
 
 class BibleKeeper(Protocol):
-    def keep(self, slug: str, episodes: int, design_id: str) -> None:
+    def check(self, slug: str, episodes: int, design_id: str) -> None:
+        """Raises `UnusableVision` if no bible can be written from the vision."""
+        ...
+
+    def keep(self, slug: str, episodes: int, written_for: str, design_id: str) -> None:
         """Write the serial's bible from its vision, unless it has one.
 
-        Raises `UnusableVision`, and then writes nothing.
+        `written_for` is the design the vision names, and `design_id` the one the
+        bible names. Raises `UnusableVision`, and then writes nothing.
         """
         ...
 

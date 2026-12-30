@@ -109,6 +109,8 @@ INSERT INTO design_jobs (channel_id, idea_slug, name, brief, step, status, round
         approved_specification, comparison, requested_at)
     VALUES ('c', 'fox', 'fox', '{"a": "\n"}', 'kit', 'ready', 1, 1, 0, E'a\tb', '',
         '', '', '', now());
+INSERT INTO design_ties (channel_id, serial_id, design_job_id, state, decision_id)
+    VALUES ('c', 1, 1, 'waiting', 1);
 INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint)
     VALUES ('t', '1', '{"v": 1}');
 INSERT INTO checkpoint_blobs (thread_id, channel, version, type, blob)

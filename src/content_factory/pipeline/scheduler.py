@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from content_factory.pipeline.choice import Candidate, Level, choose
+from content_factory.pipeline.design_wait import DesignWait
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import Work
 from content_factory.pipeline.graph import Threads
@@ -38,6 +39,7 @@ class Scheduler:
         serials: Serials,
         journal: Journal,
         desk: Desk,
+        design_wait: DesignWait,
         clock: Clock,
         gate: PublishingGate,
         between_steps: BetweenSteps,
@@ -50,6 +52,7 @@ class Scheduler:
         self._serials = serials
         self._journal = journal
         self._desk = desk
+        self._design_wait = design_wait
         self._clock = clock
         self._gate = gate
         self._between_steps = between_steps
@@ -123,18 +126,24 @@ class Scheduler:
                 yield _Thread(idea, serial, position)
 
     def _is_paperwork(self, thread: _Thread) -> bool:
-        """Asking, or acting on an answer: no role works, so it is done at once."""
+        """Asking, acting on an answer or on the end of a wait for a design: no
+        role works, so it is done at once.
+        """
         if thread.position.next is Node.ASK:
             return True
+        if thread.position.next is Node.DESIGN:
+            return self._design_wait.is_due(thread.position)
         return (
             thread.position.next is Node.ANSWER
             and self._desk.answered(thread.position) is not None
         )
 
     def _candidate(self, thread: _Thread) -> Candidate | None:
-        """The thread's next step, unless the owner or the serial limit holds it."""
+        """The thread's next step, unless the owner, a design or the serial limit
+        holds it.
+        """
         position, serial = thread.position, thread.serial
-        if position.next is Node.ANSWER:
+        if position.next in (Node.ANSWER, Node.DESIGN):
             return None
         if position.next in _VISION_STAGE:
             if serial is None and not self._serials.may_start():

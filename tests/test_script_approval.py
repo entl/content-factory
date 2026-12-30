@@ -152,7 +152,7 @@ def original_bible(factory: Factory) -> str:
     """Approve the vision; the bible it leads to, before any episode's section."""
     factory.approve_vision()
     # The next run would write it; writing it now changes nothing in that run.
-    Bibles(factory.data_dir).keep("fox", 3, "v6")
+    Bibles(factory.data_dir).keep("fox", 3, "v6", "v6")
     return bible(factory)
 
 

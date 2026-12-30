@@ -30,6 +30,7 @@ from content_factory.storage.records import (
     BotChat,
     Decision,
     DesignJob,
+    DesignTie,
     DraftAttempt,
     DraftAttemptState,
     Episode,
@@ -39,6 +40,7 @@ from content_factory.storage.records import (
     NewAgentRun,
     NewDecision,
     NewDesignJob,
+    NewDesignTie,
     NewDraftAttempt,
     NewEpisode,
     NewIdea,
@@ -55,6 +57,7 @@ from content_factory.storage.records import (
     TelegramMessage,
     Usage,
     UsageOutcome,
+    WaitingSerial,
 )
 from content_factory.storage.repositories import Store
 
@@ -667,14 +670,19 @@ class _PublicationId:
     publication_id: int
 
 
+@dataclass(frozen=True)
+class _DesignTieId:
+    design_tie_id: int
+
+
 class _TelegramMessages(_Table):
     def record(self, message: NewTelegramMessage) -> TelegramMessage:
         return self._one(
             TelegramMessage,
             "INSERT INTO telegram_messages (bot_id, chat_id, message_id, "
-            "decision_id, publication_id, has_buttons) "
+            "decision_id, publication_id, design_tie_id, has_buttons) "
             "VALUES (%(bot_id)s, %(chat_id)s, %(message_id)s, %(decision_id)s, "
-            "%(publication_id)s, %(has_buttons)s) RETURNING *",
+            "%(publication_id)s, %(design_tie_id)s, %(has_buttons)s) RETURNING *",
             vars(message),
         )
 
@@ -706,6 +714,16 @@ class _TelegramMessages(_Table):
             vars(chat),
         )
         return {row.publication_id for row in rows}
+
+    def told_waits(self, chat: BotChat) -> set[int]:
+        rows = self._fetch(
+            _DesignTieId,
+            "SELECT design_tie_id FROM telegram_messages "
+            "WHERE bot_id = %(bot_id)s AND chat_id = %(chat_id)s "
+            "AND design_tie_id IS NOT NULL",
+            vars(chat),
+        )
+        return {row.design_tie_id for row in rows}
 
     def list_outdated(self, chat: BotChat) -> list[TelegramMessage]:
         return self._fetch(
@@ -926,6 +944,11 @@ class _DesignJobs(_Table):
             {**vars(job), "brief": Jsonb(job.brief)},
         )
 
+    def get(self, job_id: int) -> DesignJob | None:
+        return self._first(
+            DesignJob, "SELECT * FROM design_jobs WHERE id = %(id)s", {"id": job_id}
+        )
+
     def latest(self, idea_slug: str) -> DesignJob | None:
         return self._first(
             DesignJob,
@@ -956,6 +979,42 @@ class _DesignJobs(_Table):
         ).until
 
 
+class _DesignTies(_Table):
+    def add(self, tie: NewDesignTie) -> DesignTie:
+        return self._one(
+            DesignTie,
+            "INSERT INTO design_ties (channel_id, serial_id, design_job_id, state) "
+            "VALUES (%(channel_id)s, %(serial_id)s, %(design_job_id)s, 'tied') "
+            "RETURNING *",
+            vars(tie),
+        )
+
+    def get(self, serial_id: int) -> DesignTie | None:
+        return self._first(
+            DesignTie,
+            "SELECT * FROM design_ties WHERE serial_id = %(serial_id)s",
+            {"serial_id": serial_id},
+        )
+
+    def save(self, tie: DesignTie) -> None:
+        self._run(
+            "UPDATE design_ties SET state = %(state)s, "
+            "decision_id = %(decision_id)s WHERE id = %(id)s",
+            vars(tie),
+        )
+
+    def list_waiting(self) -> list[WaitingSerial]:
+        return self._fetch(
+            WaitingSerial,
+            "SELECT t.id AS tie_id, s.id AS serial_id, s.slug AS serial_slug, "
+            "j.name AS design_name, j.status AS job_status FROM design_ties t "
+            "JOIN serials s ON s.id = t.serial_id "
+            "JOIN design_jobs j ON j.id = t.design_job_id "
+            "WHERE t.state = 'waiting' ORDER BY t.id",
+            {},
+        )
+
+
 @dataclass(frozen=True)
 class _Fingerprint:
     value: str
@@ -978,6 +1037,7 @@ class _Changes(_Table):
             "UNION ALL SELECT 'publications', id, xmin::text FROM publications "
             "UNION ALL SELECT 'draft_attempts', id, xmin::text FROM draft_attempts "
             "UNION ALL SELECT 'design_jobs', id, xmin::text FROM design_jobs "
+            "UNION ALL SELECT 'design_ties', id, xmin::text FROM design_ties "
             "UNION ALL SELECT 'trend_analyses', id, xmin::text FROM trend_analyses "
             # So that an empty database has a value too.
             "UNION ALL SELECT '', 0, '') AS rows",
@@ -999,6 +1059,7 @@ class _PostgresStore:
         self.telegram_messages = _TelegramMessages(connection)
         self.analyses = _Analyses(connection)
         self.design_jobs = _DesignJobs(connection)
+        self.design_ties = _DesignTies(connection)
         self.changes = _Changes(connection)
 
 
