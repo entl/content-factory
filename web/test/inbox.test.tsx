@@ -39,6 +39,22 @@ describe("the inbox", () => {
     expect(screen.getAllByText(new Date("2030-01-01T10:00:00Z").toLocaleString())).toHaveLength(2);
   });
 
+  it("marks the researcher's ideas and shows an address as plain text", async () => {
+    const server = new FakeServer();
+    const reference = "Reference: https://example.com/a (the light)";
+    server.inbox = [
+      idea({ text: "Mine" }),
+      idea({ slug: "tide-r", origin: "researcher", text: reference }),
+    ];
+    start("/inbox", server);
+
+    const text = await screen.findByText(reference);
+    const [mine, theirs] = screen.getAllByRole("listitem").filter((item) => item.querySelector("p"));
+    expect(theirs).toHaveTextContent("From the researcher");
+    expect(mine).not.toHaveTextContent("From the researcher");
+    expect(text.querySelector("a")).toBeNull();
+  });
+
   it.each([
     [201, { slug: "a-p", status: "inbox" }, "Idea added."],
     [200, { slug: "a-p", status: "inbox" }, "This idea is already in the inbox."],

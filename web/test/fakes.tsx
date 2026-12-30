@@ -179,6 +179,7 @@ export const serial = (changes: Partial<Serial> = {}): Serial => ({
 
 export const idea = (changes: Partial<InboxIdea> = {}): InboxIdea => ({
   slug: "fox-p",
+  origin: "owner",
   text: "A fox who keeps a lighthouse",
   created_at: "2030-01-01T10:00:00Z",
   current_step: null,
