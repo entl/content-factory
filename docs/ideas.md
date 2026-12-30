@@ -54,11 +54,8 @@ section. A made-up example:
 has 1 to 5 references, each with an `http` or `https` address of up to 300
 characters and a note of up to 200 on what to take from it.
 
-The safety checker and the director are told not to open the addresses
-([adr/0016](adr/0016-ideas-are-saved-with-the-analysis-and-a-failing-one-is-left-out.md)).
-
 No design is built from a brief. The director takes it as a preference when it
-chooses among the available designs.
+chooses among the available designs, and is told not to open the addresses.
 
 ## Checks
 
@@ -102,5 +99,7 @@ Lowering the setting removes nothing; it only stops new ideas.
 ## On the production line
 
 A researcher's idea goes through the same safety check, vision and approval as
-the owner's. Among new visions, the owner's ideas go first, then the oldest.
+the owner's. Until the owner approves the vision, the checker and the director
+only read their working folder, with no web, shell or writing
+([adr/0016](adr/0016-ideas-are-saved-with-the-analysis-and-a-failing-one-is-left-out.md)). Among new visions, the owner's ideas go first, then the oldest.
 Ideas already saved stay when their trend fades.

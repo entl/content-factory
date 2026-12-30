@@ -446,6 +446,24 @@ def test_web_role_is_confined_to_reading_its_folder_and_the_web(
     ]
 
 
+def test_folder_only_role_has_no_web_shell_or_writing(call: Any, fake: Fake) -> None:
+    with pytest.raises(ValueError, match="home folder"):
+        call(reads_web=False, folder_only=True, working_folder=Path.home())
+    call(reads_web=False, folder_only=True)
+    (printed,) = fake.runs()
+    arguments = printed["arguments"]
+    assert arguments[arguments.index("--strict-mcp-config") + 1 :] == [
+        "--restricted",
+        "--tools",
+        "Read,Grep,Glob",
+        "--permission-mode",
+        "dontAsk",
+        "--permission-prompts",
+        "none",
+    ]
+    assert printed["environment"]["CLAUDE_CODE_DISABLE_ATTACHMENTS"] == "1"
+
+
 def test_normal_role_keeps_every_tool(call: Any, fake: Fake) -> None:
     assert limits(call, fake, reads_web=False) == [
         "--permission-mode",
@@ -571,7 +589,7 @@ def test_web_role_is_refused_a_folder_that_exposes_credentials(
     linked: bool,
 ) -> None:
     folder = refused_folder(kind, home, tmp_path, monkeypatch)
-    with pytest.raises(ValueError, match="working folder of a web role"):
+    with pytest.raises(ValueError, match="working folder of a confined role"):
         call(reads_web=True, working_folder=link(folder) if linked else folder)
     assert fake.calls() == []
     assert not (folders[1] / "agent-runs.jsonl").exists()

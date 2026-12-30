@@ -1,6 +1,6 @@
 """The agent roles: their instructions, models and time limits."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.resources import files
 
 _HOUR = 3600.0
@@ -13,6 +13,10 @@ class Role:
     time_limit: float  # seconds; a safety stop, not an expected duration
     reads_web: bool  # web pages, comments or other text from strangers
     max_turns: int | None = None  # of Claude; None: not limited
+    folder_only: bool = False  # no web, shell or writing: it only reads its folder
+
+    def confined_to_folder(self) -> "Role":
+        return replace(self, folder_only=True)
 
     def instructions(self) -> str:
         resource = files("content_factory") / "roles" / f"{self.name}.md"

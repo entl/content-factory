@@ -1,6 +1,7 @@
 """The director of the pipeline, as an agent role."""
 
-from typing import Protocol
+from collections.abc import Mapping
+from typing import Any, Protocol
 
 from content_factory.pipeline.ports import (
     AgentFactory,
@@ -12,6 +13,7 @@ from content_factory.pipeline.ports import (
 )
 from content_factory.pipeline.role_inputs import required_text, script_references
 from content_factory.pipeline.vision_document import MAX_EPISODES, MIN_EPISODES
+from content_factory.pipeline.vision_workspace import DirectorFiles, workspace_for
 from content_factory.production.designs import DesignSurvey
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import InvalidAgentResult, StepFailed
@@ -50,15 +52,21 @@ class RoleDirector:
         required_text(paths.policy, paths.data_dir)
         idea = required_text(brief.idea, paths.data_dir)
         paths.serial.mkdir(parents=True, exist_ok=True)
-        agent = self._agents(working_folder=paths.serial, run_id=paths.slug)
+        workspace = workspace_for(brief.origin)
         ids = [design.folder.name for design in designs]
-        result = agent.run(
-            DIRECTOR, _task(paths, designs, idea, brief.feedback), _schema(ids)
-        )
+        with workspace.files(paths, designs) as files:
+            agent = self._agents(working_folder=files.folder, run_id=paths.slug)
+            handover = workspace.handover(paths, files)
+            result = agent.run(
+                workspace.role,
+                _task(paths, files, handover, idea, brief.feedback),
+                _schema(ids, workspace.result_fields),
+            )
         if result["decision"] == "stop":
             raise StepFailed(f"the director stopped: {result['reason']}")
         if result["design_id"] not in ids:
             raise InvalidAgentResult("the director chose a design that was not listed")
+        workspace.save(paths, result)
         return Vision(result["episodes"], result["design_id"])
 
     def review_script(self, brief: EpisodeBrief) -> ScriptReview:
@@ -95,29 +103,36 @@ class RoleDirector:
         return survey.available
 
 
-def _schema(design_ids: list[str]) -> dict[str, object]:
+def _schema(
+    design_ids: list[str], more: Mapping[str, dict[str, Any]]
+) -> dict[str, object]:
     return object_schema(
         decision={"enum": ["done", "stop"]},
         reason={"type": "string"},
         episodes={"type": "integer", "minimum": MIN_EPISODES, "maximum": MAX_EPISODES},
         design_id={"enum": design_ids},
+        **more,
     )
 
 
 def _task(
-    paths: EpisodePaths, designs: tuple[Design, ...], idea: str, changes: str
+    paths: EpisodePaths,
+    files: DirectorFiles,
+    handover: list[str],
+    idea: str,
+    changes: str,
 ) -> str:
     lines = [
         f"Write the vision of a serial of {MIN_EPISODES} to {MAX_EPISODES} episodes.",
         "Its idea is at the end of this task.",
         "",
-        f"Write it to: {paths.vision}",
-        f"Content policy: {paths.policy}",
-        f"Playbook folder: {paths.playbook}",
-        f"Voice list: {paths.voice_list}",
+        *handover,
+        f"Content policy: {files.policy}",
+        f"Playbook folder: {files.playbook}",
+        f"Voice list: {files.voice_list}",
         "",
         "Available designs, each with its instructions:",
-        *(f"- {design.folder.name}: {design.instructions}" for design in designs),
+        *(f"- {name}: {instructions}" for name, instructions in files.designs.items()),
         "Choose one of these and no other.",
         "A design the idea refers to is a preference, not a choice already made.",
         (

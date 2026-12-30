@@ -1,8 +1,9 @@
 """Run one agent role through `claude -p` (docs/spec.md section 3, "Agent runs").
 
 No call ever asks for permission. A role that reads the web or comments gets only
-web and reading tools, which reach no file outside its working folder; any other
-role gets every tool, approved in advance (`role_access.py`, and "Agent roles" in
+web and reading tools, which reach no file outside its working folder, and a
+folder-only one gets the reading tools alone; any other role gets every tool,
+approved in advance (`role_access.py`, and "Agent roles" in
 AGENTS.md). Neither gets the owner's Claude Code settings. Every attempt adds a
 line to `agent-runs.jsonl` in the data folder.
 """
@@ -154,14 +155,17 @@ def run_role(
     run: str | None = None,
     max_turns: int | None = None,
     check: Callable[[Any], str | None] | None = None,
+    folder_only: bool = False,
 ) -> Outcome:
     """Run a role, and once more if its result is invalid.
 
     `reads_web` must be true for a role that reads web pages or viewer comments,
-    including text collected or pasted by someone else. `time_limit` is in seconds
+    including text collected or pasted by someone else. `folder_only` narrows the
+    run to reading its working folder: no web, shell or writing. `time_limit` is
+    in seconds
     and applies to each attempt. `program` is the command that stands for `claude`,
-    and `run` names the production run the records belong to. A web role can read
-    what is in `working_folder`, so one that would expose credentials is refused.
+    and `run` names the production run the records belong to. A confined role can
+    read what is in `working_folder`, so one that would expose credentials is refused.
     `max_turns` limits Claude's turns in each attempt. `check` says why a result
     that fits the schema is still invalid, or None.
     Raises ValueError for invalid arguments and OSError when the run cannot be
@@ -175,7 +179,7 @@ def run_role(
         raise ValueError("the time limit must be a positive number of seconds")
     if not working_folder.is_dir():
         raise ValueError(f"the working folder is not a folder: {working_folder}")
-    access = access_for(reads_web)
+    access = access_for(reads_web, folder_only)
     folder = access.folder(working_folder)
     try:
         validator_for(result_schema).check_schema(result_schema)

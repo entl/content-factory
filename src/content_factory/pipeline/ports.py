@@ -17,6 +17,7 @@ from content_factory.pipeline.casting import Cast, VoiceList
 from content_factory.pipeline.sfx_plan import Cue
 from content_factory.production.episode import Design, EpisodePaths
 from content_factory.production.ports import Agent, Quote, Renderer, VideoChecker
+from content_factory.storage.records import IdeaOrigin
 
 
 class UnknownPurchase(Exception):
@@ -31,6 +32,7 @@ class UnknownPurchase(Exception):
 class IdeaBrief:
     idea: Path
     feedback: str
+    origin: IdeaOrigin  # who wrote it, which limits what may read it
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,7 @@ class VisionBrief:
     idea: Path
     paths: EpisodePaths  # only the serial's paths exist yet
     feedback: str
+    origin: IdeaOrigin
 
 
 @dataclass(frozen=True)

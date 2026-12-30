@@ -25,10 +25,18 @@ could make it send out what it was given. Both are private. Code compares agains
 the owner's ideas itself. The role gets design ids only, so it often writes a
 design brief, and the director picks the closest design.
 
-The idea itself goes the other way, from the web role to roles that hold private
-text. The safety checker has the content policy and can fetch, and a brief holds
-addresses the researcher chose, so it is told to open none of them and to put
-nothing of its task into a search or an address. The director, which has a shell,
-is told not to open a brief's addresses either, and reads the idea before the
-owner approves anything. Instructions and the data line lower this risk but do
-not remove it.
+The idea also goes the other way, from the web role to roles that hold private
+text, before the owner has approved anything. The safety checker has the content
+policy and could fetch; the director has a shell. Instructions not to act on the
+idea would only lower that risk, so for a researcher's idea both run with reading
+inside their working folder and nothing else. The choice follows from the saved
+origin. The director gets copies of what it reads in a temporary folder and
+returns the vision for the pipeline to save. The checker needs no web to judge an
+idea against the policy. The owner's ideas are not limited, as the owner wrote
+them.
+
+What remains: a tricked role can still return a misleading verdict or vision, and
+could write private text of its task into it, which the owner reads before
+approving. After the approval the script writer and the other roles with a shell
+read the vision and what follows from it, so text that came from the web reaches
+them. The owner's approval is the only check on that.
