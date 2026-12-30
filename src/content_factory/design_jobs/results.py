@@ -1,10 +1,10 @@
 """The form of what the design roles return, and what is made of it."""
 
 import re
-import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from content_factory.design_jobs.unseen import holds_unseen
 from content_factory.production.schema import object_schema
 
 HEADINGS = (
@@ -38,7 +38,7 @@ def specification_problem(result: Mapping[str, Any]) -> str | None:
     text = result["design"]
     if not _is_storable(text):
         return "the design holds a character that is not text"
-    if any(_is_unseen(character) for character in text):
+    if holds_unseen(text):
         # The owner approves what they can read, and the kit builder gets it all.
         return "the design holds an invisible or control character"
     filled = set()
@@ -65,6 +65,8 @@ def comparison_problem(
     texts = [result["brief"], *result["references"]]
     if not all(_is_storable(each["matches"] + each["differs"]) for each in texts):
         return "the comparison holds a character that is not text"
+    if any(holds_unseen(each["matches"] + each["differs"]) for each in texts):
+        return "the comparison holds an invisible or control character"
     return None
 
 
@@ -87,13 +89,6 @@ def _points(entry: Mapping[str, Any]) -> str:
 
 def _line(text: str) -> str:
     return " ".join(text.split())
-
-
-def _is_unseen(character: str) -> bool:
-    return character not in "\n\r\t" and unicodedata.category(character) in (
-        "Cc",
-        "Cf",
-    )
 
 
 def _is_storable(text: str) -> bool:

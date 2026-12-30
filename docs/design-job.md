@@ -60,10 +60,12 @@ and the 6 stills.
 | A step failed | Run the step again | Run it again with the instructions | End the job |
 
 `DESIGN_MAX_ROUNDS` (default 3) is the number of rounds in one set, the first
-design included, whichever question the changes answer. Changes requested on the last round ask how to go on. When the
-fix rounds are used up, the step that runs again is the kit step, with new fix
-rounds and the last reason. A failed demo step with instructions goes back to the
-kit builder, which is who can act on them.
+design included, whichever question the changes answer. Changes requested on the
+last round ask how to go on. When the fix rounds are used up, the step that runs
+again is the kit step, with new fix rounds and the last reason. A failed demo
+step with instructions goes back to the kit builder, which is who can act on
+them. Changes asked at the text approval are added to the earlier ones, which no
+kit was built with yet; accepting the text keeps them all.
 
 ## When it runs
 

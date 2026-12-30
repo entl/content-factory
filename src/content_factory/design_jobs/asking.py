@@ -4,8 +4,10 @@ from collections.abc import Callable
 from dataclasses import asdict
 
 from content_factory.analysis.idea_document import read_brief
+from content_factory.analysis.proposals import DesignBrief
 from content_factory.design_jobs import rules
 from content_factory.design_jobs.ports import DesignNames
+from content_factory.design_jobs.unseen import holds_unseen
 from content_factory.pipeline.intake import is_slug
 from content_factory.pipeline.ports import Clock
 from content_factory.storage.records import DesignJob, NewDesignJob
@@ -61,6 +63,8 @@ class DesignRequests:
         brief = None if text is None else read_brief(text)
         if brief is None:
             raise NotStartable("the idea has no usable design brief")
+        if any(holds_unseen(written) for written in _texts(brief)):
+            raise NotStartable("the design brief holds an invisible character")
         job = NewDesignJob(
             idea_slug=slug,
             name=self._names.free_name(rules.design_name(brief.look), others),
@@ -75,3 +79,14 @@ class DesignRequests:
             found = store.design_jobs.latest(slug)
         assert found is not None
         return found, False
+
+
+def _texts(brief: DesignBrief) -> list[str]:
+    references = [(each.address, each.note) for each in brief.references]
+    return [
+        brief.look,
+        brief.colours,
+        brief.lettering,
+        brief.motion,
+        *(text for reference in references for text in reference),
+    ]

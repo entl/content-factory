@@ -1,7 +1,8 @@
 """The design jobs' folders in `DATA_DIR/design-jobs`, and the way to `designs/`.
 
 A job's folder holds, in `work/`, what the kit builder makes and, in `material/`,
-what the owner was shown, apart from each other. `designs/` gets a design only as a whole, by one rename.
+what the owner was shown, apart from each other. `designs/` gets a design only
+as a whole, by one rename.
 """
 
 import os

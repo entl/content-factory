@@ -18,8 +18,9 @@ So you approve `DESIGN.md` before the kit step, and again whenever it changes, a
 a researcher's idea reaches no role with a shell before your approval
 ([0016](0016-ideas-are-saved-with-the-analysis-and-a-failing-one-is-left-out.md)).
 The builder gets exactly the approved text, which the database enforces for every
-step after the question. A text with invisible or control characters is refused,
-so that what you read is what the builder reads. The comparison reaches the
+step after the question. The text, the comparison and the brief are refused when
+they hold a character that is not shown, such as a control, tag or variation
+selector, so emoji that need one are refused too. The comparison reaches the
 builder only in a later round, after you were shown it with the design. A fix
 round before that gets the reason its kit was rejected, which comes from code and
 from the kit's own render.
