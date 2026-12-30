@@ -44,7 +44,7 @@ export function DecisionCard({ decision, secret, onAnswered }: Props) {
             {KIND_LABELS[shown.kind]}, opened <LocalTime value={shown.created_at} />
           </Hint>
         </div>
-        <p>{shown.reason}</p>
+        <p className="whitespace-pre-line">{shown.reason}</p>
         <Material decision={shown} />
         {shown.answer === null && (
           <AnswerForm

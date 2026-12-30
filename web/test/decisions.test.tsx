@@ -72,6 +72,11 @@ describe("the decisions page", () => {
     }
   });
 
+  it("keeps the lines of a reason apart", async () => {
+    await open(serverWith(decision({ reason: "Approve: go on.\nReject: end." })));
+    expect(screen.getByText(/Approve: go on/)).toHaveClass("whitespace-pre-line");
+  });
+
   it("says when nothing is open", async () => {
     start("/decisions");
     expect(await screen.findByText("Nothing is open.")).toBeVisible();
