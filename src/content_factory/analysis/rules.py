@@ -1,15 +1,16 @@
 """When an analysis is due and how its findings change the trends."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from content_factory.analysis.result import RefusedResult, Update, findings
+from content_factory.analysis.errors import RefusedResult
+from content_factory.analysis.result import Update, findings
 from content_factory.trends.batch import Place, TrendWrite
 from content_factory.trends.errors import InvalidTrend
 from content_factory.trends.identity import identity
 from content_factory.trends.merge import returned, updated
-from content_factory.trends.model import Trend, TrendListing
+from content_factory.trends.model import Stage, Trend, TrendListing
 
 INTERVAL = timedelta(days=3)
 
@@ -38,6 +39,23 @@ def writes_for(
         )
     except InvalidTrend as error:
         raise RefusedResult(str(error)) from None
+
+
+def linkable_trends(
+    trends: TrendListing, writes: Sequence[TrendWrite]
+) -> dict[str, str]:
+    """The rising and peak trends once `writes` are made: names by identity."""
+    active = {trend.identity: trend for trend in trends.active}
+    for write in writes:
+        if write.place is Place.ARCHIVED:
+            active.pop(write.trend.identity, None)
+        else:
+            active[write.trend.identity] = write.trend
+    return {
+        key: trend.name
+        for key, trend in active.items()
+        if trend.stage in (Stage.RISING, Stage.PEAK)
+    }
 
 
 def _updated(update: Update, active: Mapping[str, Trend]) -> TrendWrite:

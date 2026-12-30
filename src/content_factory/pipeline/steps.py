@@ -89,7 +89,9 @@ class SafetyCheckStep(StepHandler):
         self._checker = roles.safety_checker
 
     def work(self, job: Job) -> Outcome:
-        result = self._checker.check(IdeaBrief(job.idea_file, job.feedback))
+        result = self._checker.check(
+            IdeaBrief(job.idea_file, job.feedback, job.idea.origin)
+        )
         if result.passed:
             return Outcome()
         return Outcome(Verdict.REJECTED, result.reason)
@@ -106,7 +108,7 @@ class VisionStep(StepHandler):
         # Read before the director runs, so that no run is spent without it.
         voices = self._casting.voice_list()
         vision = self._director.vision(
-            VisionBrief(job.idea_file, job.paths, job.feedback)
+            VisionBrief(job.idea_file, job.paths, job.feedback, job.idea.origin)
         )
         if not MIN_EPISODES <= vision.episodes <= MAX_EPISODES:
             raise InvalidAgentResult(

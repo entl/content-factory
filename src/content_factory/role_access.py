@@ -1,6 +1,6 @@
-"""What a run may do, by whether its role reads the web or comments.
+"""What a run may do: everything, the web and its folder, or its folder only.
 
-The limits of a web role are Claude Code's own `--restricted` mode, which keeps
+The limits of a confined run are Claude Code's own `--restricted` mode, which keeps
 the file tools inside the working folder. `scripts/check_web_role.py` proves
 them on the real program; run it after an update of Claude Code.
 """
@@ -53,32 +53,38 @@ class _ShellAccess:
         return text
 
 
-# All that exists in a run that reads text from strangers: no shell, no writing,
-# and nothing that acts beyond the run. A list of what is allowed, so that tools
-# Claude Code adds later stay out.
-_WEB_TOOLS = ("WebSearch", "WebFetch", "Read", "Grep", "Glob")
-# Approved ahead. The file tools need no rule inside the working folder, and one
-# would not open anything outside it.
-_WEB_APPROVED = ("WebSearch", "WebFetch")
+# All that exists in a confined run: no shell, no writing, and nothing that acts
+# beyond the run. A list of what is allowed, so that tools Claude Code adds later
+# stay out. A run that reads text from strangers gets the web ones too; one that
+# holds something private gets the file ones only, so that it cannot send it out.
+_FILE_TOOLS = ("Read", "Grep", "Glob")
+_WEB_TOOLS = ("WebSearch", "WebFetch")
 
 
 @dataclass(frozen=True)
-class _WebAccess:
-    """Web search and fetch, and reading files inside the working folder only."""
+class _ConfinedAccess:
+    """Reading files inside the working folder, and the web when `web` names it."""
 
-    arguments: tuple[str, ...] = (
-        # Confines the file tools. Refuses bypassPermissions.
-        "--restricted",
-        "--tools",
-        ",".join(_WEB_TOOLS),
-        # Denies at once whatever is not approved, instead of asking.
-        "--permission-mode",
-        "dontAsk",
-        "--permission-prompts",
-        "none",
-        "--allowedTools",
-        ",".join(_WEB_APPROVED),
-    )
+    web: tuple[str, ...]
+
+    @property
+    def arguments(self) -> tuple[str, ...]:
+        # Approved ahead: the web tools only. The file tools need no rule inside
+        # the working folder, and one would not open anything outside it.
+        approved = ("--allowedTools", ",".join(self.web)) if self.web else ()
+        return (
+            # Confines the file tools. Refuses bypassPermissions.
+            "--restricted",
+            "--tools",
+            ",".join((*self.web, *_FILE_TOOLS)),
+            # Denies at once whatever is not approved, instead of asking.
+            "--permission-mode",
+            "dontAsk",
+            "--permission-prompts",
+            "none",
+            *approved,
+        )
+
     # Without it, `@path` in the task attaches a file with no tool call.
     environment: Mapping[str, str] = MappingProxyType(
         {"CLAUDE_CODE_DISABLE_ATTACHMENTS": "1"}
@@ -89,7 +95,9 @@ class _WebAccess:
         folder = working_folder.resolve()
         problem = _exposure(folder)
         if problem:
-            raise ValueError(f"the working folder of a web role {problem}: {folder}")
+            raise ValueError(
+                f"the working folder of a confined role {problem}: {folder}"
+            )
         return folder
 
     def task(self, text: str) -> str:
@@ -117,8 +125,12 @@ def _exposure(folder: Path) -> str | None:
 
 
 _SHELL = _ShellAccess()
-_WEB = _WebAccess()
+_WEB = _ConfinedAccess(_WEB_TOOLS)
+_FOLDER = _ConfinedAccess(())
 
 
-def access_for(reads_web: bool) -> Access:
+def access_for(reads_web: bool, folder_only: bool) -> Access:
+    """`folder_only` wins: it is the narrowest, whatever the role reads."""
+    if folder_only:
+        return _FOLDER
     return _WEB if reads_web else _SHELL

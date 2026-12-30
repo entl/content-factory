@@ -192,6 +192,9 @@ POSTIZ_API_KEY = Variable("POSTIZ_API_KEY", Secret)
 API_OWNER_SECRET = Variable("API_OWNER_SECRET", _owner_secret)
 PUBLISH_HOUR = Variable("PUBLISH_HOUR", _hour, default=18)
 MAX_UNPUBLISHED_DRAFTS = Variable("MAX_UNPUBLISHED_DRAFTS", _positive, default=5)
+MAX_WAITING_RESEARCHER_IDEAS = Variable(
+    "MAX_WAITING_RESEARCHER_IDEAS", _positive, default=5
+)
 TREND_ANALYSIS = Variable("TREND_ANALYSIS", _on_off, default=True)
 TREND_ANALYSIS_MAX_TURNS = Variable("TREND_ANALYSIS_MAX_TURNS", _positive, default=60)
 
@@ -216,6 +219,7 @@ VARIABLES: tuple[Variable[Any], ...] = (
     MAX_UNPUBLISHED_DRAFTS,
     TREND_ANALYSIS,
     TREND_ANALYSIS_MAX_TURNS,
+    MAX_WAITING_RESEARCHER_IDEAS,
 )
 
 

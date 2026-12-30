@@ -10,13 +10,16 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from content_factory.analysis import escalation, rules
+from content_factory.analysis.errors import RefusedResult
+from content_factory.analysis.idea_keeper import IdeaKeeper
+from content_factory.analysis.idea_rules import KeptIdea
 from content_factory.analysis.ports import (
     Brief,
     Research,
     Researcher,
     TrendMemory,
 )
-from content_factory.analysis.result import RefusedResult
+from content_factory.analysis.result import findings
 from content_factory.errors import StorageError, UnstorableValue
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import Clock
@@ -40,6 +43,7 @@ class TrendAnalysis:
         open_store: OpenStore,
         trends: TrendMemory,
         researcher: Researcher,
+        ideas: IdeaKeeper,
         clock: Clock,
         scheduled: bool,
         plan_wait: timedelta,
@@ -52,6 +56,7 @@ class TrendAnalysis:
         self._journal = Journal(open_store)
         self._trends = trends
         self._researcher = researcher
+        self._ideas = ideas
         self._clock = clock
         self._scheduled = scheduled
         self._plan_wait = plan_wait
@@ -108,8 +113,8 @@ class TrendAnalysis:
         with self._open_store() as store:
             store.analyses.start(analysis.id)
             read_until = store.analyses.last_read()
-        brief = Brief(analysis.instructions, read_until)
         try:
+            brief = Brief(analysis.instructions, read_until, self._ideas.request())
             research = self._researcher.research(brief, self._problem_of)
         except PlanReached as limit:
             self._wait(analysis, limit.resets_at)
@@ -160,8 +165,10 @@ class TrendAnalysis:
         """Save the accepted result; what was cut off is finished, never remade."""
         try:
             with self._trends.changing() as write:
-                writes = self._kept_writes(analysis)
+                writes, ideas = self._kept_changes(analysis)
                 write(writes)
+            # After every trend file, and before the analysis counts as done.
+            self._ideas.save(ideas)
         except TrendsBusy:
             _log.warning("the trends are busy: the analysis is saved later")
         except OSError as error:
@@ -175,18 +182,37 @@ class TrendAnalysis:
         else:
             with self._open_store() as store:
                 store.analyses.succeed(analysis.id, self._clock())
-            _log.info("the trend analysis saved %d trends", len(writes))
+            _log.info(
+                "the trend analysis saved %d trends and %d ideas",
+                len(writes),
+                len(ideas),
+            )
 
-    def _kept_writes(self, analysis: Analysis) -> tuple[TrendWrite, ...]:
-        """Stored before the first write: afterwards the result no longer fits."""
+    def _kept_changes(
+        self, analysis: Analysis
+    ) -> tuple[tuple[TrendWrite, ...], tuple[KeptIdea, ...]]:
+        """Stored before the first write: afterwards the result no longer fits,
+        and the ideas would be checked against themselves.
+        """
         if analysis.changes is not None:
-            return tuple(TrendWrite.from_json(each) for each in analysis.changes)
+            # One cut off before there were ideas has none stored.
+            return (
+                tuple(TrendWrite.from_json(each) for each in analysis.changes),
+                tuple(KeptIdea.from_json(each) for each in analysis.ideas or ()),
+            )
         writes = self._writes(analysis.result)
+        ideas = self._ideas.choose(
+            analysis.id,
+            findings(analysis.result, self._clock().date()).ideas,
+            rules.linkable_trends(self._trends.listing(), writes),
+        )
         with self._open_store() as store:
             store.analyses.keep_changes(
-                analysis.id, [write.to_json() for write in writes]
+                analysis.id,
+                [write.to_json() for write in writes],
+                [idea.to_json() for idea in ideas],
             )
-        return writes
+        return writes, ideas
 
     def _wait(self, analysis: Analysis, resets_at: datetime | None) -> None:
         now = self._clock()

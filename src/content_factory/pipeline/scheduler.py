@@ -127,7 +127,12 @@ class Scheduler:
         if position.next in _VISION_STAGE:
             if serial is None and not self._serials.may_start():
                 return None
-            return Candidate(thread.idea.id, Level.NEW_VISION, thread.idea.id)
+            return Candidate(
+                thread.idea.id,
+                Level.NEW_VISION,
+                thread.idea.id,
+                from_researcher=thread.idea.origin == "researcher",
+            )
         assert serial is not None
         paused = self._serials.paused_episodes(serial.id)
         if any(episode.number == position.episode for episode in paused):

@@ -41,7 +41,8 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   the one place that builds the real pipeline, for the `pipeline-worker` command
   that `serve` starts. The safety checker
   (`safety_checker.py`), the director's vision and script review
-  (`director.py`, which also reviews the final video), the script writer
+  (`director.py`, which also reviews the final video; `vision_workspace.py` is
+  where it writes a vision), the script writer
   (`script_writer.py`), the sound producer (`sound_producer.py`), the animator
   (`animator.py`) and the post-producer (`post_producer.py`) are its roles, and
   the voice service (`voice_service.py`) and the sound service
@@ -61,7 +62,11 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   [docs/trend-analysis.md](docs/trend-analysis.md). `result.py`, `rules.py` and
   `escalation.py` are pure; `service.py` runs between two pipeline steps,
   `asking.py` takes the owner's request and `ports.py` is what they need from
-  outside. `researcher.py` is the role; `command.py` wires it.
+  outside. `researcher.py` is the role; `command.py` wires it. The researcher's
+  ideas are described in [docs/ideas.md](docs/ideas.md): `proposals.py` (their
+  form in the result), `idea_rules.py`, `closeness.py` and `idea_document.py`
+  are pure, `idea_keeper.py` asks for, checks and saves them, and `idea_store.py`
+  touches the database and the files.
 - `src/content_factory/trends/`: the trends in shared memory, described in
   [docs/trends.md](docs/trends.md). `model.py`, `identity.py`, `document.py`
   (the file format), `merge.py` and `batch.py` are pure; `store.py` touches disk;
@@ -185,6 +190,7 @@ web pages or viewer comments, including text collected or pasted by someone else
 
 | Role | Tools |
 |---|---|
+| `folder_only=True` | `Read`, `Grep`, `Glob` inside the working folder only, whatever `reads_web` says: no web, no shell, no writing |
 | `reads_web=True` | `WebSearch`, `WebFetch`, and `Read`, `Grep`, `Glob` inside the working folder only: no shell, no writing or editing files, nothing else |
 | `reads_web=False` | every built-in tool |
 
@@ -193,6 +199,17 @@ approved without asking (`bypassPermissions`). A web role runs in Claude Code's
 `--restricted` mode with `dontAsk`: web calls and reading inside the folder are
 approved, everything else is denied at once and the run goes on. A web role
 cannot save anything itself. It returns its result, and the pipeline saves it.
+
+`folder_only` is the same confinement without the web, for a run that holds
+something private and reads a stranger's text. The pipeline uses it for the
+safety checker and the director's vision when the idea's saved origin is
+`researcher` (`pipeline/role_inputs.py`): these run before the owner has approved
+anything. The director then gets copies of what it needs in a temporary folder
+and returns `vision.md` in its result
+([adr/0016](docs/adr/0016-ideas-are-saved-with-the-analysis-and-a-failing-one-is-left-out.md)).
+The owner's ideas are judged as described above. After the owner approves the
+vision, the roles with a shell read it and what was written from it, so text that
+came from the web can still reach them.
 
 For a web role, the working folder is all it can read, so `run_role` raises
 `ValueError` and starts nothing when the real location of that folder:

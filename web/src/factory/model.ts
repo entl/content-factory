@@ -106,8 +106,11 @@ export interface Draft {
   episode_number: number;
 }
 
+export type IdeaOrigin = "owner" | "researcher";
+
 export interface InboxIdea extends Progress {
   slug: string;
+  origin: IdeaOrigin;
   text: string | null;
   created_at: string;
 }

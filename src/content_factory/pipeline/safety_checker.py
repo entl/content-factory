@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from content_factory.pipeline.ports import AgentFactory, IdeaBrief, SafetyResult
-from content_factory.pipeline.role_inputs import required_text
+from content_factory.pipeline.role_inputs import required_text, role_for_idea
 from content_factory.production.episode import policy_file
 from content_factory.production.ports import InvalidAgentResult
 from content_factory.production.roles import SAFETY_CHECKER
@@ -25,7 +25,8 @@ class RoleSafetyChecker:
         # Empty: all it needs is in the task, and it can read its whole folder.
         with tempfile.TemporaryDirectory(prefix="content-factory-safety-") as folder:
             agent = self._agents(working_folder=Path(folder), run_id=brief.idea.stem)
-            result = agent.run(SAFETY_CHECKER, task, _RESULT)
+            role = role_for_idea(SAFETY_CHECKER, brief.origin)
+            result = agent.run(role, task, _RESULT)
         if not result["passed"] and not result["reason"].strip():
             raise InvalidAgentResult("the safety checker failed the idea, not why")
         return SafetyResult(result["passed"], result["reason"])

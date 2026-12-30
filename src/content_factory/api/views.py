@@ -9,6 +9,7 @@ from content_factory.storage.records import (
     Decision,
     DraftAttemptState,
     EpisodeStatus,
+    IdeaOrigin,
     Publication,
     SerialStatus,
     Step,
@@ -140,5 +141,6 @@ class EpisodeDetail(EpisodeEntry):
 @dataclass(frozen=True)
 class InboxIdea(Progress):
     slug: str
+    origin: IdeaOrigin
     text: str | None  # None: the idea's file is missing
     created_at: datetime

@@ -18,7 +18,12 @@ class Candidate:
     idea_id: int
     level: Level
     age: int  # the serial's id, or the idea's before it has one: older is lower
+    from_researcher: bool = False  # the owner's new visions go first
 
 
 def choose(candidates: Sequence[Candidate]) -> Candidate | None:
-    return min(candidates, key=lambda each: (each.level, each.age), default=None)
+    return min(
+        candidates,
+        key=lambda each: (each.level, each.from_researcher, each.age),
+        default=None,
+    )

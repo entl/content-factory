@@ -120,7 +120,7 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/decisions/{id}/material` | The files of a decision's [material](#material) |
 | `GET /api/decisions/{id}/material/{path}` | One of them; byte ranges work |
 | `GET /api/publications/unconfirmed` | The sent drafts not yet confirmed as published |
-| `GET /api/inbox` | The ideas not yet started, oldest first |
+| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin`: `owner` or `researcher` |
 | `GET /api/usage` | This UTC month's [use](#usage) of Claude and ElevenLabs, and the disk space |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
@@ -189,6 +189,7 @@ POST /api/inbox
 The text is trimmed, its line endings become LF, and it has at most 4000
 characters. The answer holds the idea's `slug` and `status`: 201 when it was
 added, 200 when it was there already, also when only its whitespace differs.
+It is always an `owner` idea ([ideas.md](ideas.md)); no origin is taken.
 
 ### Answering a decision
 
@@ -259,7 +260,7 @@ neither does the free disk space.
 
 `serve` gives the built app on the API's own address: the Board at `/` (every
 serial with its episodes), the Inbox at `/inbox` (the ideas not yet started, and
-a form to add one), Decisions at `/decisions` and Usage at `/usage` (Claude runs
+a form to add one; the researcher's are marked), Decisions at `/decisions` and Usage at `/usage` (Claude runs
 and plan waits, ElevenLabs credits and disk space of this UTC month). All update
 themselves over the event stream, Usage also reads again every minute, and the
 navigation shows how many decisions are open.

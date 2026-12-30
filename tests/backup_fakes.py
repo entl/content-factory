@@ -81,8 +81,8 @@ def files_of(root: Path) -> dict[str, bytes]:
 ROWS = r"""
 INSERT INTO serials (channel_id, slug, design_id, status)
     VALUES ('c', 'fox', NULL, 'production');
-INSERT INTO ideas (channel_id, slug, path, status, serial_id)
-    VALUES ('c', 'fox', E'memory/ideas/a\tb\\c\nd', 'started', 1);
+INSERT INTO ideas (channel_id, slug, path, status, origin, serial_id)
+    VALUES ('c', 'fox', E'memory/ideas/a\tb\\c\nd', 'started', 'owner', 1);
 INSERT INTO episodes (channel_id, serial_id, number, status)
     VALUES ('c', 1, 1, 'approved');
 INSERT INTO step_runs (channel_id, idea_id, step, round, status, result)

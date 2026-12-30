@@ -40,6 +40,7 @@ class ClaudeAgent:
             data_dir=self._data_dir,
             run=self._run_id,
             max_turns=role.max_turns,
+            folder_only=role.folder_only,
         )
         if isinstance(outcome, Success):
             return outcome.result

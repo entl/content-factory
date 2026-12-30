@@ -1,5 +1,6 @@
 """Ideas as files in `DATA_DIR/memory/ideas`."""
 
+import os
 import stat
 from pathlib import Path
 
@@ -29,6 +30,10 @@ def _name(slug: str) -> str:
 class IdeaFiles:
     def __init__(self, data_dir: Path) -> None:
         self._data_dir = data_dir
+
+    def exists(self, slug: str) -> bool:
+        """Whether anything is at the path of this idea's file."""
+        return os.path.lexists(self._data_dir / _name(slug))
 
     def holds(self, slug: str, text: str) -> bool:
         try:

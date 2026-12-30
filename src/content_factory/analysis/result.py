@@ -5,6 +5,12 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from content_factory.analysis.errors import RefusedResult
+from content_factory.analysis.proposals import (
+    IDEA_SCHEMA,
+    IdeaProposal,
+    idea_proposals,
+)
 from content_factory.production.schema import object_schema
 from content_factory.trends.merge import TrendUpdate
 from content_factory.trends.model import (
@@ -44,11 +50,8 @@ def _entry(**more: dict[str, Any]) -> dict[str, Any]:
 RESULT_SCHEMA = object_schema(
     updates={"type": "array", "items": _entry(archive={"type": "boolean"})},
     additions={"type": "array", "items": _entry()},
+    ideas={"type": "array", "items": IDEA_SCHEMA},
 )
-
-
-class RefusedResult(Exception):
-    """The result cannot be used. The message holds nothing of its text."""
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,7 @@ class Update:
 class Findings:
     updates: tuple[Update, ...]
     additions: tuple[Trend, ...]
+    ideas: tuple[IdeaProposal, ...]
 
 
 def findings(result: Mapping[str, Any], today: date) -> Findings:
@@ -75,7 +79,9 @@ def findings(result: Mapping[str, Any], today: date) -> Findings:
         raise RefusedResult(f"more than {MAX_ADDITIONS} additions")
     updates = tuple(_update(entry, today) for entry in result["updates"])
     additions = tuple(_addition(entry, today) for entry in result["additions"])
-    return Findings(updates, additions)
+    # A result saved before there were ideas has none.
+    ideas = idea_proposals(result.get("ideas", []))
+    return Findings(updates, additions, ideas)
 
 
 def _update(entry: Mapping[str, Any], today: date) -> Update:
