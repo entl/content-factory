@@ -3,7 +3,7 @@
 The trends of [spec.md](spec.md) section 8 are files in `DATA_DIR/memory/trends/`,
 faded ones in `memory/trends/archive/`. The code is in
 `src/content_factory/trends/`. The [trend analysis](trend-analysis.md) keeps them
-current; the Memory page comes later.
+current. The web UI's Memory page shows them ([api.md](api.md#the-memory-page)).
 
 ## Format
 

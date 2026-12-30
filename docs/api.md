@@ -120,8 +120,10 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/decisions/{id}/material` | The files of a decision's [material](#material) |
 | `GET /api/decisions/{id}/material/{path}` | One of them; byte ranges work |
 | `GET /api/publications/unconfirmed` | The sent drafts not yet confirmed as published |
-| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin` (`owner` or `researcher`), `design_brief` (whether it has a usable one) and `design_job` (the newest one, or null) |
-| `GET /api/design-jobs` | The unfinished [design jobs](design-job.md), oldest first: `name`, `idea_slug`, `status`, `step`, `round`, `waiting_for` (`production`, `plan`, `owner` or null), `waits_until` and `decision_id` |
+| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin` (`owner` or `researcher`), `design_brief` (whether it has a usable one), `design_job` (the newest one, or null) and `trends` ([see below](#trends-and-research)) |
+| `GET /api/trends` | The [trends](trends.md) and the ideas made from them ([see below](#trends-and-research)) |
+| `GET /api/research` | Where the [trend analysis](trend-analysis.md) and the [collection](collection.md) stand ([see below](#trends-and-research)) |
+| `GET /api/design-jobs` | Every [design job](design-job.md), the unfinished ones first, oldest first, then the approved and rejected ones, newest first: `id`, `name`, `idea_slug`, `status`, `step`, `round`, `waiting_for` (`production`, `plan`, `owner` or null), `waits_until` and `decision_id` |
 | `GET /api/usage` | This UTC month's [use](#usage) of Claude and ElevenLabs, and the disk space |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
@@ -156,6 +158,49 @@ An episode also has:
   `run/render-progress.json` ([episode-files.md](episode-files.md)), without the
   log. Null when the episode has no activity. An old `updated_at` means the
   render was killed.
+
+### Trends and research
+
+`GET /api/trends` answers with `active`, `archived` and `unreadable`. A trend has
+`id` (the same for every name of the trend, for links), `name`, `stage`,
+`last_seen`, `evidence` (`seen`, `address`, `text`) and `ideas`: every
+researcher's idea whose file lists the trend, with `slug`, `status` (`inbox`,
+`started` or `dropped`) and `serial_slug` (null unless started). `unreadable`
+names each damaged file with `name`, `archived` and a `reason` that holds none of
+its content.
+
+In `GET /api/inbox`, `trends` lists those a researcher's idea was made from:
+`id`, `name` and `state` (`active`, `archived` or `not_found`). It is empty for
+the owner's ideas.
+
+`GET /api/research` has two parts.
+
+`analysis`:
+
+- `unfinished`: null, or `status` (`requested`, `running` or `waiting`), `origin`
+  (`owner` or `schedule`), `requested_at` and `waits_until` (when the plan wait
+  that holds it ends, else null);
+- `last`: null, or the one that ended last, with `status` (`succeeded` or
+  `failed`), `ended_at`, `failure_reason` (null also for a failure from before
+  reasons were saved), `decision_id` and `decision_open`;
+- `scheduled`: whether `TREND_ANALYSIS` is on;
+- `next_due`: when the next scheduled one is due, never before a plan wait ends;
+  null with the schedule off;
+- `worker`: as on the board.
+
+`sources` has one entry for each source: `name`, `state`, `newest` (when its
+newest saved collection was made, or null), `next_due`, `missing_setting` and
+`failure`.
+
+| `state` | Meaning |
+|---|---|
+| `off` | A setting is missing; `missing_setting` names it, never its value |
+| `failing` | The last attempt since `serve` started failed; `failure` says why and `next_due` is the next try |
+| `ok` | The newest collection is less than 24 hours old and nothing failed since |
+| `not_checked` | Due, with no attempt known since the start; `next_due` is null when nothing was ever saved |
+| `not_running` | This process collects nothing (`--api-only`) |
+
+`next_due` is also null for `off` and `not_running`.
 
 ### Usage
 
@@ -254,16 +299,20 @@ event says only that something changed: read again what you show.
 The database is read every 2 seconds, so changes by the worker and the Telegram
 bot are seen too. The stream stays open while the database is unreachable.
 A change of `agent-runs.jsonl` or `voice/usage.jsonl`, also its creation, sends
-`changed` too; only their size and modification time are looked at. Changes of
-other files, such as a render's progress or a new media file, send no event, and
-neither does the free disk space.
+`changed` too; only their size and modification time are looked at. So does a
+change of where a source of the collection stands, such as when it starts or
+stops failing. Changes of other files, such as a render's progress, a new media
+file or a trend file edited by hand, send no event, and neither does the free
+disk space.
 
 ## Web UI
 
 `serve` gives the built app on the API's own address: the Board at `/` (every
 serial with its episodes), the Inbox at `/inbox` (the ideas not yet started, and
 a form to add one; the researcher's are marked; an idea with a design brief has a
-button that starts a design job, and unfinished jobs are listed), Decisions at `/decisions` and Usage at `/usage` (Claude runs
+button that starts a design job, and every design job is listed; a researcher's
+idea links to its trends), Decisions at `/decisions`, Memory at `/memory`
+([see below](#the-memory-page)) and Usage at `/usage` (Claude runs
 and plan waits, ElevenLabs credits and disk space of this UTC month). All update
 themselves over the event stream, Usage also reads again every minute, and the
 navigation shows how many decisions are open.
@@ -277,6 +326,15 @@ is shown as written, without Markdown. A decision answered there or in Telegram
 stays on the page as decided until you leave it. Material is read when a decision
 first appears; reload the page to see files that changed since. Below are the
 drafts to confirm as published.
+
+#### The Memory page
+
+It shows the research status and, apart from it, the active and the archived
+trends with their evidence and ideas. **Run analysis now** asks for a
+[trend analysis](trend-analysis.md), which uses the Claude plan; it takes the
+owner secret and is disabled while an analysis is unfinished. An idea in the
+inbox links there, a started one names its serial and links to the board. An
+evidence address is a link, named by its host, only when it is `http` or `https`.
 
 Build it once, and again after a change, from the repository's root:
 
