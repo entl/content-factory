@@ -1,6 +1,7 @@
 """The form of what the design roles return, and what is made of it."""
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -37,6 +38,9 @@ def specification_problem(result: Mapping[str, Any]) -> str | None:
     text = result["design"]
     if not _is_storable(text):
         return "the design holds a character that is not text"
+    if any(_is_unseen(character) for character in text):
+        # The owner approves what they can read, and the kit builder gets it all.
+        return "the design holds an invisible or control character"
     filled = set()
     heading = None
     for line in text.splitlines():
@@ -83,6 +87,13 @@ def _points(entry: Mapping[str, Any]) -> str:
 
 def _line(text: str) -> str:
     return " ".join(text.split())
+
+
+def _is_unseen(character: str) -> bool:
+    return character not in "\n\r\t" and unicodedata.category(character) in (
+        "Cc",
+        "Cf",
+    )
 
 
 def _is_storable(text: str) -> bool:

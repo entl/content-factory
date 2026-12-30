@@ -112,6 +112,7 @@ export type IdeaOrigin = "owner" | "researcher";
 export type DesignStatus = "ready" | "running" | "waiting" | "asking" | "approved" | "rejected";
 export type DesignStep =
   | "specification"
+  | "review"
   | "kit"
   | "demo"
   | "comparison"

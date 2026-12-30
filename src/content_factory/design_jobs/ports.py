@@ -71,7 +71,9 @@ class DesignNames(Protocol):
 class Workshop(DesignNames, Protocol):
     """The folders of the design jobs, and the way into `designs/`."""
 
-    def folder(self, job_id: int) -> Path: ...
+    def folder(self, job_id: int) -> Path:
+        """Where the kit builder works; it holds nothing the owner was shown."""
+        ...
 
     def write_design(self, job_id: int, specification: str) -> None: ...
 
@@ -83,6 +85,14 @@ class Workshop(DesignNames, Protocol):
 
     def material(self, job_id: int, round_number: int) -> str:
         """Where the round's material is, relative to DATA_DIR."""
+        ...
+
+    def text_material(self, job_id: int, round_number: int) -> str:
+        """Where the round's text for approval is, relative to DATA_DIR."""
+        ...
+
+    def show_text(self, job_id: int, round_number: int, specification: str) -> str:
+        """Put the text where the owner reads it, and return `text_material`."""
         ...
 
     def show(

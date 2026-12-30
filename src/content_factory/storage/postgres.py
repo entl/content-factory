@@ -901,9 +901,10 @@ class _DesignJobs(_Table):
             DesignJob,
             "INSERT INTO design_jobs (channel_id, idea_slug, name, brief, "
             "requested_at, step, status, round, set_round, fix_rounds, "
-            "instructions, feedback, specification, comparison) "
+            "instructions, feedback, specification, approved_specification, "
+            "comparison) "
             "VALUES (%(channel_id)s, %(idea_slug)s, %(name)s, %(brief)s, "
-            "%(requested_at)s, 'specification', 'ready', 1, 1, 0, '', '', '', '') "
+            "%(requested_at)s, 'specification', 'ready', 1, 1, 0, '', '', '', '', '') "
             "ON CONFLICT (channel_id, idea_slug) WHERE status <> 'rejected' "
             "DO NOTHING RETURNING *",
             {**vars(job), "brief": Jsonb(job.brief)},
@@ -926,6 +927,7 @@ class _DesignJobs(_Table):
             "status = %(status)s, round = %(round)s, set_round = %(set_round)s, "
             "fix_rounds = %(fix_rounds)s, instructions = %(instructions)s, "
             "feedback = %(feedback)s, specification = %(specification)s, "
+            "approved_specification = %(approved_specification)s, "
             "comparison = %(comparison)s, question = %(question)s, "
             "decision_id = %(decision_id)s, waits_until = %(waits_until)s, "
             "ended_at = %(ended_at)s WHERE id = %(id)s",

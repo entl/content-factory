@@ -7,7 +7,12 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 
 from content_factory.pipeline.rules import MAX_FIX_ROUNDS
-from content_factory.storage.records import DesignJob, DesignQuestion, Verdict
+from content_factory.storage.records import (
+    DesignJob,
+    DesignQuestion,
+    DesignStep,
+    Verdict,
+)
 
 _NAME_LENGTH = 32
 # Names Windows keeps for itself, which no folder can have.
@@ -47,7 +52,11 @@ def waiting(job: DesignJob, until: datetime) -> DesignJob:
 
 
 def specified(job: DesignJob, specification: str) -> DesignJob:
-    return replace(job, status="ready", step="kit", specification=specification)
+    """The owner reads a text before the kit builder does, unless they have."""
+    step: DesignStep = (
+        "kit" if specification == job.approved_specification else "review"
+    )
+    return replace(job, status="ready", step=step, specification=specification)
 
 
 def built(job: DesignJob) -> DesignJob:
@@ -102,7 +111,18 @@ def answered(
     if question == "failure":
         return Answered(_again(job, instructions if verdict != "approve" else ""))
     if verdict == "approve":
-        return Answered(replace(job, step="publishing"))
+        if job.step != "review":
+            return Answered(replace(job, step="publishing"))
+        # Changes asked for after the last round are dropped by accepting the text.
+        kept = "" if question == "rounds" else job.instructions
+        return Answered(
+            replace(
+                job,
+                step="kit",
+                approved_specification=job.specification,
+                instructions=kept,
+            )
+        )
     if question == "rounds":
         return Answered(_next_round(job, _join(job.instructions, instructions), 1))
     if job.set_round < max_rounds:

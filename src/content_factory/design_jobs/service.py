@@ -59,6 +59,7 @@ class DesignLine:
         self._plan_wait = plan_wait
         self._steps: dict[DesignStep, Callable[[DesignJob], None]] = {
             "specification": self._specify,
+            "review": self._ask_text_approval,
             "kit": self._build,
             "demo": self._film,
             "comparison": self._compare,
@@ -151,12 +152,12 @@ class DesignLine:
         request = SpecificationRequest(
             _brief_of(job), job.specification, job.comparison, job.instructions
         )
+        # Not written into the job's folder, where the kit builder works.
         specification = self._team.specify(request)
-        self._workshop.write_design(job.id, specification)
         self._save(rules.specified(job, specification))
 
     def _build(self, job: DesignJob) -> None:
-        self._workshop.write_design(job.id, job.specification)
+        self._workshop.write_design(job.id, job.approved_specification)
         self._team.build_kit(
             KitRequest(
                 self._workshop.folder(job.id),
@@ -192,6 +193,12 @@ class DesignLine:
             )
         )
         self._save(rules.compared(job, comparison))
+
+    def _ask_text_approval(self, job: DesignJob) -> None:
+        material = self._workshop.show_text(job.id, job.round, job.specification)
+        question = questions.text_approval(job, self._max_rounds, material)
+        with self._open_store() as store:
+            _ask(store, job, "approval", question)
 
     def _ask_approval(self, job: DesignJob) -> None:
         material = self._workshop.show(
@@ -241,7 +248,12 @@ class DesignLine:
             job = replace(job, ended_at=self._clock())
         with self._open_store() as store:
             if answered.ask_rounds:
-                material = self._workshop.material(job.id, job.round)
+                locate = (
+                    self._workshop.text_material
+                    if job.step == "review"
+                    else self._workshop.material
+                )
+                material = locate(job.id, job.round)
                 _ask(store, job, "rounds", questions.rounds_used(job, material))
             else:
                 store.design_jobs.save(job)

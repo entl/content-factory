@@ -159,7 +159,7 @@ def _kit_assignment(folder: Path) -> list[str]:
         ),
         f"Write the render command to: {folder / 'render.json'}",
         f"Write the demo episode to: {demo}",
-        f"Do not touch {folder / 'material'} and {folder / 'stills'}.",
+        f"Do not touch {folder / 'stills'}.",
         "",
         "The render.json contract:",
         (

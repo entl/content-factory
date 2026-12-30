@@ -31,6 +31,7 @@ from content_factory.design_jobs.ports import (
     KitRequest,
     SpecificationRequest,
 )
+from content_factory.design_jobs.results import specification_problem
 from content_factory.design_jobs.service import DesignLine
 from content_factory.design_jobs.studio import RenderedDemo
 from content_factory.design_jobs.team import DATA_LINE, RoleDesignTeam
@@ -83,6 +84,7 @@ class FakeTeam:
         self.world = factory.world
         self.command: Any = RENDER
         self.requests: list[Any] = []
+        self.built_from: list[str] = []  # DESIGN.md as the kit builder found it
 
     def specify(self, request: SpecificationRequest) -> str:
         self.requests.append(request)
@@ -94,6 +96,7 @@ class FakeTeam:
         self.requests.append(request)
         self.world.call("kit")
         folder = request.folder
+        self.built_from.append((folder / "DESIGN.md").read_text("utf-8"))
         (folder / "kit").mkdir(exist_ok=True)
         (folder / "kit" / "README.md").write_text("How to use it.", "utf-8")
         (folder / "demo").mkdir(exist_ok=True)
@@ -195,6 +198,12 @@ class Designs:
         self.factory.answer(verdict, instructions, about="Design ")
         self.work()
 
+    def approve_text(self) -> None:
+        """Run to the question about DESIGN.md, approve it and go on."""
+        self.work()
+        assert self.question().subject.endswith(": text")
+        self.answer()
+
     def folder(self) -> Path:
         return self.data_dir / "design-jobs" / str(self.job().id)
 
@@ -262,17 +271,21 @@ def film_with(designs: Designs, renderer: Any) -> None:
 def test_an_approved_design_is_published(designs: Designs, demo_video: Path) -> None:
     film_with(designs, CopyRenderer(demo_video))
     designs.start()
-    for _ in range(5):
-        assert designs.survey() == ([], ())
-        assert designs.line().run_step().worked
+    for steps in (2, 4):
+        for _ in range(steps):
+            assert designs.survey() == ([], ())
+            assert designs.line().run_step().worked
+        if steps == 2:
+            designs.factory.answer(about="Design ")
+            designs.line().apply_answers()
     assert designs.survey() == ([], ())
     assert designs.question().kind == "approval"
     assert "round 1 of 3" in designs.question().reason
-    stills = sorted((designs.folder() / "stills").iterdir())
+    stills = sorted((designs.folder() / "work" / "stills").iterdir())
     assert len(stills) == 6
     assert all(each.read_bytes().startswith(b"\xff\xd8") for each in stills)
     # What the builder left of DESIGN.md is not what is published.
-    (designs.folder() / "DESIGN.md").write_text("changed", "utf-8")
+    (designs.folder() / "work" / "DESIGN.md").write_text("changed", "utf-8")
 
     designs.answer()
 
@@ -317,13 +330,17 @@ def chosen_by_the_director(designs: Designs) -> str:
 # 3: rejection
 
 
-@pytest.mark.parametrize("asked", ["approval", "escalation"])
+@pytest.mark.parametrize("asked", ["text", "approval", "escalation"])
 def test_a_rejected_job_leaves_nothing(designs: Designs, asked: str) -> None:
     if asked == "escalation":
         designs.factory.world.answers["compare"] = [StepFailed("no")]
     designs.start()
-    designs.work()
-    assert designs.question().kind == asked
+    if asked == "text":
+        designs.work()
+    else:
+        designs.approve_text()
+    expected = "escalation" if asked == "escalation" else "approval"
+    assert designs.question().kind == expected
 
     designs.answer("reject")
 
@@ -368,6 +385,7 @@ def test_starting_over_the_api(database: Secret, tmp_path: Path) -> None:
         (listed,) = client.get("/api/design-jobs").json()
         assert listed["waiting_for"] == "owner"
         assert listed["decision_id"] == designs.question().id
+        designs.answer()
         designs.answer()
         with designs.factory.open_store() as store:
             idea = store.ideas.get_by_slug(SLUG)
@@ -415,7 +433,7 @@ def test_the_brief_is_read_back_as_written() -> None:
 
 def test_changes_lead_to_a_new_round(designs: Designs) -> None:
     designs.start()
-    designs.work()
+    designs.approve_text()
     first = designs.question()
 
     designs.answer("request_changes", "warmer")
@@ -433,7 +451,7 @@ def test_changes_lead_to_a_new_round(designs: Designs) -> None:
 def test_the_last_round_escalates(designs: Designs, verdict: Verdict) -> None:
     designs.max_rounds = 1
     designs.start()
-    designs.work()
+    designs.approve_text()
     shown = designs.question().material
 
     designs.answer("request_changes", "warmer")
@@ -453,9 +471,114 @@ def test_the_last_round_escalates(designs: Designs, verdict: Verdict) -> None:
         assert job.status == "rejected"
         assert designs.survey() == ([], ())
     else:
+        # The same text again, so the new set goes straight to the kit.
         assert designs.question().kind == "approval"
         assert (job.set_round, job.round) == (1, 2)
         assert job.instructions == "warmer\n\ncalmer"
+
+
+# The owner reads DESIGN.md before the kit builder does
+
+
+CHANGED = DESIGN.replace("Text about it.", "Other text.", 1)
+
+
+def test_the_kit_waits_for_the_approval_of_the_text(
+    designs: Designs, telegram: FakeTelegram, database: Secret
+) -> None:
+    designs.start()
+    designs.work()
+
+    question = designs.question()
+    assert question.kind == "approval" and "round 1 of 3" in question.reason
+    assert designs.factory.world.calls() == ["specify"]
+    # Nothing of it is where the kit builder works.
+    assert not (designs.folder() / "work" / "DESIGN.md").exists()
+    library = MaterialLibrary(lambda _: question, designs.data_dir)
+    listing = library.listing(question.id)
+    assert listing is not None
+    assert [each.path for each in listing.files] == ["DESIGN.md"]
+    served = library.find(question.id, "DESIGN.md")
+    assert served is not None and served.path.read_text("utf-8") == DESIGN
+    bot = World(database, designs.data_dir, telegram)
+    bot.run()
+    assert DESIGN.strip() in telegram.sent[0].text
+
+    # A restart neither asks again nor builds.
+    designs.work()
+    assert designs.question().id == question.id
+    designs.factory.answer(about="Design ")
+    # Nor does one lose the answer.
+    designs.work()
+
+    assert designs.fake.built_from == [DESIGN]
+    assert designs.factory.world.count("specify") == 1
+
+
+def test_a_changed_text_is_approved_again(designs: Designs) -> None:
+    designs.factory.world.answers["specify"] = [DESIGN, CHANGED, CHANGED]
+    designs.start()
+    designs.work()
+
+    designs.answer("request_changes", "warmer")
+
+    assert designs.question().subject.endswith(": text")
+    assert designs.fake.built_from == []
+    designs.answer()
+    assert designs.fake.built_from == [CHANGED]
+    # A round that changes only the kit asks nothing about the text.
+    designs.answer("request_changes", "slower")
+    assert designs.question().subject == f"Design {NAME}"
+    assert designs.fake.built_from == [CHANGED, CHANGED]
+
+
+def test_a_new_text_after_the_demo_is_approved_before_the_kit(
+    designs: Designs,
+) -> None:
+    designs.factory.world.answers["specify"] = [DESIGN, CHANGED]
+    designs.start()
+    designs.approve_text()
+
+    designs.answer("request_changes", "warmer")
+
+    assert designs.question().subject.endswith(": text")
+    assert designs.fake.built_from == [DESIGN]
+    designs.answer()
+    assert designs.fake.built_from == [DESIGN, CHANGED]
+
+
+@pytest.mark.parametrize("verdict", ["approve", "request_changes", "reject"])
+def test_the_last_round_of_the_text_escalates(
+    designs: Designs, verdict: Verdict
+) -> None:
+    designs.max_rounds = 1
+    designs.start()
+    designs.work()
+    shown = designs.question().material
+
+    designs.answer("request_changes", "warmer")
+
+    question = designs.question()
+    assert (question.kind, question.material) == ("escalation", shown)
+    assert "build the kit" in question.reason
+    assert designs.fake.built_from == []
+
+    designs.answer(verdict, "calmer" if verdict == "request_changes" else "")
+
+    if verdict == "approve":
+        assert designs.fake.built_from == [DESIGN]
+        kits = [r for r in designs.fake.requests if isinstance(r, KitRequest)]
+        assert kits[0].instructions == ""
+    else:
+        assert designs.fake.built_from == []
+        ended = designs.job().status == "rejected"
+        assert ended == (verdict == "reject")
+
+
+@pytest.mark.parametrize("hidden", ["\u200b", "\U000e0041", "\u202e", "\x1b"])
+def test_a_text_with_unseen_characters_is_refused(hidden: str) -> None:
+    assert specification_problem({"design": DESIGN + hidden}) is not None
+    assert specification_problem({"design": DESIGN}) is None
 
 
 # 6: fix rounds
@@ -469,7 +592,7 @@ def test_failing_renders_use_fix_rounds_then_escalate(
     film_with(designs, CopyRenderer(demo_video, *failures))
     designs.start()
 
-    designs.work()
+    designs.approve_text()
 
     question = designs.question()
     assert question.subject == f"Design {NAME}: kit"
@@ -511,7 +634,7 @@ def test_a_render_log_the_database_cannot_hold_reaches_the_builder(
     film_with(designs, CopyRenderer(demo_video, log))
     designs.start()
 
-    designs.work()
+    designs.approve_text()
 
     kits = [r for r in designs.fake.requests if isinstance(r, KitRequest)]
     assert [r.feedback for r in kits] == ["", "broken ? layer"]
@@ -536,7 +659,7 @@ def test_only_the_stills_of_this_demo_are_shown(
     stills.mkdir()
     (stills / "extra.jpg").write_bytes(b"left behind")
 
-    designs.work()
+    designs.approve_text()
 
     material = designs.data_dir / str(designs.question().material)
     assert len(list(material.glob("*.jpg"))) == 6
@@ -546,7 +669,7 @@ def test_a_failed_deletion_after_the_move_is_tried_again(
     designs: Designs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     designs.start()
-    designs.work()
+    designs.approve_text()
     clear = DiskWorkshop.clear
 
     def locked(*args: Any) -> None:
@@ -577,8 +700,12 @@ def test_a_video_of_another_form_goes_back(
     film_with(designs, CopyRenderer(video))
     designs.start()
 
-    for _ in range(3):
-        designs.line().run_step()
+    designs.line().run_step()
+    designs.line().run_step()
+    designs.factory.answer(about="Design ")
+    designs.line().apply_answers()
+    designs.line().run_step()
+    designs.line().run_step()
 
     assert designs.job().step == "kit"
     assert "not 1080x1920 at 30 fps" in designs.job().feedback
@@ -605,7 +732,7 @@ def test_a_bad_render_json_is_never_rendered(
     designs.fake.command = command
     designs.start()
 
-    designs.work()
+    designs.approve_text()
 
     assert renderer.rendered == []
     assert designs.question().subject == f"Design {NAME}: kit"
@@ -626,7 +753,7 @@ def test_an_existing_design_is_never_touched(designs: Designs, when: str) -> Non
     if when == "at the start":
         make()
     job = designs.start()
-    designs.work()
+    designs.approve_text()
     if when == "before approval":
         make()
     else:
@@ -663,25 +790,27 @@ def test_work_that_becomes_runnable_runs_before_the_next_design_step(
     factory.submit("fox")
     factory.run_once()
     designs.start()
+    designs.work()
+    factory.answer(about="Design ")  # the text: the kit step is next
 
-    def during_specify(event: str, episode: str) -> None:
-        if event == "start:specify":
+    def during_kit(event: str, episode: str) -> None:
+        if event == "start:kit":
             factory.answer(about="fox")
 
-    factory.world.hook = during_specify
+    factory.world.hook = during_kit
 
     factory.run_once(last_in_line=designs.line())
 
     calls = [each.split(":")[0] for each in factory.world.calls()]
-    specify, kit = calls.index("specify"), calls.index("kit")
-    assert calls[specify + 1 : specify + 3] == ["write", "review_script"]
-    assert "review_video" in calls[specify:kit]
+    kit, film = calls.index("kit"), calls.index("film")
+    assert calls[kit + 1 : kit + 3] == ["write", "review_script"]
+    assert "review_video" in calls[kit:film]
 
 
 def test_an_answer_is_applied_while_production_is_busy(designs: Designs) -> None:
     factory = designs.factory
     designs.start()
-    designs.work()
+    designs.approve_text()
     factory.answer(about="Design ")
     factory.approve_vision("fox")
     seen: list[str] = []
@@ -707,6 +836,9 @@ def test_the_demo_render_waits_for_the_render_lock(
     film_with(designs, ExclusiveRenderer(renderer))
     designs.start()
     designs.line().run_step()
+    designs.line().run_step()
+    designs.factory.answer(about="Design ")
+    designs.line().apply_answers()
     designs.line().run_step()
     thread = threading.Thread(target=lambda: designs.line().run_step())
 
@@ -751,8 +883,13 @@ def test_a_restart_repeats_only_the_step_that_was_cut_off(
 ) -> None:
     designs.factory.world.answers[cut_off] = [KeyboardInterrupt()]
     designs.start()
-    with pytest.raises(KeyboardInterrupt):
-        designs.work()
+    if cut_off == "specify":
+        with pytest.raises(KeyboardInterrupt):
+            designs.work()
+        designs.approve_text()
+    else:
+        with pytest.raises(KeyboardInterrupt):
+            designs.approve_text()
 
     # Every step by a new line, as after a restart.
     designs.work()
@@ -773,7 +910,7 @@ def test_a_restart_during_the_move_publishes_once(
     designs: Designs, moment: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     designs.start()
-    designs.work()
+    designs.approve_text()
     publish = DiskWorkshop.publish
 
     def cut_off(*args: Any) -> None:
@@ -850,7 +987,7 @@ def test_the_decision_shows_the_same_files_in_both_channels(
     designs: Designs, telegram: FakeTelegram, database: Secret
 ) -> None:
     designs.start()
-    designs.work()
+    designs.approve_text()
     bot = World(database, designs.data_dir, telegram)
 
     bot.run()
@@ -884,14 +1021,18 @@ def test_the_decision_shows_the_same_files_in_both_channels(
 
 
 def test_a_backup_holds_the_job_without_installed_packages(designs: Designs) -> None:
-    job_folder = designs.workshop.folder(1)
-    for name in ("kit/tool.py", "kit/node_modules/a.js", "material/round-1/DESIGN.md"):
+    job_folder = designs.workshop.folder(1).parent
+    for name in (
+        "work/kit/tool.py",
+        "work/kit/node_modules/a.js",
+        "material/round-1/DESIGN.md",
+    ):
         (job_folder / name).parent.mkdir(parents=True, exist_ok=True)
         (job_folder / name).write_text("x", "utf-8")
 
     listing = DataFolder(designs.data_dir, ()).listing()
 
     assert [each for each in listing.files if each.startswith("design-jobs/")] == [
-        "design-jobs/1/kit/tool.py",
         "design-jobs/1/material/round-1/DESIGN.md",
+        "design-jobs/1/work/kit/tool.py",
     ]

@@ -25,6 +25,22 @@ def approval(job: DesignJob, max_rounds: int, material: str) -> NewDecision:
     )
 
 
+def text_approval(job: DesignJob, max_rounds: int, material: str) -> NewDecision:
+    return NewDecision(
+        kind="approval",
+        subject=f"Design {job.name}: text",
+        reason=(
+            f"The DESIGN.md of the design {job.name} waits for you: round "
+            f"{job.set_round} of {max_rounds}. Nothing is built from it before "
+            "you approve it, so read all of it.\n"
+            "Approve: build the kit from this text.\n"
+            "Request changes: a new text with your instructions.\n"
+            "Reject: end the design job."
+        ),
+        material=material,
+    )
+
+
 def rounds_used(job: DesignJob, material: str) -> NewDecision:
     """`job.instructions` holds what the owner last asked for."""
     return NewDecision(
@@ -33,12 +49,18 @@ def rounds_used(job: DesignJob, material: str) -> NewDecision:
         reason=(
             f"The design {job.name} used all its {job.set_round} rounds, and you "
             f"asked for changes: {job.instructions}\n"
-            "Approve: accept the design as it is and publish it.\n"
+            f"Approve: {_accepting(job)}.\n"
             "Request changes: a new set of rounds with both instructions.\n"
             "Reject: end the design job."
         ),
         material=material,
     )
+
+
+def _accepting(job: DesignJob) -> str:
+    if job.step == "review":
+        return "accept the text as it is and build the kit from it"
+    return "accept the design as it is and publish it"
 
 
 def failure(job: DesignJob, reason: str) -> NewDecision:

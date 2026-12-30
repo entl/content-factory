@@ -269,7 +269,7 @@ class Analysis:
 
 
 DesignStep = Literal[
-    "specification", "kit", "demo", "comparison", "approval", "publishing"
+    "specification", "review", "kit", "demo", "comparison", "approval", "publishing"
 ]
 DesignStatus = Literal["ready", "running", "waiting", "asking", "approved", "rejected"]
 DesignQuestion = Literal["approval", "rounds", "failure"]
@@ -297,6 +297,7 @@ class DesignJob(NewDesignJob):
     instructions: str  # the owner's, blank without any
     feedback: str  # why the last kit was rejected, blank without
     specification: str  # the text of DESIGN.md, blank before the first
+    approved_specification: str  # blank until the owner approves one
     comparison: str  # of the last demo with the references
     question: DesignQuestion | None  # the open one
     decision_id: int | None
