@@ -152,6 +152,8 @@ describe("the decisions page", () => {
     [{ serial_id: 1, episode_id: 2 }, /drops this episode and the later ones/],
     [{ serial_id: 1, episode_id: null }, /drops the whole serial/],
     [{ serial_id: null, episode_id: null }, /drops the idea/],
+    // The question after a serial's design was not made: no step asked it.
+    [{ serial_id: 1, step_run_id: null, subject: "fox-p: design" }, /drops the whole serial/],
     [
       { serial_id: null, step_run_id: null, subject: "Trend analysis" },
       /next scheduled analysis/,

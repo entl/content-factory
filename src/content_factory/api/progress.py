@@ -8,6 +8,7 @@ from content_factory.api.views import (
     StepRunView,
     Waiting,
     WaitingForDecision,
+    WaitingForDesign,
     WaitingStep,
     WorkerState,
 )
@@ -20,6 +21,7 @@ def progress_of(
     worker: WorkerState,
     *,
     paused: bool = False,
+    awaited_design: str | None = None,
 ) -> Progress:
     """`runs` and `decisions` are those of the one thing; decisions are open."""
     latest = max(runs, key=lambda run: (run.started_at, run.id), default=None)
@@ -28,15 +30,20 @@ def progress_of(
     return Progress(
         current_step=None if latest is None else StepRunView.of(latest),
         activity=[StepRunView.of(run) for run in active if run.status == "running"],
-        waiting=_waiting(runs, decisions, paused),
+        waiting=_waiting(runs, decisions, paused, awaited_design),
     )
 
 
 def _waiting(
-    runs: Sequence[StepRun], decisions: Sequence[Decision], paused: bool
+    runs: Sequence[StepRun],
+    decisions: Sequence[Decision],
+    paused: bool,
+    awaited_design: str | None,
 ) -> Waiting | None:
     if decisions:
         return WaitingForDecision(decisions[0].id, decisions[0].subject)
+    if awaited_design is not None:
+        return WaitingForDesign(awaited_design)
     if paused:
         return Paused()
     waiting = next((run for run in runs if run.status == "waiting"), None)

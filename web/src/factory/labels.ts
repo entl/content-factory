@@ -100,8 +100,8 @@ export function rejectConsequence({
   step_run_id,
   subject,
 }: Decision): string {
-  // No step of an idea asked: the trend analysis or a design job did.
-  if (step_run_id === null) {
+  // No step of an idea and no serial asked: the trend analysis or a design job did.
+  if (step_run_id === null && serial_id === null) {
     return subject === "Trend analysis"
       ? "Reject does nothing until the next scheduled analysis."
       : "Reject ends the design job.";
