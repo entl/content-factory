@@ -194,7 +194,7 @@ The director then compares sampled frames with the shot table.
 
 ## 6. Decisions and escalations
 
-The owner always approves visions, new designs and suggestions. The director escalates broken animation, voice or SFX faults, strong doubts and exhausted rounds.
+The owner always approves visions, new designs (their text before anything is built, then the result) and suggestions. The director escalates broken animation, voice or SFX faults, strong doubts and exhausted rounds.
 
 - Every decision can be made in **Telegram or the UI**. The first answer counts, and the other then shows it as decided.
 - Telegram messages show the reason and the material: text, stills or a preview under 50 MB. They offer Approve, Reject and Request changes. A text reply becomes instructions to the agent.
@@ -224,8 +224,9 @@ The owner always approves visions, new designs and suggestions. The director esc
 | Voice or sound request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
 | Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
 | Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
+| Design text approval | Build the kit from this text | A new text with the instructions | End the design job |
 | Design approval | Publish the design | Another design round with the instructions | End the design job |
-| Design rounds used up | Accept the design as it is | New set of rounds with both instructions | End the design job |
+| Design rounds used up | Accept the text, or the design, as it is | New set of rounds with both instructions | End the design job |
 | Failed design step | Run the step again | Run the step again with the instructions | End the design job |
 | Failed trend analysis | Run an analysis | Run one with the instructions | Do nothing until the next scheduled one |
 
@@ -239,7 +240,8 @@ If a serial has a published episode, it is finished, and the director may shorte
 
 - v4, v5 and v6 are copied from the earlier ai-videos project into `DATA_DIR/designs` and adapted, because their instructions stop for approval. The original folder is not changed.
 - `content-factory import-design <id>` does the copying: instructions to `designs/<id>/DESIGN.md`, the kit to `designs/<id>/kit/` and the sound library to `sfx/`. It refuses to overwrite a design changed since its import unless forced, and always keeps changed sounds. It does not adapt the instructions.
-- A new design starts from a design brief and runs as a separate job: specification, kit, demo stills, comparison with references, **owner approval** ([design-job.md](design-job.md)). It is in `designs/` only once approved.
+- A new design starts from a design brief and runs as a separate job: specification, **owner approval of `DESIGN.md`**, kit, demo stills, comparison with references, **owner approval of the design** ([design-job.md](design-job.md)). It is in `designs/` only once approved.
+- No role with a shell reads a `DESIGN.md` the owner has not approved: it is written under the influence of web pages. A changed text is approved again. After the approval it can still mislead such a role ([adr/0017](adr/0017-unapproved-designs-live-apart-and-web-and-shell-stay-split.md)).
 - A serial does not wait for a design yet: one cannot be named in a vision before it exists. Waiting is planned.
 
 ## 8. Research and feedback
