@@ -8,6 +8,7 @@ DEFAULT_CHANNEL = "default"
 
 SerialStatus = Literal["vision", "production", "finished", "dropped"]
 IdeaStatus = Literal["inbox", "started", "dropped"]
+IdeaOrigin = Literal["owner", "researcher"]
 EpisodeStatus = Literal[
     "pending", "production", "approved", "draft_sent", "published", "dropped"
 ]
@@ -62,6 +63,7 @@ class NewIdea:
     slug: str
     path: str  # relative to DATA_DIR
     status: IdeaStatus = "inbox"
+    origin: IdeaOrigin = "owner"
     channel_id: str = DEFAULT_CHANNEL
 
 
@@ -260,6 +262,7 @@ class Analysis:
     ended_at: datetime | None
     result: Any  # the accepted result, as JSON
     changes: Any  # what it writes, as JSON
+    ideas: Any  # the ideas it saves, as JSON
     read_until: Any  # by source, the time of the newest collection read
     decision_id: int | None
     answered_at: datetime | None

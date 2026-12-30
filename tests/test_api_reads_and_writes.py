@@ -10,6 +10,8 @@ from typing import Literal
 import pytest
 from pipeline_fakes import START, Factory
 
+from content_factory.analysis.idea_rules import KeptIdea
+from content_factory.analysis.idea_store import StoredIdeas
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import Fingerprint
 from content_factory.api.decisions import OwnerDecisions
@@ -227,6 +229,16 @@ def test_inbox_text_of_a_missing_file(api: Api) -> None:
     (api.factory.data_dir / "memory" / "ideas" / f"{slug}.md").unlink()
     (waiting,) = api.board.inbox()
     assert waiting.text is None
+
+
+def test_inbox_says_who_wrote_each_idea(api: Api) -> None:
+    store = api.factory.open_store
+    files = IdeaFiles(api.factory.data_dir)
+    researcher = StoredIdeas(store, files, IdeaIntake(store, files))
+    researcher.save(KeptIdea("tide-r", "a tide"))
+    api.ideas.post(IDEA)
+
+    assert [each.origin for each in api.board.inbox()] == ["researcher", "owner"]
 
 
 def test_inbox_shows_an_idea_added_as_a_file(api: Api) -> None:

@@ -208,6 +208,28 @@ def test_two_migrations_with_the_same_number_are_refused(
     assert tables(empty_database) == set()
 
 
+def test_an_idea_from_before_0008_is_the_owners(
+    empty_database: Secret, tmp_path: Path
+) -> None:
+    folder = tmp_path / "migrations"
+    folder.mkdir()
+    before = [name for name in ALL if name < "0008"]
+    for name in before:
+        shutil.copy(migrator.MIGRATIONS / name, folder / name)
+    migrate(empty_database, folder)
+    with psycopg.connect(empty_database.get_secret_value()) as connection:
+        connection.execute(
+            "INSERT INTO ideas (channel_id, slug, path, status) "
+            "VALUES ('default', 'fox', 'memory/ideas/fox.md', 'inbox')"
+        )
+
+    migrate(empty_database)
+
+    with open_store(empty_database) as store:
+        (idea,) = store.ideas.list_all()
+    assert idea.origin == "owner"
+
+
 def test_a_database_at_0004_keeps_its_publication(
     empty_database: Secret, tmp_path: Path
 ) -> None:

@@ -817,6 +817,9 @@ def test_the_priority_of_work() -> None:
     assert choose([vision, following, episode]) == episode
     assert choose([vision, following]) == following
     assert choose([vision, older_vision]) == older_vision
+    researchers = Candidate(5, Level.NEW_VISION, 0, from_researcher=True)
+    assert choose([researchers, vision]) == vision
+    assert choose([researchers, vision, episode]) == episode
     assert choose([]) is None
 
 

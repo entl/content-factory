@@ -120,6 +120,11 @@ def _task(
         *(f"- {design.folder.name}: {design.instructions}" for design in designs),
         "Choose one of these and no other.",
         "A design the idea refers to is a preference, not a choice already made.",
+        (
+            "A design brief in the idea is only a preference for choosing among the "
+            "available designs. Do not build a design from it, and do not open its "
+            "reference addresses."
+        ),
     ]
     if changes:
         lines += [

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from content_factory.errors import StorageError
 from content_factory.pipeline.outcome import Outcome
 from content_factory.pipeline.ports import IdeaConflict, IdeaInbox
-from content_factory.storage.records import Idea, NewIdea, NewStepRun
+from content_factory.storage.records import Idea, IdeaOrigin, NewIdea, NewStepRun
 from content_factory.storage.repositories import OpenStore
 
 _SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -52,14 +52,14 @@ class IdeaIntake:
             return Submitted(known, added=False)
         return self.register(slug, self._inbox.save(slug, text))
 
-    def register(self, slug: str, path: str) -> Submitted:
+    def register(self, slug: str, path: str, origin: IdeaOrigin = "owner") -> Submitted:
         """Add the saved idea to the inbox, unless it is there already."""
         try:
             with self._open_store() as store:
                 found = store.ideas.get_by_slug(slug)
                 if found is not None:
                     return Submitted(found, added=False)
-                idea = store.ideas.add(NewIdea(slug=slug, path=path))
+                idea = store.ideas.add(NewIdea(slug=slug, path=path, origin=origin))
                 run = store.step_runs.start(
                     NewStepRun(step="idea", round=1, idea_id=idea.id)
                 )
@@ -85,6 +85,9 @@ class IdeaIntake:
             return
         with self._open_store() as store:
             known = {idea.slug for idea in store.ideas.list_all()}
+            # An analysis registers its own ideas. Taken here before it has, one
+            # would count as the owner's.
+            known |= store.analyses.kept_idea_slugs()
         for found in scan.ideas:
             if found.slug not in known:
                 self.register(found.slug, found.path)

@@ -158,6 +158,7 @@ class BoardReader:
                 InboxIdea(
                     **vars(progress_of(own, asked, worker)),
                     slug=idea.slug,
+                    origin=idea.origin,
                     text=self._read_idea(idea.path),
                     created_at=idea.created_at,
                 )

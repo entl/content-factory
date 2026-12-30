@@ -259,8 +259,17 @@ class AnalysisRepository(Protocol):
     ) -> Analysis: ...
 
     def keep_changes(
-        self, analysis_id: int, changes: Sequence[Mapping[str, object]]
-    ) -> None: ...
+        self,
+        analysis_id: int,
+        changes: Sequence[Mapping[str, object]],
+        ideas: Sequence[Mapping[str, object]],
+    ) -> None:
+        """The trend writes and the ideas to save, fixed before the first write."""
+        ...
+
+    def kept_idea_slugs(self) -> set[str]:
+        """The slugs of the ideas of every analysis, saved or not yet."""
+        ...
 
     def succeed(self, analysis_id: int, at: datetime) -> None: ...
 

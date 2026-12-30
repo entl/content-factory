@@ -218,8 +218,9 @@ class _Ideas(_Table):
     def add(self, idea: NewIdea) -> Idea:
         return self._one(
             Idea,
-            "INSERT INTO ideas (channel_id, slug, path, status) "
-            "VALUES (%(channel_id)s, %(slug)s, %(path)s, %(status)s) RETURNING *",
+            "INSERT INTO ideas (channel_id, slug, path, status, origin) "
+            "VALUES (%(channel_id)s, %(slug)s, %(path)s, %(status)s, %(origin)s) "
+            "RETURNING *",
             vars(idea),
         )
 
@@ -736,6 +737,11 @@ class _AnalysisId:
     decision_id: int
 
 
+@dataclass(frozen=True)
+class _Slug:
+    slug: str
+
+
 class _Analyses(_Table):
     def request(
         self, origin: AnalysisOrigin, instructions: str, at: datetime
@@ -786,12 +792,25 @@ class _Analyses(_Table):
         )
 
     def keep_changes(
-        self, analysis_id: int, changes: Sequence[Mapping[str, object]]
+        self,
+        analysis_id: int,
+        changes: Sequence[Mapping[str, object]],
+        ideas: Sequence[Mapping[str, object]],
     ) -> None:
         self._run(
-            "UPDATE trend_analyses SET changes = %(changes)s WHERE id = %(id)s",
-            {"id": analysis_id, "changes": Jsonb(changes)},
+            "UPDATE trend_analyses SET changes = %(changes)s, ideas = %(ideas)s "
+            "WHERE id = %(id)s",
+            {"id": analysis_id, "changes": Jsonb(changes), "ideas": Jsonb(ideas)},
         )
+
+    def kept_idea_slugs(self) -> set[str]:
+        rows = self._fetch(
+            _Slug,
+            "SELECT kept->>'slug' AS slug "
+            "FROM trend_analyses, jsonb_array_elements(ideas) AS kept",
+            {},
+        )
+        return {row.slug for row in rows}
 
     def succeed(self, analysis_id: int, at: datetime) -> None:
         self._run(

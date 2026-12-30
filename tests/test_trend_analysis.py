@@ -19,6 +19,7 @@ from test_data_dir_location import link_folder
 from content_factory import cli
 from content_factory.agent_run import run_role
 from content_factory.analysis.asking import AnalysisPending, AnalysisRequests
+from content_factory.analysis.command import idea_keeper
 from content_factory.analysis.ports import Brief, Research, Researcher, ResultCheck
 from content_factory.analysis.researcher import RoleResearcher
 from content_factory.analysis.service import TrendAnalysis
@@ -73,8 +74,13 @@ def update(name: str, **changes: Any) -> dict[str, Any]:
 def found(
     updates: list[dict[str, Any]] | None = None,
     additions: list[dict[str, Any]] | None = None,
+    ideas: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    return {"updates": updates or [], "additions": additions or []}
+    return {
+        "updates": updates or [],
+        "additions": additions or [],
+        "ideas": ideas or [],
+    }
 
 
 class FakeResearcher:
@@ -102,12 +108,14 @@ class Analyses:
         self.data_dir = self.factory.data_dir
         self.clock = self.factory.clock
         self.trends = TrendStore(self.data_dir)
+        self.max_waiting = 5
 
     def analysis(self, researcher: Researcher, scheduled: bool = True) -> TrendAnalysis:
         return TrendAnalysis(
             open_store=self.factory.open_store,
             trends=self.trends,
             researcher=researcher,
+            ideas=idea_keeper(self.data_dir, self.factory.open_store, self.max_waiting),
             clock=self.clock,
             scheduled=scheduled,
             plan_wait=timedelta(minutes=30),
