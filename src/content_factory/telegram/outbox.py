@@ -7,6 +7,7 @@ from datetime import timedelta
 from functools import partial
 
 from content_factory.decisions import REPEAT_AFTER
+from content_factory.design_jobs.rules import has_ended
 from content_factory.errors import StorageError
 from content_factory.publish_confirmation import (
     Draft,
@@ -30,6 +31,7 @@ from content_factory.telegram.items import (
     DecisionItem,
     DraftItem,
     Item,
+    WaitItem,
     button_data,
     item_of,
 )
@@ -84,6 +86,7 @@ class Outbox:
         self._settle()
         self._send_decisions()
         self._send_drafts()
+        self._send_waits()
         return self._broken
 
     def _settle(self) -> None:
@@ -108,6 +111,17 @@ class Outbox:
             if draft.publication_id not in sent:
                 item = DraftItem(draft.publication_id)
                 self._attempt(item, partial(self._send_draft, item, draft))
+
+    def _send_waits(self) -> None:
+        with self._open_store() as store:
+            told = store.telegram_messages.told_waits(self._chat.key)
+            waiting = store.design_ties.list_waiting()
+        for wait in waiting:
+            # A job that has ended ends the wait: there is nothing left to tell.
+            if wait.tie_id not in told and not has_ended(wait.job_status):
+                item = WaitItem(wait.tie_id)
+                text = texts.design_wait(wait)
+                self._attempt(item, partial(self._chat.send, item, text))
 
     def _attempt(self, key: Hashable, action: Callable[[], None]) -> None:
         if self._stop.is_set():

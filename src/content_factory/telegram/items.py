@@ -18,7 +18,14 @@ class DraftItem:
     id: int  # the publication's
 
 
-Item = DecisionItem | DraftItem
+@dataclass(frozen=True)
+class WaitItem:
+    """A serial's wait for a design, told in a message without buttons."""
+
+    id: int  # the design tie's
+
+
+Item = DecisionItem | DraftItem | WaitItem
 
 
 def message_about(
@@ -31,21 +38,24 @@ def message_about(
         has_buttons=has_buttons,
         decision_id=item.id if isinstance(item, DecisionItem) else None,
         publication_id=item.id if isinstance(item, DraftItem) else None,
+        design_tie_id=item.id if isinstance(item, WaitItem) else None,
     )
 
 
 def item_of(message: NewTelegramMessage) -> Item:
     if message.decision_id is not None:
         return DecisionItem(message.decision_id)
-    assert message.publication_id is not None  # the table allows nothing else
-    return DraftItem(message.publication_id)
+    if message.publication_id is not None:
+        return DraftItem(message.publication_id)
+    assert message.design_tie_id is not None  # the table allows nothing else
+    return WaitItem(message.design_tie_id)
 
 
 def button_data(action: Action, item: Item) -> str:
     return f"{action}:{item.id}"
 
 
-def read_button_data(data: str) -> tuple[Action, Item] | None:
+def read_button_data(data: str) -> tuple[Action, DecisionItem | DraftItem] | None:
     action, _, number = data.partition(":")
     if not (number.isascii() and number.isdigit() and len(number) < 19):
         return None
