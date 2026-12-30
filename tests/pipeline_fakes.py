@@ -228,8 +228,9 @@ class FakeRoles:
         return result
 
     def vision(self, brief: VisionBrief) -> Vision:
+        design = "v6" if brief.design is None else brief.design.name
         result: Vision = self.world.call(
-            "vision", default=Vision(3, "v6"), feedback=brief.feedback
+            "vision", default=Vision(3, design), feedback=brief.feedback
         )
         brief.paths.serial.mkdir(parents=True, exist_ok=True)
         brief.paths.vision.write_text(

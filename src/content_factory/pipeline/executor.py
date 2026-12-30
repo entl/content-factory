@@ -7,9 +7,10 @@ from functools import partial
 from pathlib import Path
 
 from content_factory.errors import StorageError, VoiceError
+from content_factory.pipeline import design_wait
 from content_factory.pipeline.journal import Entry, Journal
 from content_factory.pipeline.outcome import Outcome, Verdict
-from content_factory.pipeline.ports import Clock
+from content_factory.pipeline.ports import Clock, RequiredDesign
 from content_factory.pipeline.position import Position
 from content_factory.pipeline.rules import Finished
 from content_factory.pipeline.steps import Job, StepHandler
@@ -34,6 +35,7 @@ class Work:
     idea: Idea
     serial: Serial | None
     episode: Episode | None
+    design: RequiredDesign | None = None  # what a vision has to be written for
 
     def step_run(self, step: Step, round: int) -> NewStepRun:
         return NewStepRun(
@@ -113,13 +115,17 @@ class StepExecutor:
             episode = None
             if serial is not None and step not in _VISION_STAGE:
                 episode = store.episodes.get(serial.id, position.episode)
-        if step == "vision" and serial is None:
-            serial = self._start_serial(idea)
-        return Work(idea, serial, episode)
+        if step != "vision":
+            return Work(idea, serial, episode)
+        serial = serial or self._start_serial(idea)
+        with self._open_store() as store:
+            design = design_wait.required_design(store, serial.id)
+        return Work(idea, serial, episode, design)
 
     def _start_serial(self, idea: Idea) -> Serial:
         def link(store: Store, serial: Serial) -> None:
             store.ideas.link_serial(idea.id, serial.id)
+            design_wait.tie(store, idea, serial)
 
         return self._serials.start(idea.slug, also=link)
 
@@ -135,4 +141,5 @@ class StepExecutor:
             send_again=position.send_again,
             run_id=entry.run.id,
             fresh=entry.fresh,
+            design=work.design,
         )

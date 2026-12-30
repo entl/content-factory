@@ -32,12 +32,20 @@ describe("the board", () => {
           ],
         }),
         serial({ slug: "owl-p", status: "finished" }),
+        serial({
+          slug: "elk-p",
+          status: "vision",
+          waiting: { kind: "design", design: "paper-cut-night" },
+        }),
       ],
     };
     start("/", server);
 
     const headings = await screen.findAllByRole("heading", { level: 2 });
-    expect(headings.map((each) => each.textContent)).toEqual(["fox-p", "owl-p"]);
+    expect(headings.map((each) => each.textContent)).toEqual(["fox-p", "owl-p", "elk-p"]);
+    expect(headings[2]!.closest("li")).toHaveTextContent(
+      "WaitingFor the design paper-cut-night to be approved",
+    );
     const fox = within(headings[0]!.closest("li")!);
     expect(fox.getByText("Sound effects, round 1: Running")).toBeVisible();
     expect(fox.getAllByText("Animation, round 1: Running")).toHaveLength(2);

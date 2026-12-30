@@ -14,6 +14,7 @@ from content_factory.storage.records import (
     BotChat,
     Decision,
     DesignJob,
+    DesignTie,
     DraftAttempt,
     DraftAttemptState,
     Episode,
@@ -23,6 +24,7 @@ from content_factory.storage.records import (
     NewAgentRun,
     NewDecision,
     NewDesignJob,
+    NewDesignTie,
     NewDraftAttempt,
     NewEpisode,
     NewIdea,
@@ -39,6 +41,7 @@ from content_factory.storage.records import (
     TelegramMessage,
     Usage,
     UsageOutcome,
+    WaitingSerial,
 )
 
 
@@ -51,7 +54,11 @@ class SerialRepository(Protocol):
         ...
 
     def lock_starts(self) -> None:
-        """Make other callers of this wait until the transaction ends."""
+        """Make other callers of this wait until the transaction ends.
+
+        A design job is also requested under it, so that a serial starting at the
+        same moment misses none.
+        """
         ...
 
     def get_by_slug(self, slug: str) -> Serial | None: ...
@@ -230,6 +237,10 @@ class TelegramMessageRepository(Protocol):
 
     def publications_with_buttons(self, chat: BotChat) -> set[int]: ...
 
+    def told_waits(self, chat: BotChat) -> set[int]:
+        """The ids of the design ties whose wait was told here."""
+        ...
+
     def list_outdated(self, chat: BotChat) -> list[TelegramMessage]:
         """Messages whose buttons are left although there is nothing to answer."""
         ...
@@ -315,6 +326,8 @@ class DesignJobRepository(Protocol):
         """None, and nothing saved, when the idea has one that is not rejected."""
         ...
 
+    def get(self, job_id: int) -> DesignJob | None: ...
+
     def latest(self, idea_slug: str) -> DesignJob | None:
         """The idea's newest job: the only one that may not be rejected."""
         ...
@@ -329,6 +342,24 @@ class DesignJobRepository(Protocol):
 
     def latest_wait(self) -> datetime | None:
         """The latest end of any wait, also a past one."""
+        ...
+
+
+class DesignTieRepository(Protocol):
+    def add(self, tie: NewDesignTie) -> DesignTie:
+        """A new one is `tied` and has no question."""
+        ...
+
+    def get(self, serial_id: int) -> DesignTie | None:
+        """The serial's tie: it has at most one."""
+        ...
+
+    def save(self, tie: DesignTie) -> None:
+        """Keep the tie's new state and question."""
+        ...
+
+    def list_waiting(self) -> list[WaitingSerial]:
+        """Oldest tie first."""
         ...
 
 
@@ -368,6 +399,9 @@ class Store(Protocol):
 
     @property
     def design_jobs(self) -> DesignJobRepository: ...
+
+    @property
+    def design_ties(self) -> DesignTieRepository: ...
 
     @property
     def changes(self) -> ChangeRepository: ...

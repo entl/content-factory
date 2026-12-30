@@ -79,7 +79,15 @@ class Paused:
     kind: Literal["paused"] = "paused"
 
 
-Waiting = WaitingForDecision | WaitingStep | Paused
+@dataclass(frozen=True)
+class WaitingForDesign:
+    """Production starts once the design is approved; nothing is asked."""
+
+    design: str
+    kind: Literal["design"] = "design"
+
+
+Waiting = WaitingForDecision | WaitingForDesign | WaitingStep | Paused
 
 
 @dataclass(frozen=True)

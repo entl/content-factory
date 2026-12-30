@@ -37,6 +37,7 @@ export interface StepRun {
 export type Waiting =
   | { kind: "decision"; decision_id: number; subject: string }
   | { kind: "step"; waiting_reason: string | null; waits_until: string | null }
+  | { kind: "design"; design: string }
   | { kind: "paused" };
 
 export interface Progress {

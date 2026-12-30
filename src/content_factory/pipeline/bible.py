@@ -34,11 +34,20 @@ class Bibles:
     def __init__(self, data_dir: Path) -> None:
         self._data_dir = data_dir
 
-    def keep(self, slug: str, episodes: int, design_id: str) -> None:
+    def check(self, slug: str, episodes: int, design_id: str) -> None:
+        self._vision(slug, episodes, design_id)
+
+    def keep(self, slug: str, episodes: int, written_for: str, design_id: str) -> None:
+        vision = self._vision(slug, episodes, written_for)
+        paths = self._paths(slug)
+        create_atomically(paths.bible, vision.bible(slug, design_id).encode())
+
+    def _vision(self, slug: str, episodes: int, design_id: str) -> VisionDocument:
+        return VisionDocument.read(self._paths(slug).vision, episodes, design_id)
+
+    def _paths(self, slug: str) -> EpisodePaths:
         # Only the serial's paths are used.
-        paths = EpisodePaths(self._data_dir, slug, "ep-01")
-        vision = VisionDocument.read(paths.vision, episodes, design_id)
-        create_atomically(paths.bible, vision.bible(slug).encode())
+        return EpisodePaths(self._data_dir, slug, "ep-01")
 
     def add_episode(self, paths: EpisodePaths, number: int) -> None:
         heading = f"## Established in episode {number}"

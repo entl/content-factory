@@ -54,7 +54,8 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   `intake.py` takes in ideas, submitted or found as files
   (`idea_files.py`). `vision_document.py` holds the format of `vision.md`, and
   `bible.py` writes the serial's bible from it and adds each accepted episode's
-  section to it.
+  section to it. `design_wait.py` ties a serial to its idea's design job and
+  holds production until that job ends.
   It takes `pipeline.lock` in `DATA_DIR`, so one process runs it at a time, and
   turns LangSmith tracing off. `publishing_calendar.py` (pure) and
   `publishing_gate.py` hold publishing until its slot.

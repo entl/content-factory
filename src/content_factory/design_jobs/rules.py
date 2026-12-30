@@ -10,6 +10,7 @@ from content_factory.pipeline.rules import MAX_FIX_ROUNDS
 from content_factory.storage.records import (
     DesignJob,
     DesignQuestion,
+    DesignStatus,
     DesignStep,
     Verdict,
 )
@@ -39,8 +40,12 @@ def free_name(wanted: str, taken: Iterable[str]) -> str:
     return name
 
 
+def has_ended(status: DesignStatus) -> bool:
+    return status in ("approved", "rejected")
+
+
 def is_open(job: DesignJob) -> bool:
-    return job.status not in ("approved", "rejected")
+    return not has_ended(job.status)
 
 
 def started(job: DesignJob) -> DesignJob:

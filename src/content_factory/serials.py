@@ -1,7 +1,8 @@
 """Which serials are open, what is paused and when a new one may start.
 
-See docs/spec.md section 6. No pause is stored: it is worked out from the open
-escalations each time, so answering one is enough to resume.
+See docs/spec.md section 6. No pause is stored: it is worked out each time from
+the open escalations and the waits for a design, so answering a question or
+ending a wait is enough to resume.
 """
 
 from collections.abc import Callable, Sequence
@@ -108,10 +109,13 @@ def _escalations(decisions: Sequence[Decision]) -> list[Decision]:
 
 
 def _open_serials(store: Store) -> list[OpenSerial]:
+    """A serial that waits for its design counts as paused."""
+    waiting = {each.serial_id for each in store.design_ties.list_waiting()}
     return [
         OpenSerial(
             serial,
-            paused=bool(_escalations(store.decisions.list_open_for_serial(serial.id))),
+            paused=serial.id in waiting
+            or bool(_escalations(store.decisions.list_open_for_serial(serial.id))),
         )
         for serial in store.serials.list_all()
         if serial.status in _OPEN_STATUSES

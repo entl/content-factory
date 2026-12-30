@@ -7,6 +7,7 @@ from pathlib import Path
 from content_factory.decisions import DecisionService
 from content_factory.pipeline import answers, progress
 from content_factory.pipeline.answers import Effect
+from content_factory.pipeline.design_wait import DesignWait
 from content_factory.pipeline.ports import BibleKeeper, Clock, UnusableVision
 from content_factory.pipeline.position import Node, Position, Question
 from content_factory.production.episode import EpisodePaths
@@ -24,11 +25,13 @@ class Desk:
         decisions: DecisionService,
         bibles: BibleKeeper,
         clock: Clock,
+        design_wait: DesignWait,
     ) -> None:
         self._clock = clock
         self._open_store = open_store
         self._decisions = decisions
         self._bibles = bibles
+        self._design_wait = design_wait
 
     def ask(self, position: Position) -> Position:
         """Open the question's decision; asking again opens no second one."""
@@ -77,6 +80,9 @@ class Desk:
             starting = answered.effect is Effect.START_PRODUCTION
             if starting and serial is not None and serial.status == "vision":
                 try:
+                    held = self._design_wait.hold(position, serial)
+                    if held is not None:
+                        return held
                     self._keep_bible(serial, position.episodes)
                 except UnusableVision as problem:
                     again = answers.apply(position, "request_changes", str(problem))
@@ -86,7 +92,7 @@ class Desk:
 
     def _keep_bible(self, serial: Serial, episodes: int) -> None:
         assert serial.design_id is not None
-        self._bibles.keep(serial.slug, episodes, serial.design_id)
+        self._bibles.keep(serial.slug, episodes, serial.design_id, serial.design_id)
 
 
 def _idea_and_serial(store: Store, position: Position) -> tuple[Idea, Serial | None]:

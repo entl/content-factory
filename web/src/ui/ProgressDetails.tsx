@@ -52,12 +52,14 @@ function Detail({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-// A wait on a question needs the owner; a step's own wait ends by itself.
+// A wait on a question needs the owner; the others end by themselves.
 const ASKS_OWNER = { icon: CircleHelp, look: "border-warning bg-warning-muted font-medium" };
+const ENDS_BY_ITSELF = { icon: Clock, look: "border-input" };
 const WAIT_LOOKS: Record<Waiting["kind"], { icon: LucideIcon; look: string }> = {
   decision: ASKS_OWNER,
   paused: ASKS_OWNER,
-  step: { icon: Clock, look: "border-input" },
+  design: ENDS_BY_ITSELF,
+  step: ENDS_BY_ITSELF,
 };
 
 function WaitingMark({ waiting }: { waiting: Waiting }) {
@@ -76,6 +78,8 @@ function WaitingReason({ waiting }: { waiting: Waiting }) {
   switch (waiting.kind) {
     case "decision":
       return <>Your decision: {waiting.subject}</>;
+    case "design":
+      return <>For the design {waiting.design} to be approved</>;
     case "paused":
       return <>Paused: a question about an earlier episode is open</>;
     case "step": {

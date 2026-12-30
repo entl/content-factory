@@ -17,6 +17,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from content_factory.pipeline import rules
+from content_factory.pipeline.design_wait import DesignWait
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import StepExecutor
 from content_factory.pipeline.position import Node, Position
@@ -47,7 +48,9 @@ class PipelineState(TypedDict):
 Graph = CompiledStateGraph[PipelineState, None, PipelineState, PipelineState]
 
 
-def nodes(executor: StepExecutor, desk: Desk) -> Mapping[Node, Advance]:
+def nodes(
+    executor: StepExecutor, desk: Desk, design_wait: DesignWait
+) -> Mapping[Node, Advance]:
     def single(step: Step) -> Advance:
         def advance(position: Position) -> Position:
             run = executor.execute(step, position)
@@ -82,6 +85,7 @@ def nodes(executor: StepExecutor, desk: Desk) -> Mapping[Node, Advance]:
         Node.PUBLISHING: single("publishing"),
         Node.ASK: desk.ask,
         Node.ANSWER: desk.act,
+        Node.DESIGN: design_wait.proceed,
     }
 
 

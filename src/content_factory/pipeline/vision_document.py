@@ -56,8 +56,9 @@ class VisionDocument:
         if "Voices" in self._sections:
             self.speakers, wrong = _speakers(self._sections["Voices"])
             problems += wrong
+        self._design_id = design_id
         design = self._sections.get("Design")
-        if design is not None and not _names(design, design_id):
+        if design is not None and not _whole(design_id).search(design):
             problems.append(f"## Design does not name the design {design_id}")
         if problems:
             raise UnusableVision(f"vision.md: {'; '.join(problems)}")
@@ -71,11 +72,16 @@ class VisionDocument:
             raise UnusableVision(f"vision.md {error}") from None
         return cls(text, episodes, design_id)
 
-    def bible(self, title: str) -> str:
-        """What stays the same across the serial's episodes, copied unchanged."""
+    def bible(self, title: str, design_id: str) -> str:
+        """What stays the same across the serial's episodes, copied unchanged.
+
+        Only the design is named as `design_id`: it may have been published under
+        another name than the vision was written for.
+        """
+        copied = dict(self._sections)
+        copied["Design"] = _whole(self._design_id).sub(design_id, copied["Design"])
         sections = (
-            f"## {heading}\n\n{self._sections[heading]}\n"
-            for heading in _BIBLE_HEADINGS
+            f"## {heading}\n\n{copied[heading]}\n" for heading in _BIBLE_HEADINGS
         )
         return "\n".join((f"# Bible: {title}\n", *sections))
 
@@ -140,7 +146,6 @@ def _episode_problems(text: str, episodes: int) -> list[str]:
     return [f"### {name} is blank" for name, body in found if not body]
 
 
-def _names(text: str, design_id: str) -> bool:
-    """Whether the id is there as a whole, not as part of a longer one."""
-    whole = rf"(?<![A-Za-z0-9_-]){re.escape(design_id)}(?![A-Za-z0-9_-])"
-    return re.search(whole, text) is not None
+def _whole(design_id: str) -> re.Pattern[str]:
+    """Finds the id as a whole, not as part of a longer one."""
+    return re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(design_id)}(?![A-Za-z0-9_-])")

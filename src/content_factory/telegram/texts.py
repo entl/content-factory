@@ -3,7 +3,12 @@
 from dataclasses import dataclass
 
 from content_factory.publish_confirmation import Draft
-from content_factory.storage.records import AnswerChannel, Decision, Verdict
+from content_factory.storage.records import (
+    AnswerChannel,
+    Decision,
+    Verdict,
+    WaitingSerial,
+)
 from content_factory.telegram.limits import MESSAGE_UNITS, shorten, split_under, units
 
 _SUBJECT_UNITS = 500
@@ -142,6 +147,17 @@ def unconfirmed_draft(draft: Draft) -> str:
             "Draft waiting to be published",
             *_draft_lines(draft),
             "Tap Published once you have published it.",
+        ]
+    )
+
+
+def design_wait(wait: WaitingSerial) -> str:
+    return "\n".join(
+        [
+            "Waiting for a design",
+            *_place_lines(Place(wait.serial_slug)),
+            f"Design: {shorten(wait.design_name, _SUBJECT_UNITS)}",
+            "Production starts by itself once you approve the design.",
         ]
     )
 

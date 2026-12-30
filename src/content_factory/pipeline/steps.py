@@ -22,6 +22,7 @@ from content_factory.pipeline.ports import (
     Filming,
     IdeaBrief,
     Publisher,
+    RequiredDesign,
     Roles,
     Services,
     SoundService,
@@ -60,6 +61,7 @@ class Job:
     send_again: bool
     run_id: int
     fresh: bool  # False: an earlier call already did some or all of the work
+    design: RequiredDesign | None = None  # what a vision has to be written for
 
     @property
     def idea_file(self) -> Path:
@@ -108,7 +110,9 @@ class VisionStep(StepHandler):
         # Read before the director runs, so that no run is spent without it.
         voices = self._casting.voice_list()
         vision = self._director.vision(
-            VisionBrief(job.idea_file, job.paths, job.feedback, job.idea.origin)
+            VisionBrief(
+                job.idea_file, job.paths, job.feedback, job.idea.origin, job.design
+            )
         )
         if not MIN_EPISODES <= vision.episodes <= MAX_EPISODES:
             raise InvalidAgentResult(

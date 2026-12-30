@@ -231,7 +231,7 @@ class BotChat:
 
 @dataclass(frozen=True, kw_only=True)
 class NewTelegramMessage:
-    """A sent message about a decision or a publication, exactly one of them."""
+    """A sent message about a decision, a publication or a wait for a design."""
 
     bot_id: str
     chat_id: int
@@ -239,6 +239,7 @@ class NewTelegramMessage:
     has_buttons: bool
     decision_id: int | None = None
     publication_id: int | None = None
+    design_tie_id: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -267,6 +268,36 @@ class Analysis:
     decision_id: int | None
     answered_at: datetime | None
     failure_reason: str | None
+
+
+DesignTieState = Literal["tied", "waiting", "ended"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewDesignTie:
+    """A serial and the design job of its idea."""
+
+    serial_id: int
+    design_job_id: int
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class DesignTie(NewDesignTie):
+    id: int
+    state: DesignTieState  # `waiting`: only the design keeps it from production
+    decision_id: int | None  # the question after a job that was rejected
+
+
+@dataclass(frozen=True, kw_only=True)
+class WaitingSerial:
+    """A tie that is `waiting`, with what people are told about it."""
+
+    tie_id: int
+    serial_id: int
+    serial_slug: str
+    design_name: str
+    job_status: "DesignStatus"
 
 
 DesignStep = Literal[

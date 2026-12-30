@@ -21,6 +21,7 @@ class Node(StrEnum):
     PUBLISHING = "publishing"
     ASK = "ask"  # open the decision
     ANSWER = "answer"  # act on the owner's answer
+    DESIGN = "design"  # wait for the design job, and act on how it ended
     END = "end"
 
 

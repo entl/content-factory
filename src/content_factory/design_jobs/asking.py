@@ -72,6 +72,11 @@ class DesignRequests:
             requested_at=self._clock(),
         )
         with self._open_store() as store:
+            store.serials.lock_starts()
+            current = store.ideas.get_by_slug(slug)
+            assert current is not None
+            if current.status != "inbox":
+                raise NotStartable("the idea has left the inbox")
             made = store.design_jobs.request(job)
             if made is not None:
                 return made, True

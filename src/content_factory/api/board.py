@@ -23,7 +23,7 @@ from content_factory.api.views import (
 )
 from content_factory.serials import paused_among
 from content_factory.storage.records import Decision, Episode, Serial, StepRun
-from content_factory.storage.repositories import OpenStore
+from content_factory.storage.repositories import OpenStore, Store
 from content_factory.trends.model import TrendListing
 
 # The text of an idea by its path in DATA_DIR, or None when it is missing.
@@ -40,11 +40,19 @@ class _SerialWork:
     episodes: Sequence[Episode]
     runs: Sequence[StepRun]
     decisions: Sequence[Decision]  # open
+    awaited_design: str | None  # while the serial waits for it
 
     def entry(self, worker: WorkerState) -> SerialEntry:
         paused = {episode.id for episode in paused_among(self.episodes, self.decisions)}
         return SerialEntry(
-            **vars(progress_of(self.runs, self.decisions, worker)),
+            **vars(
+                progress_of(
+                    self.runs,
+                    self.decisions,
+                    worker,
+                    awaited_design=self.awaited_design,
+                )
+            ),
             slug=self.serial.slug,
             status=self.serial.status,
             design_id=self.serial.design_id,
@@ -101,11 +109,16 @@ class BoardReader:
             decisions = _by_serial(store.decisions.list_open())
             episodes = _by_serial(store.episodes.list_all())
             runs = _by_serial(store.step_runs.list_all())
+            awaited = _awaited_designs(store)
         return Board(
             worker,
             [
                 _SerialWork(
-                    serial, episodes[serial.id], runs[serial.id], decisions[serial.id]
+                    serial,
+                    episodes[serial.id],
+                    runs[serial.id],
+                    decisions[serial.id],
+                    awaited.get(serial.id),
                 ).entry(worker)
                 for serial in serials
             ],
@@ -192,7 +205,15 @@ class BoardReader:
                 episodes=store.episodes.list_for_serial(serial.id),
                 runs=store.step_runs.list_for_serial(serial.id),
                 decisions=decisions,
+                awaited_design=_awaited_designs(store).get(serial.id),
             )
+
+
+def _awaited_designs(store: Store) -> dict[int, str]:
+    """By the id of the serial that waits for it."""
+    return {
+        each.serial_id: each.design_name for each in store.design_ties.list_waiting()
+    }
 
 
 def _by_serial[Record: (Decision, Episode, StepRun)](

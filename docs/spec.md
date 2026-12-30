@@ -145,9 +145,9 @@ Runs on every idea, including the owner's, against the content policy in `DATA_D
 
 It contains no script. `vision.md` has a fixed set of headings, one for each item above, which are checked by code. `## Voices` holds one line per speaker, `- <speaker>: <voice name>`, with `Narrator` among them, and every name must be in the voice list `DATA_DIR/voices.json`. The script uses only these voices, and code checks them again before anything is bought.
 
-The director chooses among the available designs: the folders of `DATA_DIR/designs` that have `DESIGN.md`, `kit/` and a valid `render.json`. A design the idea refers to is a preference.
+The director chooses among the available designs: the folders of `DATA_DIR/designs` that have `DESIGN.md`, `kit/` and a valid `render.json`. A design the idea refers to is a preference. A serial tied to a design job has no choice ([section 7](#7-designs)).
 
-Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, `## Voices` and content limits, copied unchanged from the approved `vision.md` by code. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
+Approval creates the serial's bible, `serials/<slug>/bible.md`: the characters, world rules, design, `## Voices` and content limits, copied unchanged from the approved `vision.md` by code. If the design was published under another name after the vision was written, the bible names the published one. An existing bible is never overwritten. If `vision.md` is unusable at approval, the director repairs it and the owner is asked again.
 
 The bible then grows by one section for each episode. The script writer supplies it with the script (`bible-section.md`: the facts, characters and events the episode establishes, without headings), and the director reviews it. Once the script is accepted, by the director or by the owner, code appends it under `## Established in episode <n>` at the start of the voice step. It is added once and never changes existing text.
 
@@ -208,7 +208,7 @@ The owner always approves visions, new designs (their text before anything is bu
 - An open escalation pauses that episode and all later ones in its serial. Approved earlier episodes still publish.
 - An escalation on a whole serial pauses all of it. One without a serial pauses nothing, and neither does a pending approval.
 - Any verdict (approve, reject or request changes) ends the pause of that escalation.
-- A serial is **open** while it is at its vision or in production. It is **paused** while it has an open escalation.
+- A serial is **open** while it is at its vision or in production. It is **paused** while it has an open escalation, or while it waits for its design ([section 7](#7-designs)). A waiting serial lets another one start and publish.
 - A new serial may start when no serial is open, or when the only open one is paused. At most two are open.
 - The older serial comes first: it regains priority as soon as its escalation is answered.
 
@@ -224,6 +224,7 @@ The owner always approves visions, new designs (their text before anything is bu
 | Voice or sound request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
 | Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
 | Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
+| The design a serial waited for was not made | Write the vision again with an available design | Write it again with the instructions, for example the name of a design | Drop the serial |
 | Design text approval | Build the kit from this text | A new text with the instructions | End the design job |
 | Design approval | Publish the design | Another design round with the instructions | End the design job |
 | Design rounds used up | Accept the text, or the design, as it is | New set of rounds with both instructions | End the design job |
@@ -242,7 +243,9 @@ If a serial has a published episode, it is finished, and the director may shorte
 - `content-factory import-design <id>` does the copying: instructions to `designs/<id>/DESIGN.md`, the kit to `designs/<id>/kit/` and the sound library to `sfx/`. It refuses to overwrite a design changed since its import unless forced, and always keeps changed sounds. It does not adapt the instructions.
 - A new design starts from a design brief and runs as a separate job: specification, **owner approval of `DESIGN.md`**, kit, demo stills, comparison with references, **owner approval of the design** ([design-job.md](design-job.md)). It is in `designs/` only once approved.
 - No role with a shell reads a `DESIGN.md` the owner has not approved: it is written under the influence of web pages. A changed text is approved again. After the approval it can still mislead such a role ([adr/0017](adr/0017-unapproved-designs-live-apart-and-web-and-shell-stay-split.md)).
-- A serial does not wait for a design yet: one cannot be named in a vision before it exists. Waiting is planned.
+- A serial whose idea has a design job when it starts is tied to that job, and its vision is written for that design only, also before the design exists.
+- Once you approve the vision, production waits until the design is approved and then starts by itself. No script or later step runs before that. Telegram tells you once that the wait started.
+- If the job ends without a design, you are asked once, after the vision's approval: go on with an available design or drop the serial. The serial never moves to another design without your answer ([adr/0018](adr/0018-a-serial-waits-for-the-design-job-it-is-tied-to.md)).
 
 ## 8. Research and feedback
 

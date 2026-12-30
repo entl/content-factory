@@ -75,8 +75,12 @@ _Avoid_: Style, look, theme
 A description, with references, of a Design that does not exist yet. Its format is in [docs/ideas.md](docs/ideas.md#design-brief).
 
 **Design job**:
-The work from a Design brief to an approved Design, started by the owner. See [docs/design-job.md](docs/design-job.md).
+The work from a Design brief to an approved Design, started by the owner. A Serial started from its Idea meanwhile has a Design wait. See [docs/design-job.md](docs/design-job.md).
 _Avoid_: Design task, design run
+
+**Design wait**:
+The time from the approval of a Serial's Vision until the Design of its Design job is approved, or the job is rejected. The Serial has not started production and counts as paused. See [docs/design-job.md](docs/design-job.md#a-serial-that-waits).
+_Avoid_: Design block, hold
 
 **Serial assets**:
 The characters, places and props made for one Serial from its Design and reused across its Episodes.
