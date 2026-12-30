@@ -821,11 +821,19 @@ class _Analyses(_Table):
             {"id": analysis_id, "at": at},
         )
 
-    def fail(self, analysis_id: int, at: datetime, decision_id: int | None) -> None:
+    def fail(
+        self, analysis_id: int, at: datetime, reason: str, decision_id: int | None
+    ) -> None:
         self._run(
             "UPDATE trend_analyses SET status = 'failed', ended_at = %(at)s, "
-            "decision_id = %(decision_id)s WHERE id = %(id)s",
-            {"id": analysis_id, "at": at, "decision_id": decision_id},
+            "failure_reason = %(reason)s, decision_id = %(decision_id)s "
+            "WHERE id = %(id)s",
+            {
+                "id": analysis_id,
+                "at": at,
+                "reason": reason,
+                "decision_id": decision_id,
+            },
         )
 
     def discard_scheduled(self) -> None:
@@ -839,6 +847,14 @@ class _Analyses(_Table):
         return self._one(
             _Until, "SELECT max(ended_at) AS until FROM trend_analyses", {}
         ).until
+
+    def latest_ended(self) -> Analysis | None:
+        return self._first(
+            Analysis,
+            "SELECT * FROM trend_analyses WHERE ended_at IS NOT NULL "
+            "ORDER BY ended_at DESC, id DESC LIMIT 1",
+            {},
+        )
 
     def last_read(self) -> dict[str, datetime]:
         found = self._first(
@@ -962,6 +978,7 @@ class _Changes(_Table):
             "UNION ALL SELECT 'publications', id, xmin::text FROM publications "
             "UNION ALL SELECT 'draft_attempts', id, xmin::text FROM draft_attempts "
             "UNION ALL SELECT 'design_jobs', id, xmin::text FROM design_jobs "
+            "UNION ALL SELECT 'trend_analyses', id, xmin::text FROM trend_analyses "
             # So that an empty database has a value too.
             "UNION ALL SELECT '', 0, '') AS rows",
             {},
