@@ -10,6 +10,8 @@ from content_factory.analysis.proposals import (
 )
 
 _BRIEF_HEADING = "Design brief"
+_TRENDS_HEADING = "Trends"
+_TREND_LABEL = "Trend"
 _BRIEF_PARTS = ("Look", "Colours", "Lettering", "Motion")
 
 
@@ -22,7 +24,7 @@ def idea_document(proposal: IdeaProposal, trends: Sequence[str]) -> str:
             f"Inspiration: {proposal.inspiration}",
             f"Why now: {proposal.why_now}",
         ],
-        "Trends": [f"Trend: {name}" for name in trends],
+        _TRENDS_HEADING: [f"{_TREND_LABEL}: {name}" for name in trends],
     }
     if isinstance(proposal.design, DesignBrief):
         sections[_BRIEF_HEADING] = _brief(proposal.design)
@@ -44,11 +46,20 @@ def _brief(brief: DesignBrief) -> list[str]:
     ]
 
 
+def read_trends(text: str) -> list[str]:
+    """The names of the trends an idea's file lists."""
+    return [
+        value
+        for label, value in _entries(text, _TRENDS_HEADING)
+        if label == _TREND_LABEL
+    ]
+
+
 def read_brief(text: str) -> DesignBrief | None:
     """The brief of an idea's file, or None when it has no usable one."""
     parts: dict[str, list[str]] = {}
     references: list[dict[str, str]] = []
-    for label, value in _brief_entries(text):
+    for label, value in _entries(text, _BRIEF_HEADING):
         if label == "Reference":
             address, _, note = value.partition(" (")
             references.append({"address": address, "note": note.removesuffix(")")})
@@ -63,13 +74,13 @@ def read_brief(text: str) -> DesignBrief | None:
         return None
 
 
-def _brief_entries(text: str) -> list[tuple[str, str]]:
-    """The `- Label: value` lines of the brief's section."""
+def _entries(text: str, heading: str) -> list[tuple[str, str]]:
+    """The `- Label: value` lines of one section."""
     entries = []
     inside = False
     for line in text.splitlines():
         if line.startswith("## "):
-            inside = line.removeprefix("## ").strip() == _BRIEF_HEADING
+            inside = line.removeprefix("## ").strip() == heading
         elif inside and line.startswith("- "):
             label, separator, value = line.removeprefix("- ").partition(": ")
             if separator:

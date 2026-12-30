@@ -14,6 +14,8 @@ from test_api_reads_and_writes import IDEA, Api, seeded
 
 from content_factory.api.app import build_app
 from content_factory.api.web_build import WebBuild
+from content_factory.collection.status import CollectionStatus
+from content_factory.collection.store import DiskCollectionStore
 from content_factory.errors import StorageError
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -47,6 +49,12 @@ def web(api: Api, secret: str | None = SECRET, **changes: Any) -> TestClient:
         web=WebBuild(changes.pop("web_dir", data_dir / "no-web-build")),
         monthly_credits=changes.pop("monthly_credits", None),
         scheduled_analysis=True,
+        collection=changes.pop(
+            "collection",
+            CollectionStatus(
+                [], DiskCollectionStore(data_dir), api.factory.clock, None
+            ),
+        ),
     )
     return TestClient(built.app, base_url=BASE)
 

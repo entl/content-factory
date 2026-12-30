@@ -397,7 +397,8 @@ def test_starting_over_the_api(database: Secret, tmp_path: Path) -> None:
 
         done = client.post(url)
         assert (done.status_code, done.json()["status"]) == (200, "approved")
-        assert client.get("/api/design-jobs").json() == []
+        (approved,) = client.get("/api/design-jobs").json()
+        assert approved["status"] == "approved"
     with designs.factory.open_store() as store:
         assert len(store.design_jobs.list_all()) == 1
 

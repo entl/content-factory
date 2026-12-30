@@ -1,23 +1,28 @@
 """What the reads return."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
 
+from content_factory.collection.status import SourceStatus
 from content_factory.storage.records import (
+    AnalysisOrigin,
+    AnalysisStatus,
     Decision,
     DesignStatus,
     DesignStep,
     DraftAttemptState,
     EpisodeStatus,
     IdeaOrigin,
+    IdeaStatus,
     Publication,
     SerialStatus,
     Step,
     StepRun,
     StepStatus,
 )
+from content_factory.trends.model import Stage
 
 
 class WorkerState(StrEnum):
@@ -142,6 +147,7 @@ class EpisodeDetail(EpisodeEntry):
 
 @dataclass(frozen=True)
 class DesignJobView:
+    id: int
     name: str
     idea_slug: str
     status: DesignStatus
@@ -152,6 +158,18 @@ class DesignJobView:
     decision_id: int | None
 
 
+TrendState = Literal["active", "archived", "not_found"]
+
+
+@dataclass(frozen=True)
+class IdeaTrendView:
+    """A trend an idea was made from."""
+
+    id: str  # of the trend's place on the Memory page
+    name: str
+    state: TrendState
+
+
 @dataclass(frozen=True)
 class InboxIdea(Progress):
     slug: str
@@ -160,3 +178,76 @@ class InboxIdea(Progress):
     created_at: datetime
     design_brief: bool  # whether its text has a usable one
     design_job: DesignJobView | None  # the newest one
+    trends: list[IdeaTrendView]  # none for an owner's idea
+
+
+@dataclass(frozen=True)
+class EvidenceView:
+    seen: date
+    address: str
+    text: str
+
+
+@dataclass(frozen=True)
+class TrendIdeaView:
+    """A researcher's idea that was made from a trend."""
+
+    slug: str
+    status: IdeaStatus
+    serial_slug: str | None  # None: it was not started
+
+
+@dataclass(frozen=True)
+class TrendView:
+    id: str
+    name: str
+    stage: Stage
+    last_seen: date
+    evidence: list[EvidenceView]
+    ideas: list[TrendIdeaView]
+
+
+@dataclass(frozen=True)
+class UnreadableTrendView:
+    name: str  # of the file or folder
+    archived: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class TrendsView:
+    active: list[TrendView]
+    archived: list[TrendView]
+    unreadable: list[UnreadableTrendView]
+
+
+@dataclass(frozen=True)
+class UnfinishedAnalysisView:
+    status: AnalysisStatus
+    origin: AnalysisOrigin
+    requested_at: datetime
+    waits_until: datetime | None  # when the plan wait that holds it ends
+
+
+@dataclass(frozen=True)
+class EndedAnalysisView:
+    status: AnalysisStatus
+    ended_at: datetime
+    failure_reason: str | None  # None also for a failure from before it was saved
+    decision_id: int | None
+    decision_open: bool
+
+
+@dataclass(frozen=True)
+class AnalysisState:
+    unfinished: UnfinishedAnalysisView | None
+    last: EndedAnalysisView | None
+    scheduled: bool
+    next_due: datetime | None  # None: the schedule is off
+    worker: WorkerState
+
+
+@dataclass(frozen=True)
+class ResearchStatus:
+    analysis: AnalysisState
+    sources: list[SourceStatus]

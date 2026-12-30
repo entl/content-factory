@@ -46,6 +46,7 @@ from content_factory.storage.records import (
     NewSerial,
     NewStepRun,
 )
+from content_factory.trends.store import TrendStore
 
 IDEA = "A fox who\nkeeps a lighthouse"
 
@@ -64,6 +65,7 @@ class Api:
             inbox.read,
             RenderFiles(self.factory.data_dir).unfinished,
             DesignJobViews(store, self.factory.clock),
+            TrendStore(self.factory.data_dir).listing,
         )
         self.ideas = IdeaPosting(store, IdeaIntake(store, inbox))
         self.decisions = OwnerDecisions(store, self.factory.decisions)

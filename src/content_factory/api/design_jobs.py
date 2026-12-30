@@ -1,5 +1,6 @@
 """The reads of the design jobs."""
 
+from datetime import datetime
 from typing import Literal
 
 from content_factory.api.views import DesignJobView
@@ -22,9 +23,12 @@ class DesignJobViews:
     def newest_by_idea(self) -> dict[str, DesignJobView]:
         return {view.idea_slug: view for view in self._views(self._jobs())}
 
-    def unfinished(self) -> list[DesignJobView]:
-        """Oldest first."""
-        return self._views([job for job in self._jobs() if rules.is_open(job)])
+    def every(self) -> list[DesignJobView]:
+        """The unfinished ones, oldest first, then the ended ones, newest first."""
+        jobs = self._jobs()
+        unfinished = [job for job in jobs if rules.is_open(job)]
+        ended = [job for job in jobs if not rules.is_open(job)]
+        return self._views(unfinished + sorted(ended, key=_when_ended, reverse=True))
 
     def _jobs(self) -> list[DesignJob]:
         with self._open_store() as store:
@@ -43,6 +47,7 @@ class DesignJobViews:
                 waiting_for = "production" if plan_wait is None else "plan"
             views.append(
                 DesignJobView(
+                    id=job.id,
                     name=job.name,
                     idea_slug=job.idea_slug,
                     status=job.status,
@@ -54,3 +59,8 @@ class DesignJobViews:
                 )
             )
         return views
+
+
+def _when_ended(job: DesignJob) -> tuple[datetime, int]:
+    assert job.ended_at is not None
+    return job.ended_at, job.id

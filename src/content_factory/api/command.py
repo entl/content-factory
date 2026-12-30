@@ -5,7 +5,7 @@ import os
 import signal
 import sys
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -18,7 +18,7 @@ from content_factory.api.web_build import WebBuild
 from content_factory.backup.command import daily_backup, owner_notices
 from content_factory.backup.notice_adapters import LoggedNotices
 from content_factory.cleanup.command import daily_cleanup
-from content_factory.collection.command import daily_collection
+from content_factory.collection.command import daily_collection, no_collection
 from content_factory.decisions import DecisionService
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -118,6 +118,9 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
             if checked is None
             else partial(_state_of, worker)
         )
+        # Not with the API alone, which makes no request to anything outside.
+        collect = no_collection if checked is None else daily_collection
+        collection = collect(data_dir)
         api = build_app(
             open_store=open_database,
             data_dir=data_dir,
@@ -130,6 +133,7 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
             web=web,
             monthly_credits=monthly_credits,
             scheduled_analysis=analysis[TREND_ANALYSIS],
+            collection=collection.status,
         )
         if checked is not None:
             _say_what_is_spent(checked.limits)
@@ -138,9 +142,7 @@ def _serve(port: int, checked: CheckedSettings | None) -> None:
         # The upkeep of the data folder, which runs with the API alone too.
         backups = daily_backup(data_dir, address, notices)
         cleanup = daily_cleanup(data_dir, open_database)
-        # Not with the API alone, which makes no request to anything outside.
-        collection = nullcontext() if checked is None else daily_collection(data_dir)
-        with worker, bot, backups, cleanup, collection:
+        with worker, bot, backups, cleanup, collection.running:
             _announce(
                 port,
                 api_only=checked is None,

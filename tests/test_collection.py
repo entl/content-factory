@@ -17,8 +17,13 @@ from content_factory.collection import google_trends, hacker_news, rules, youtub
 from content_factory.collection.command import sources
 from content_factory.collection.fetch import ANSWER_LIMIT, HttpsHost
 from content_factory.collection.items import Item
-from content_factory.collection.ports import Source
+from content_factory.collection.ports import Source, SourceError
 from content_factory.collection.schedule import ScheduledCollection
+from content_factory.collection.status import (
+    CollectionStatus,
+    SourceState,
+    SourceStatus,
+)
 from content_factory.collection.store import DiskCollectionStore
 from content_factory.settings import Secret
 
@@ -423,3 +428,48 @@ def test_the_real_sources() -> None:
         ("youtube", False),
     ]
     assert sources()[-1].missing_setting() == "YOUTUBE_API_KEY"
+
+
+def test_where_each_source_stands(tmp_path: Path) -> None:
+    clock = Clock()
+    news = FakeSource("news", [item("1")])
+    video = FakeSource("video", setting="VIDEO_KEY")
+    store = DiskCollectionStore(tmp_path)
+    collection = scheduled(tmp_path, clock, news, video)
+
+    def status(failures: ScheduledCollection | None = collection) -> SourceStatus:
+        found = CollectionStatus([news, video], store, clock, failures)
+        return found.of_sources()[0]
+
+    off = CollectionStatus([news, video], store, clock, collection).of_sources()[1]
+    assert (off.state, off.missing_setting, off.next_due) == (
+        SourceState.OFF,
+        "VIDEO_KEY",
+        None,
+    )
+    assert (status().state, status().newest) == (SourceState.NOT_CHECKED, None)
+
+    news.failure = SourceError("made up")
+    collection.run()
+    failed = status()
+    assert (failed.state, failed.failure) == (SourceState.FAILING, "made up")
+    assert failed.next_due is not None
+    assert failed.next_due - clock.now <= timedelta(hours=1)
+
+    news.failure = None
+    clock.advance(hours=1)
+    collection.run()
+    ok = status()
+    assert (ok.state, ok.failure) == (SourceState.OK, None)
+    assert ok.newest is not None
+    assert ok.next_due == ok.newest + timedelta(hours=24)
+
+    clock.advance(hours=24)
+    # A new process knows of no attempt.
+    assert status(scheduled(tmp_path, clock, news)).state == SourceState.NOT_CHECKED
+    idle = status(None)
+    assert (idle.state, idle.newest, idle.next_due) == (
+        SourceState.NOT_RUNNING,
+        ok.newest,
+        None,
+    )

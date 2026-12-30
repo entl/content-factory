@@ -1,6 +1,7 @@
 """When `serve` collects: each source at its start, then daily."""
 
 import logging
+import threading
 from collections.abc import Callable, Sequence
 from datetime import datetime
 
@@ -9,6 +10,7 @@ from content_factory.collection import rules
 from content_factory.collection.items import Collection, PreviousCollection
 from content_factory.collection.ports import (
     CollectionStore,
+    Failure,
     Source,
     SourceError,
     UnusableCollection,
@@ -29,8 +31,14 @@ class ScheduledCollection:
         self._store = store
         self._clock = clock
         self._checkpoint = checkpoint
-        self._failed_at: dict[str, datetime] = {}
+        # The API's threads read these while the collection's thread writes.
+        self._failures: dict[str, Failure] = {}
+        self._failures_lock = threading.Lock()
         self._said_missing: set[str] = set()
+
+    def failure(self, source: str) -> Failure | None:
+        with self._failures_lock:
+            return self._failures.get(source)
 
     def run(self) -> None:
         self._delete_expired()
@@ -59,7 +67,9 @@ class ScheduledCollection:
         now = self._clock()
         try:
             newest = self._store.newest_time(source.name, now)
-            if not rules.is_due(now, newest, self._failed_at.get(source.name)):
+            failure = self.failure(source.name)
+            failed_at = None if failure is None else failure.at
+            if not rules.is_due(now, newest, failed_at):
                 return
             self._collect(source, now)
         except Stopped:
@@ -71,7 +81,8 @@ class ScheduledCollection:
         except Exception as error:  # noqa: BLE001
             self._failed(source.name, now, type(error).__name__)
         else:
-            self._failed_at.pop(source.name, None)
+            with self._failures_lock:
+                self._failures.pop(source.name, None)
 
     def _collect(self, source: Source, now: datetime) -> None:
         previous = self._previous(source.name, now)
@@ -90,5 +101,6 @@ class ScheduledCollection:
             return None
 
     def _failed(self, name: str, now: datetime, reason: str) -> None:
-        self._failed_at[name] = now
+        with self._failures_lock:
+            self._failures[name] = Failure(now, reason)
         _log.warning("the collection from %s failed: %s", name, reason)

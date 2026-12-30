@@ -15,6 +15,8 @@ from content_factory.api.ideas import IdeaPosting
 from content_factory.api.material_library import MaterialLibrary, MaterialListing
 from content_factory.api.media import MediaFile, MediaLibrary
 from content_factory.api.publications import OwnerPublications
+from content_factory.api.research import ResearchReader
+from content_factory.api.trends import TrendViews
 from content_factory.api.usage import UsageReader
 from content_factory.api.usage_views import Usage
 from content_factory.api.views import (
@@ -22,7 +24,9 @@ from content_factory.api.views import (
     DesignJobView,
     EpisodeDetail,
     InboxIdea,
+    ResearchStatus,
     SerialDetail,
+    TrendsView,
 )
 from content_factory.design_jobs.asking import DesignRequests
 from content_factory.publish_confirmation import Draft
@@ -44,6 +48,8 @@ class Endpoints:
     analyses: AnalysisRequests
     designs: DesignRequests
     design_jobs: DesignJobViews
+    trends: TrendViews
+    research: ResearchReader
 
 
 class NewIdeaBody(BaseModel):
@@ -111,7 +117,15 @@ def _reads(api: APIRouter, endpoints: Endpoints) -> None:
 
     @api.get("/design-jobs")
     def design_jobs() -> list[DesignJobView]:
-        return endpoints.design_jobs.unfinished()
+        return endpoints.design_jobs.every()
+
+    @api.get("/trends")
+    def trends() -> TrendsView:
+        return endpoints.trends.trends()
+
+    @api.get("/research")
+    def research() -> ResearchStatus:
+        return endpoints.research.status()
 
     @api.get("/usage")
     def usage() -> Usage:
