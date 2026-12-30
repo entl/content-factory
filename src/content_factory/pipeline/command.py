@@ -15,6 +15,7 @@ from content_factory import freesound
 from content_factory.agent_run import run_role
 from content_factory.analysis.command import trend_analysis
 from content_factory.decisions import DecisionService
+from content_factory.design_jobs.command import design_line
 from content_factory.pipeline.animator import RoleAnimator
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.director import RoleDirector
@@ -50,6 +51,7 @@ from content_factory.production.video_checker import ReportingVideoChecker
 from content_factory.settings import (
     DATA_DIR,
     DATABASE_URL,
+    DESIGN_MAX_ROUNDS,
     ELEVENLABS_API_KEY,
     ELEVENLABS_MONTHLY_CREDITS,
     MAX_UNPUBLISHED_DRAFTS,
@@ -83,6 +85,7 @@ def build_pipeline(*, clock: Clock, sleep: Callable[[float], None]) -> Pipeline:
         POSTIZ_API_KEY,
         PUBLISH_HOUR,
         MAX_UNPUBLISHED_DRAFTS,
+        DESIGN_MAX_ROUNDS,
     )
     data_dir = settings[DATA_DIR]
     open_database = partial(open_store, settings[DATABASE_URL])
@@ -124,6 +127,9 @@ def build_pipeline(*, clock: Clock, sleep: Callable[[float], None]) -> Pipeline:
         inbox=IdeaFiles(data_dir),
         clock=clock,
         between_steps=trend_analysis(data_dir, open_database, clock, PLAN_WAIT),
+        last_in_line=design_line(
+            data_dir, open_database, clock, PLAN_WAIT, settings[DESIGN_MAX_ROUNDS]
+        ),
         calendar=PublishingCalendar(
             PublishingRules(settings[PUBLISH_HOUR], settings[MAX_UNPUBLISHED_DRAFTS]),
             LocalTime(),

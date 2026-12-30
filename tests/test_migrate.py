@@ -24,6 +24,7 @@ TABLES = {
     "telegram_messages",
     "draft_attempts",
     "trend_analyses",
+    "design_jobs",
 }
 # Created by the pipeline's checkpoint saver, not by a numbered file.
 SAVER_TABLES = {
@@ -72,14 +73,15 @@ def test_migrate_creates_the_tables_and_then_changes_nothing(
         assert store.serials.list_all() == [added]
 
 
+@pytest.mark.parametrize("applied_before", [2, 7], ids=["at 0002", "at 0008"])
 def test_an_older_database_gets_what_the_pipeline_needs(
-    empty_database: Secret,
+    empty_database: Secret, applied_before: int
 ) -> None:
-    older = migrator.read_migrations(migrator.MIGRATIONS)[:2]
+    older = migrator.read_migrations(migrator.MIGRATIONS)[:applied_before]
     with psycopg.connect(empty_database.get_secret_value()) as connection:
         migrator.apply(connection, older)
 
-    assert migrate(empty_database) == ALL[2:]
+    assert migrate(empty_database) == ALL[applied_before:]
     assert tables(empty_database) == TABLES | SAVER_TABLES | {"schema_migrations"}
     applied = versions(empty_database)
     assert migrate(empty_database) == []

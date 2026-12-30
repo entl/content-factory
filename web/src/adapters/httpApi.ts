@@ -4,6 +4,7 @@ import type {
   AnswerResult,
   Board,
   Decision,
+  DesignJob,
   Draft,
   IdeaStatus,
   InboxIdea,
@@ -14,6 +15,7 @@ import type {
   AddResult,
   AnswerOutcome,
   ConfirmOutcome,
+  DesignOutcome,
   FactoryApi,
   WriteFailure,
 } from "../factory/ports";
@@ -39,6 +41,17 @@ export class HttpApi implements FactoryApi {
 
   usage(): Promise<Usage> {
     return this.#read<Usage>("/api/usage");
+  }
+
+  designJobs(): Promise<DesignJob[]> {
+    return this.#read<DesignJob[]>("/api/design-jobs");
+  }
+
+  async createDesign(slug: string, secret: string): Promise<DesignOutcome> {
+    const path = `/api/inbox/${encodeURIComponent(slug)}/design`;
+    const response = await this.#post(path, null, secret);
+    if ("kind" in response) return response;
+    return response.ok ? { kind: "started" } : failureOf(response);
   }
 
   decisions(): Promise<Decision[]> {

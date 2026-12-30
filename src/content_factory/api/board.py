@@ -4,6 +4,8 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from content_factory.analysis.idea_document import read_brief
+from content_factory.api.design_jobs import DesignJobViews
 from content_factory.api.inputs import is_episode_number, is_slug
 from content_factory.api.progress import progress_of
 from content_factory.api.views import (
@@ -78,11 +80,13 @@ class BoardReader:
         worker: Callable[[], WorkerState],
         read_idea: ReadIdea,
         read_render: ReadRender,
+        design_jobs: DesignJobViews,
     ) -> None:
         self._open_store = open_store
         self._worker = worker
         self._read_idea = read_idea
         self._read_render = read_render
+        self._design_jobs = design_jobs
 
     def board(self) -> Board:
         """As many queries for many serials as for one."""
@@ -148,19 +152,23 @@ class BoardReader:
             ideas = [idea for idea in store.ideas.list_all() if idea.status == "inbox"]
             runs = store.step_runs.list_all()
             decisions = store.decisions.list_open()
+        design_jobs = self._design_jobs.newest_by_idea()
         found = []
         for idea in ideas:
             own = [run for run in runs if run.idea_id == idea.id]
             # An idea has no serial yet, so its decision names it by its step run.
             ids = {run.id for run in own}
             asked = [each for each in decisions if each.step_run_id in ids]
+            text = self._read_idea(idea.path)
             found.append(
                 InboxIdea(
                     **vars(progress_of(own, asked, worker)),
                     slug=idea.slug,
                     origin=idea.origin,
-                    text=self._read_idea(idea.path),
+                    text=text,
                     created_at=idea.created_at,
+                    design_brief=text is not None and read_brief(text) is not None,
+                    design_job=design_jobs.get(idea.slug),
                 )
             )
         return found

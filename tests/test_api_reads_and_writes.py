@@ -15,6 +15,7 @@ from content_factory.analysis.idea_store import StoredIdeas
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import Fingerprint
 from content_factory.api.decisions import OwnerDecisions
+from content_factory.api.design_jobs import DesignJobViews
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
 from content_factory.api.renders import RenderFiles
@@ -62,6 +63,7 @@ class Api:
             lambda: self.worker,
             inbox.read,
             RenderFiles(self.factory.data_dir).unfinished,
+            DesignJobViews(store, self.factory.clock),
         )
         self.ideas = IdeaPosting(store, IdeaIntake(store, inbox))
         self.decisions = OwnerDecisions(store, self.factory.decisions)

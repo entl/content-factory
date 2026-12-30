@@ -33,5 +33,10 @@ SAFETY_CHECKER = Role("safety-checker", "sonnet", _HOUR / 6, reads_web=True)
 
 RESEARCHER = Role("researcher", "sonnet", _HOUR / 2, reads_web=True)
 
+# The design job's: the web roles have no shell, and the builder has no web.
+DESIGN_SPECIFIER = Role("design-specifier", "opus", _HOUR / 2, reads_web=True)
+KIT_BUILDER = Role("kit-builder", "opus", 2 * _HOUR, reads_web=False)
+DESIGN_COMPARER = Role("design-comparer", "sonnet", _HOUR / 2, reads_web=True)
+
 # The roles that make an episode.
 ROLES = (DIRECTOR, SCRIPT_WRITER, SOUND_PRODUCER, ANIMATOR, POST_PRODUCER)

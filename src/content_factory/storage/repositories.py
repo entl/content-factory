@@ -13,6 +13,7 @@ from content_factory.storage.records import (
     AnswerResult,
     BotChat,
     Decision,
+    DesignJob,
     DraftAttempt,
     DraftAttemptState,
     Episode,
@@ -21,6 +22,7 @@ from content_factory.storage.records import (
     IdeaStatus,
     NewAgentRun,
     NewDecision,
+    NewDesignJob,
     NewDraftAttempt,
     NewEpisode,
     NewIdea,
@@ -300,6 +302,28 @@ class AnalysisRepository(Protocol):
     def mark_answered(self, analysis_id: int, at: datetime) -> None: ...
 
 
+class DesignJobRepository(Protocol):
+    def request(self, job: NewDesignJob) -> DesignJob | None:
+        """None, and nothing saved, when the idea has one that is not rejected."""
+        ...
+
+    def latest(self, idea_slug: str) -> DesignJob | None:
+        """The idea's newest job: the only one that may not be rejected."""
+        ...
+
+    def list_all(self) -> list[DesignJob]:
+        """Oldest first."""
+        ...
+
+    def save(self, job: DesignJob) -> None:
+        """Keep the job's new state."""
+        ...
+
+    def latest_wait(self) -> datetime | None:
+        """The latest end of any wait, also a past one."""
+        ...
+
+
 class Store(Protocol):
     @property
     def serials(self) -> SerialRepository: ...
@@ -333,6 +357,9 @@ class Store(Protocol):
 
     @property
     def analyses(self) -> AnalysisRepository: ...
+
+    @property
+    def design_jobs(self) -> DesignJobRepository: ...
 
     @property
     def changes(self) -> ChangeRepository: ...

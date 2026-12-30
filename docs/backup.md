@@ -56,7 +56,7 @@ next backup.
 
 ## What is in it
 
-- `memory/`, `designs/`, `serials/`, `policy/`, `voices.json` and
+- `memory/`, `designs/`, `design-jobs/`, `serials/`, `policy/`, `voices.json` and
   `voice/usage.jsonl` (up to its last complete line)
 - every table of the database, read at one moment before the files
 
@@ -70,7 +70,7 @@ next backup.
 - the saved voice responses in `voice/`, the sound library `sfx/` and
   `agent-runs.jsonl`
 - the collected trend data in `collected/` ([collection.md](collection.md))
-- installed or generated folders inside a design or serial: `node_modules`,
+- installed or generated folders inside a design, design job or serial: `node_modules`,
   `.git`, `out`, `dist`, `build`, `.cache` and `__pycache__`
 - lock files, temporary files, and anything reached through a link or junction.
   If one of the folders or files under "What is in it" is itself a link, the

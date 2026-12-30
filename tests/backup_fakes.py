@@ -104,6 +104,11 @@ INSERT INTO draft_attempts (channel_id, episode_id, started_at, state)
 INSERT INTO trend_analyses (channel_id, origin, status, instructions,
         requested_at, ended_at, read_until, decision_id)
     VALUES ('c', 'owner', 'failed', 'i', now(), now(), '{"s": "t"}', 1);
+INSERT INTO design_jobs (channel_id, idea_slug, name, brief, step, status, round,
+        set_round, fix_rounds, instructions, feedback, specification,
+        approved_specification, comparison, requested_at)
+    VALUES ('c', 'fox', 'fox', '{"a": "\n"}', 'kit', 'ready', 1, 1, 0, E'a\tb', '',
+        '', '', '', now());
 INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint)
     VALUES ('t', '1', '{"v": 1}');
 INSERT INTO checkpoint_blobs (thread_id, channel, version, type, blob)

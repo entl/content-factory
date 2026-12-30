@@ -4,12 +4,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useServices } from "../live/services";
 import { ReplaceSecretButton, SecretField } from "../owner/SecretControls";
-import { SECRET_NEEDED, useSecretEntry } from "../owner/useSecretEntry";
+import { SECRET_NEEDED, type SecretEntry } from "../owner/useSecretEntry";
 import { resultMessage } from "./resultMessage";
 
-export function IdeaForm({ onAdded }: { onAdded: () => void }) {
+interface Props {
+  secret: SecretEntry;
+  onAdded: () => void;
+}
+
+export function IdeaForm({ secret: secretEntry, onAdded }: Props) {
   const { api } = useServices();
-  const secretEntry = useSecretEntry();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [report, setReport] = useState<string | null>(null);

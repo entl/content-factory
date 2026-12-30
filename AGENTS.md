@@ -67,6 +67,12 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   form in the result), `idea_rules.py`, `closeness.py` and `idea_document.py`
   are pure, `idea_keeper.py` asks for, checks and saves them, and `idea_store.py`
   touches the database and the files.
+- `src/content_factory/design_jobs/`: the design job, described in
+  [docs/design-job.md](docs/design-job.md). `rules.py`, `questions.py` and
+  `results.py` are pure; `service.py` runs one step after all other work,
+  `asking.py` takes the owner's request and `ports.py` is what they need from
+  outside. `team.py` is the three roles, `workshop.py` the folders and the move
+  into `designs/`, `studio.py` the demo and its stills; `command.py` wires it.
 - `src/content_factory/trends/`: the trends in shared memory, described in
   [docs/trends.md](docs/trends.md). `model.py`, `identity.py`, `document.py`
   (the file format), `merge.py` and `batch.py` are pure; `store.py` touches disk;
@@ -76,10 +82,11 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   [docs/publishing.md](docs/publishing.md). `publisher.py` decides, `client.py`
   is what it needs from Postiz and `http_client.py` the only code that talks to
   it.
-- `src/content_factory/roles/`: the instructions of the seven roles:
+- `src/content_factory/roles/`: the instructions of the ten roles:
   `director.md`, `script-writer.md`, `sound-producer.md`, `animator.md`,
-  `post-producer.md`, and the two web roles `safety-checker.md` and
-  `researcher.md`.
+  `post-producer.md`, `kit-builder.md`, and the four web roles
+  `safety-checker.md`, `researcher.md`, `design-specifier.md` and
+  `design-comparer.md`.
 - `environment.py`, `files.py` and `locking.py`: the filtered environment,
   atomic writes and the file lock.
 - `src/content_factory/video_check.py`: the checks behind `check-video`, and the

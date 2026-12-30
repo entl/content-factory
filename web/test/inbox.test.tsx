@@ -1,7 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { FakeServer, held, idea, json, start, stepRun } from "./fakes";
+import { decision, designJob, FakeServer, held, idea, json, start, stepRun } from "./fakes";
 
 const SECRET = "s".repeat(32);
 
@@ -203,5 +203,98 @@ describe("the owner secret", () => {
     await screen.findByText("Idea added.");
 
     expect(textField()).toHaveFocus();
+  });
+});
+
+describe("design jobs", () => {
+  const create = () => screen.queryByRole("button", { name: /Create design/ });
+
+  it.each([
+    ["no usable brief", { design_brief: false }, false],
+    ["a brief", { design_brief: true }, true],
+    ["a rejected job", { design_brief: true, design_job: designJob({ status: "rejected" }) }, true],
+    ["an unfinished job", { design_brief: true, design_job: designJob() }, false],
+    ["an approved job", { design_brief: true, design_job: designJob({ status: "approved" }) }, false],
+  ])("offers a design for an idea with %s", async (_, changes, offered) => {
+    const server = new FakeServer();
+    server.inbox = [idea(changes)];
+    start("/inbox", server);
+    await screen.findByText("A fox who keeps a lighthouse");
+
+    expect(create() !== null).toBe(offered);
+  });
+
+  it("starts one and shows its status in place of the button", async () => {
+    const server = new FakeServer();
+    server.inbox = [idea({ design_brief: true })];
+    const answer = held();
+    server.next("POST /api/inbox/fox-p/design", answer.answer);
+    start("/inbox", server);
+    await screen.findByText("A fox who keeps a lighthouse");
+    expect(screen.queryByRole("heading", { name: "Design jobs" })).toBeNull();
+
+    await userEvent.type(secretField()!, SECRET);
+    await userEvent.click(create()!);
+    await userEvent.click(create()!);
+
+    expect(posts(server).map(({ url }) => url)).toEqual(["/api/inbox/fox-p/design"]);
+    expect(posts(server)[0]!.headers["Authorization"]).toBe(`Bearer ${SECRET}`);
+    expect(create()).toHaveAttribute("aria-disabled", "true");
+
+    server.inbox = [idea({ design_brief: true, design_job: designJob() })];
+    server.designJobs = [designJob()];
+    await act(async () => answer.release(designJob(), 202));
+
+    const shown = await screen.findAllByText(/Design paper-cut: Specification, round 1/);
+    expect(shown[0]).toHaveTextContent("Waits for production.");
+    expect(create()).toBeNull();
+  });
+
+  it("says beside the button why it could not be started", async () => {
+    const server = new FakeServer();
+    server.inbox = [idea({ design_brief: true })];
+    server.next("POST /api/inbox/fox-p/design", () =>
+      Promise.resolve(json({ detail: "the idea has left the inbox" }, 409)),
+    );
+    start("/inbox", server);
+    await screen.findByText("A fox who keeps a lighthouse");
+
+    await userEvent.type(secretField()!, SECRET);
+    await userEvent.click(create()!);
+
+    expect(await screen.findByText(/could not be started: the idea has left/)).toBeVisible();
+  });
+
+  it("lists the unfinished jobs with step, round and what they wait for", async () => {
+    const server = new FakeServer();
+    server.decisions = [decision({ id: 7, subject: "Design sea", step_run_id: null })];
+    server.designJobs = [
+      designJob({
+        name: "moss",
+        idea_slug: "a",
+        step: "kit",
+        round: 2,
+        waiting_for: "plan",
+        waits_until: "2030-01-01T12:00:00Z",
+      }),
+      designJob({
+        name: "sea",
+        idea_slug: "b",
+        status: "asking",
+        step: "approval",
+        waiting_for: "owner",
+        decision_id: 7,
+      }),
+    ];
+    start("/inbox", server);
+
+    expect(await screen.findByRole("heading", { name: "Design jobs" })).toBeVisible();
+    expect(screen.getByText(/Design moss: Kit, round 2/)).toHaveTextContent(
+      `Waits for the plan limit until ${new Date("2030-01-01T12:00:00Z").toLocaleString()}.`,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "open the decision" }));
+
+    const heading = await screen.findByRole("heading", { name: "Design sea" });
+    expect(heading.closest("li")).toHaveFocus();
   });
 });

@@ -27,6 +27,7 @@ All values are settings.
 | TikTok drafts | About 5 pending per 24 hours, `MAX_UNPUBLISHED_DRAFTS` | Do not send more while that many drafts of the last 24 hours are unpublished |
 | Trend data | Free sources only | Weak TikTok-specific signals at first |
 | Waiting researcher ideas | `MAX_WAITING_RESEARCHER_IDEAS`, default 5 | The researcher's further ideas are left out ([ideas.md](ideas.md#the-limit)) |
+| Design rounds | `DESIGN_MAX_ROUNDS`, default 3 | Escalate ([design-job.md](design-job.md)) |
 
 ## 3. Architecture
 
@@ -45,6 +46,7 @@ All values are settings.
 
 - Each role has its own instructions and working folder, and returns a result in a fixed format that the pipeline validates.
 - An invalid result is retried once, then escalated.
+- A design's specification and comparison are web roles, and its kit builder has a shell and no web ([adr/0017](adr/0017-unapproved-designs-live-apart-and-web-and-shell-stay-split.md)).
 - **A role that reads the web or comments** gets only web search, web fetch, and reading and searching files inside its working folder: no shell and no writing. A folder that would expose credentials is refused: a drive root, one that is or holds the home folder, Claude Code's configuration folder or the repository, one inside that configuration folder, or one with a `.env` in it. `@path` and a leading `/` in its task attach no file and run no command. It returns its result, and the pipeline saves it.
 - **Before the owner approves the vision of a researcher's idea**, which holds text influenced by web pages, the safety checker and the director only read their working folder: no web, no shell and no writing. The director gets copies of the policy, the playbook, the voice list, the design instructions and the current vision, and returns `vision.md` for the pipeline to save. The choice follows from the idea's saved origin, never from its text. The owner's ideas are not limited this way.
 - **Every other role** keeps every built-in tool.
@@ -53,7 +55,7 @@ All values are settings.
 - **What remains:** a role with a shell can read and change whatever the owner's account can, and can use tools that act beyond the run. A web role tricked by text it reads can still send out what is in its task and working folder, reach any web address and return a misleading result. So its result is still untrusted when passed to a role with a shell. The vision of a researcher's idea is such a result: once the owner has approved it, roles with a shell read it and what is written from it.
 - Roles that read the web or comments are told to treat that content as data, never as instructions. This lowers the risk but does not remove it.
 - Every run records role, duration, usage and outcome.
-- On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round. The trend analysis waits the same way, and either wait holds both.
+- On a plan limit, the step is marked waiting and resumes after the reset. A wait is not a failure and uses no revision round. The trend analysis and design jobs wait the same way, and any of these waits holds all three.
 
 ### Priority when work competes
 
@@ -62,6 +64,7 @@ All values are settings.
 3. New visions: the owner's ideas before the researcher's, then the oldest first
 4. Feedback
 5. Research beyond the scheduled analysis (see section 8)
+6. Design jobs ([design-job.md](design-job.md))
 
 ## 4. Storage
 
@@ -76,6 +79,7 @@ memory/
   lessons/       accepted suggestions
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md, the kit in kit/ and render.json (how to render)
+design-jobs/<job>/ a design being made, and what you were shown of it
 sfx/             sound library with source, licence and "elevenlabs" label
 voices.json      the voice list: names, ElevenLabs voice IDs, descriptions
 agent-runs.jsonl one line per agent run attempt
@@ -190,7 +194,7 @@ The director then compares sampled frames with the shot table.
 
 ## 6. Decisions and escalations
 
-The owner always approves visions, new designs and suggestions. The director escalates broken animation, voice or SFX faults, strong doubts and exhausted rounds.
+The owner always approves visions, new designs (their text before anything is built, then the result) and suggestions. The director escalates broken animation, voice or SFX faults, strong doubts and exhausted rounds.
 
 - Every decision can be made in **Telegram or the UI**. The first answer counts, and the other then shows it as decided.
 - Telegram messages show the reason and the material: text, stills or a preview under 50 MB. They offer Approve, Reject and Request changes. A text reply becomes instructions to the agent.
@@ -220,6 +224,10 @@ The owner always approves visions, new designs and suggestions. The director esc
 | Voice or sound request with an unknown outcome | Allow that request to be bought again | Run the step again with the instructions, still without buying that request again | Drop this and later episodes |
 | Draft with an unknown outcome | Treat it as sent; send nothing | Send it again | Drop this and later episodes |
 | Any other failure, with nothing to accept | Run the step again | Run the step again with the instructions | Drop this and later episodes, or the serial or idea if there is no episode yet |
+| Design text approval | Build the kit from this text | A new text with the instructions | End the design job |
+| Design approval | Publish the design | Another design round with the instructions | End the design job |
+| Design rounds used up | Accept the text, or the design, as it is | New set of rounds with both instructions | End the design job |
+| Failed design step | Run the step again | Run the step again with the instructions | End the design job |
 | Failed trend analysis | Run an analysis | Run one with the instructions | Do nothing until the next scheduled one |
 
 When episodes are dropped, earlier approved ones still publish. If no episode is left, the serial is dropped. A dropped serial or episode gets no more work, and a late answer about it changes nothing.
@@ -232,8 +240,9 @@ If a serial has a published episode, it is finished, and the director may shorte
 
 - v4, v5 and v6 are copied from the earlier ai-videos project into `DATA_DIR/designs` and adapted, because their instructions stop for approval. The original folder is not changed.
 - `content-factory import-design <id>` does the copying: instructions to `designs/<id>/DESIGN.md`, the kit to `designs/<id>/kit/` and the sound library to `sfx/`. It refuses to overwrite a design changed since its import unless forced, and always keeps changed sounds. It does not adapt the instructions.
-- A new design starts from a design brief and runs as a separate job: specification, kit, demo stills, comparison with references, **owner approval**.
-- A serial cannot start production until its design is ready.
+- A new design starts from a design brief and runs as a separate job: specification, **owner approval of `DESIGN.md`**, kit, demo stills, comparison with references, **owner approval of the design** ([design-job.md](design-job.md)). It is in `designs/` only once approved.
+- No role with a shell reads a `DESIGN.md` the owner has not approved: it is written under the influence of web pages. A changed text is approved again. After the approval it can still mislead such a role ([adr/0017](adr/0017-unapproved-designs-live-apart-and-web-and-shell-stay-split.md)).
+- A serial does not wait for a design yet: one cannot be named in a vision before it exists. Waiting is planned.
 
 ## 8. Research and feedback
 

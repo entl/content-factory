@@ -4,6 +4,7 @@ import type {
   AnswerChannel,
   Decision,
   DecisionKind,
+  DesignStep,
   EpisodeStatus,
   SerialStatus,
   Step,
@@ -55,6 +56,16 @@ export const WORKER_NOTICES: Record<WorkerState, string | null> = {
   not_connected: "serve runs with --api-only here, so no steps run.",
 };
 
+export const DESIGN_STEP_LABELS: Record<DesignStep, string> = {
+  specification: "Specification",
+  review: "Text approval",
+  kit: "Kit",
+  demo: "Demo stills",
+  comparison: "Comparison",
+  approval: "Approval",
+  publishing: "Publishing the design",
+};
+
 export function stepRunLabel(run: StepRun): string {
   return `${STEP_LABELS[run.step]}, round ${run.round}: ${STEP_STATUS_LABELS[run.status]}`;
 }
@@ -76,7 +87,18 @@ export const CHANNEL_LABELS: Record<AnswerChannel, string> = {
 };
 
 /** What Reject drops; the decision's ids say it, as the pipeline reads them. */
-export function rejectConsequence({ episode_id, serial_id }: Decision): string {
+export function rejectConsequence({
+  episode_id,
+  serial_id,
+  step_run_id,
+  subject,
+}: Decision): string {
+  // No step of an idea asked: the trend analysis or a design job did.
+  if (step_run_id === null) {
+    return subject === "Trend analysis"
+      ? "Reject does nothing until the next scheduled analysis."
+      : "Reject ends the design job.";
+  }
   if (episode_id !== null) return "Reject drops this episode and the later ones not yet sent.";
   if (serial_id !== null) return "Reject drops the whole serial.";
   return "Reject drops the idea.";

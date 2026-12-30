@@ -10,6 +10,7 @@ from content_factory.analysis.asking import REQUESTED, AnalysisRequests
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, server_sent_events
 from content_factory.api.decisions import OwnerDecisions
+from content_factory.api.design_jobs import DesignJobViews
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.material_library import MaterialLibrary, MaterialListing
 from content_factory.api.media import MediaFile, MediaLibrary
@@ -18,10 +19,12 @@ from content_factory.api.usage import UsageReader
 from content_factory.api.usage_views import Usage
 from content_factory.api.views import (
     Board,
+    DesignJobView,
     EpisodeDetail,
     InboxIdea,
     SerialDetail,
 )
+from content_factory.design_jobs.asking import DesignRequests
 from content_factory.publish_confirmation import Draft
 from content_factory.storage.records import AnswerResult, Decision, IdeaStatus
 
@@ -39,6 +42,8 @@ class Endpoints:
     publications: OwnerPublications
     changes: ChangeFeed
     analyses: AnalysisRequests
+    designs: DesignRequests
+    design_jobs: DesignJobViews
 
 
 class NewIdeaBody(BaseModel):
@@ -104,6 +109,10 @@ def _reads(api: APIRouter, endpoints: Endpoints) -> None:
     def inbox() -> list[InboxIdea]:
         return endpoints.board.inbox()
 
+    @api.get("/design-jobs")
+    def design_jobs() -> list[DesignJobView]:
+        return endpoints.design_jobs.unfinished()
+
     @api.get("/usage")
     def usage() -> Usage:
         return endpoints.usage.this_month()
@@ -118,6 +127,13 @@ def _writes(api: APIRouter, endpoints: Endpoints) -> None:
         if not submitted.added:
             response.status_code = 200
         return PostedIdea(submitted.idea.slug, submitted.idea.status)
+
+    @api.post("/inbox/{slug}/design", status_code=202)
+    def create_design(slug: str, response: Response) -> DesignJobView:
+        job, made = endpoints.designs.start(slug)
+        if not made:
+            response.status_code = 200
+        return endpoints.design_jobs.of(job)
 
     @api.post("/trends/analysis", status_code=202)
     def analyse_trends() -> RequestedAnalysis:

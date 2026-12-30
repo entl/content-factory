@@ -28,6 +28,7 @@ from content_factory.settings import (
     BACKUP_DIR,
     DATA_DIR,
     DATABASE_URL,
+    DESIGN_MAX_ROUNDS,
     ELEVENLABS_API_KEY,
     ELEVENLABS_MONTHLY_CREDITS,
     MAX_UNPUBLISHED_DRAFTS,
@@ -72,6 +73,7 @@ _NEEDED: tuple[Variable[Any], ...] = (
     TREND_ANALYSIS,
     TREND_ANALYSIS_MAX_TURNS,
     MAX_WAITING_RESEARCHER_IDEAS,
+    DESIGN_MAX_ROUNDS,
 )
 
 

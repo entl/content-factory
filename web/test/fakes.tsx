@@ -8,6 +8,7 @@ import { App } from "../src/App";
 import type {
   Board,
   Decision,
+  DesignJob,
   Draft,
   Episode,
   InboxIdea,
@@ -46,6 +47,7 @@ export class FakeServer {
   usage: Usage = usage();
   /** Open and answered; the list has the open ones. */
   decisions: Decision[] = [];
+  designJobs: DesignJob[] = [];
   drafts: Draft[] = [];
   readonly materials = new Map<number, MaterialListing>();
   text = "content";
@@ -79,6 +81,7 @@ export class FakeServer {
     if (url === "/api/board") return json(this.board);
     if (url === "/api/inbox") return json(this.inbox);
     if (url === "/api/usage") return json(this.usage);
+    if (url === "/api/design-jobs") return json(this.designJobs);
     if (url === "/api/publications/unconfirmed") return json(this.drafts);
     if (url === "/api/decisions") return json(this.decisions.filter((each) => !each.answer));
     const [, id, rest] = /^\/api\/decisions\/(\d+)(\/.*)?$/.exec(url) ?? [];
@@ -88,8 +91,18 @@ export class FakeServer {
     return found ? json(found) : json({ detail: "not found" }, 404);
   }
 
+  #startDesign(slug: string): Response {
+    const job = designJob({ idea_slug: slug });
+    this.designJobs = [job];
+    this.inbox = this.inbox.map((each) =>
+      each.slug === slug ? { ...each, design_job: job } : each,
+    );
+    return json(job, 202);
+  }
+
   #write(url: string, init: RequestInit | undefined): Response {
     if (url === "/api/inbox") return json({ slug: "a-p", status: "inbox" }, 201);
+    if (url.endsWith("/design")) return this.#startDesign(url.split("/")[3]!);
     const confirmed = /^\/api\/publications\/(\d+)\/confirm$/.exec(url);
     if (confirmed) {
       this.drafts = this.drafts.filter((each) => each.publication_id !== Number(confirmed[1]));
@@ -185,6 +198,20 @@ export const idea = (changes: Partial<InboxIdea> = {}): InboxIdea => ({
   current_step: null,
   activity: [],
   waiting: null,
+  design_brief: false,
+  design_job: null,
+  ...changes,
+});
+
+export const designJob = (changes: Partial<DesignJob> = {}): DesignJob => ({
+  name: "paper-cut",
+  idea_slug: "fox-p",
+  status: "ready",
+  step: "specification",
+  round: 1,
+  waiting_for: "production",
+  waits_until: null,
+  decision_id: null,
   ...changes,
 });
 
@@ -228,6 +255,7 @@ export const decision = (changes: Partial<Decision> = {}): Decision => ({
   subject: "fox-p: vision",
   reason: "The vision of 3 episodes is ready.",
   material: "serials/fox-p/vision.md",
+  step_run_id: 1,
   serial_id: 1,
   episode_id: null,
   created_at: "2030-01-01T10:00:00Z",

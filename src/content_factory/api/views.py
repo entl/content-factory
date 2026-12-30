@@ -7,6 +7,8 @@ from typing import Literal
 
 from content_factory.storage.records import (
     Decision,
+    DesignStatus,
+    DesignStep,
     DraftAttemptState,
     EpisodeStatus,
     IdeaOrigin,
@@ -139,8 +141,22 @@ class EpisodeDetail(EpisodeEntry):
 
 
 @dataclass(frozen=True)
+class DesignJobView:
+    name: str
+    idea_slug: str
+    status: DesignStatus
+    step: DesignStep
+    round: int  # within the set that DESIGN_MAX_ROUNDS limits
+    waiting_for: Literal["production", "plan", "owner"] | None  # None: nothing
+    waits_until: datetime | None  # when the plan wait ends
+    decision_id: int | None
+
+
+@dataclass(frozen=True)
 class InboxIdea(Progress):
     slug: str
     origin: IdeaOrigin
     text: str | None  # None: the idea's file is missing
     created_at: datetime
+    design_brief: bool  # whether its text has a usable one
+    design_job: DesignJobView | None  # the newest one

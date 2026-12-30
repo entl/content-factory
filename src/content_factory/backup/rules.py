@@ -7,10 +7,10 @@ from pathlib import PurePath
 
 from content_factory.files import SKIPPED_FOLDERS, is_temporary
 
-TOP_FOLDERS = ("memory", "designs", "serials", "policy")
+TOP_FOLDERS = ("memory", "designs", "design-jobs", "serials", "policy")
 TOP_FILES = (("voices.json",), ("voice", "usage.jsonl"))
 # The parts of DATA_DIR in which installed or generated folders are left out.
-_PRODUCING = ("designs", "serials")
+_PRODUCING = ("designs", "design-jobs", "serials")
 _VIDEO = (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".mpg", ".mpeg", ".wmv")
 _AUDIO = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".aif")
 _MEDIA = (*_VIDEO, *_AUDIO, ".aiff", ".wma")

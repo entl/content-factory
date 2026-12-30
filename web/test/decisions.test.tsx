@@ -14,10 +14,14 @@ const button = (label: string, subject = "fox-p: vision") =>
 const posts = (server: FakeServer) => server.sent.filter(({ method }) => method === "POST");
 
 /** The Decisions page, with the secret already known to the tab. */
-async function open(server: FakeServer, secret: string | null = SECRET) {
+async function open(
+  server: FakeServer,
+  secret: string | null = SECRET,
+  subject = "fox-p: vision",
+) {
   if (secret !== null) sessionStorage.setItem("content-factory.owner-secret", secret);
   const app = start("/decisions", server);
-  await screen.findByRole("heading", { level: 3, name: "fox-p: vision" });
+  await screen.findByRole("heading", { level: 3, name: subject });
   return app;
 }
 
@@ -66,6 +70,11 @@ describe("the decisions page", () => {
       expect(player).toHaveAttribute("preload", "metadata");
       expect(player).not.toHaveAttribute("autoplay");
     }
+  });
+
+  it("keeps the lines of a reason apart", async () => {
+    await open(serverWith(decision({ reason: "Approve: go on.\nReject: end." })));
+    expect(screen.getByText(/Approve: go on/)).toHaveClass("whitespace-pre-line");
   });
 
   it("says when nothing is open", async () => {
@@ -143,9 +152,15 @@ describe("the decisions page", () => {
     [{ serial_id: 1, episode_id: 2 }, /drops this episode and the later ones/],
     [{ serial_id: 1, episode_id: null }, /drops the whole serial/],
     [{ serial_id: null, episode_id: null }, /drops the idea/],
+    [
+      { serial_id: null, step_run_id: null, subject: "Trend analysis" },
+      /next scheduled analysis/,
+    ],
+    [{ serial_id: null, step_run_id: null, subject: "Design moss: text" }, /ends the design job/],
   ])("says what Reject drops for %j", async (ids, text) => {
-    await open(serverWith(decision(ids)));
-    expect(button("Reject")).toHaveAccessibleDescription(text);
+    const asked = decision(ids);
+    await open(serverWith(asked), SECRET, asked.subject);
+    expect(button("Reject", asked.subject)).toHaveAccessibleDescription(text);
   });
 
   it("answers once while sending, and says why sending failed", async () => {
