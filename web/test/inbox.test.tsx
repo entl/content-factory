@@ -292,7 +292,7 @@ describe("design jobs", () => {
     expect(screen.getByText(/Design moss: Kit, round 2/)).toHaveTextContent(
       `Waits for the plan limit until ${new Date("2030-01-01T12:00:00Z").toLocaleString()}.`,
     );
-    await userEvent.click(screen.getByRole("link", { name: "decide" }));
+    await userEvent.click(screen.getByRole("link", { name: "open the decision" }));
 
     const heading = await screen.findByRole("heading", { name: "Design sea" });
     expect(heading.closest("li")).toHaveFocus();

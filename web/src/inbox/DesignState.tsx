@@ -34,7 +34,7 @@ function Waiting({ job }: { job: DesignJob }) {
     case "owner":
       return (
         <>
-          Waits for you: <Link to={`/decisions#decision-${job.decision_id}`}>decide</Link>.
+          Waits for you: <Link to={`/decisions#decision-${job.decision_id}`}>open the decision</Link>.
         </>
       );
     case null:
