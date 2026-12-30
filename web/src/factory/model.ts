@@ -73,6 +73,7 @@ export interface Decision {
   subject: string;
   reason: string;
   material: string | null;
+  step_run_id: number | null;
   serial_id: number | null;
   episode_id: number | null;
   created_at: string;
@@ -108,9 +109,31 @@ export interface Draft {
 
 export type IdeaOrigin = "owner" | "researcher";
 
+export type DesignStatus = "ready" | "running" | "waiting" | "asking" | "approved" | "rejected";
+export type DesignStep =
+  | "specification"
+  | "kit"
+  | "demo"
+  | "comparison"
+  | "approval"
+  | "publishing";
+
+export interface DesignJob {
+  name: string;
+  idea_slug: string;
+  status: DesignStatus;
+  step: DesignStep;
+  round: number;
+  waiting_for: "production" | "plan" | "owner" | null; // null: nothing
+  waits_until: string | null;
+  decision_id: number | null;
+}
+
 export interface InboxIdea extends Progress {
   slug: string;
   origin: IdeaOrigin;
   text: string | null;
   created_at: string;
+  design_brief: boolean;
+  design_job: DesignJob | null;
 }

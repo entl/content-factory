@@ -4,6 +4,7 @@ import type {
   AnswerResult,
   Board,
   Decision,
+  DesignJob,
   Draft,
   IdeaStatus,
   InboxIdea,
@@ -30,10 +31,16 @@ export type AddResult =
 export type AnswerOutcome = { kind: "answered"; result: AnswerResult } | WriteFailure;
 export type ConfirmOutcome = { kind: "confirmed" } | WriteFailure;
 
+export type DesignOutcome = { kind: "started" } | WriteFailure;
+
 export interface FactoryApi {
   board(): Promise<Board>;
   inbox(): Promise<InboxIdea[]>;
   usage(): Promise<Usage>;
+  /** The unfinished ones. */
+  designJobs(): Promise<DesignJob[]>;
+  /** Never rejects. */
+  createDesign(slug: string, secret: string): Promise<DesignOutcome>;
   /** Says what became of it; never rejects. */
   addIdea(text: string, secret: string): Promise<AddResult>;
   /** The open ones. */

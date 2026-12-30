@@ -1,5 +1,6 @@
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { Card } from "@/components/ui/card";
 import { CHANNEL_LABELS, KIND_LABELS, VERDICT_LABELS } from "../factory/labels";
 import type { AnswerResult, Decision } from "../factory/model";
@@ -26,8 +27,16 @@ export function DecisionCard({ decision, secret, onAnswered }: Props) {
     if (reply !== null) outcome.current?.focus();
   }, [reply]);
 
+  // A link to this decision, such as a design job's, brings it into view.
+  const anchor = `decision-${decision.id}`;
+  const linked = useLocation().hash === `#${anchor}`;
+  const item = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (linked) item.current?.focus();
+  }, [linked]);
+
   return (
-    <li>
+    <li id={anchor} ref={item} tabIndex={linked ? -1 : undefined}>
       <Card>
         <div className="flex flex-col gap-1">
           <h3>{shown.subject}</h3>
