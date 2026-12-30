@@ -279,6 +279,24 @@ class BetweenSteps(Protocol):
 
 
 @dataclass(frozen=True)
+class Progressed:
+    worked: bool  # a step ran, so there may be other work now
+    resume: datetime | None = None  # when waiting work can go on
+
+
+class LowPriorityWork(Protocol):
+    """Work that gives way to every step of an idea, such as a design job."""
+
+    def apply_answers(self) -> None:
+        """Act on the owner's answers, also while other work is being done."""
+        ...
+
+    def run_step(self) -> Progressed:
+        """Do one step; called only when there is no other work."""
+        ...
+
+
+@dataclass(frozen=True)
 class Roles:
     safety_checker: SafetyChecker
     director: Director

@@ -22,6 +22,7 @@ from content_factory.pipeline.ports import (
     Clock,
     Filming,
     IdeaInbox,
+    LowPriorityWork,
     Roles,
     Services,
 )
@@ -57,12 +58,14 @@ class Pipeline:
         clock: Clock,
         calendar: PublishingCalendar,
         between_steps: BetweenSteps,
+        last_in_line: LowPriorityWork,
         plan_wait: timedelta = PLAN_WAIT,
     ) -> None:
         """`plan_wait` is how long to wait when the plan names no reset time."""
         self._data_dir = data_dir
         self._open_store = open_store
         self._between_steps = between_steps
+        self._last_in_line = last_in_line
         self._open_saver = open_saver
         self._intake = IdeaIntake(open_store, inbox)
         self._clock = clock
@@ -113,6 +116,8 @@ class Pipeline:
                 clock=self._clock,
                 gate=self._gate,
                 between_steps=self._between_steps,
+                last_in_line=self._last_in_line,
+                take_in=self._intake.pick_up,
             ).run()
 
     @contextmanager

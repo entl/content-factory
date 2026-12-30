@@ -2,7 +2,15 @@
 
 from collections.abc import Sequence
 
-from content_factory.analysis.proposals import DesignBrief, IdeaProposal
+from content_factory.analysis.errors import RefusedResult
+from content_factory.analysis.proposals import (
+    DesignBrief,
+    IdeaProposal,
+    design_brief,
+)
+
+_BRIEF_HEADING = "Design brief"
+_BRIEF_PARTS = ("Look", "Colours", "Lettering", "Motion")
 
 
 def idea_document(proposal: IdeaProposal, trends: Sequence[str]) -> str:
@@ -17,7 +25,7 @@ def idea_document(proposal: IdeaProposal, trends: Sequence[str]) -> str:
         "Trends": [f"Trend: {name}" for name in trends],
     }
     if isinstance(proposal.design, DesignBrief):
-        sections["Design brief"] = _brief(proposal.design)
+        sections[_BRIEF_HEADING] = _brief(proposal.design)
     else:
         sections["Design"] = [f"Design: {proposal.design}"]
     return "\n".join(
@@ -34,3 +42,36 @@ def _brief(brief: DesignBrief) -> list[str]:
         f"Motion: {brief.motion}",
         *(f"Reference: {each.address} ({each.note})" for each in brief.references),
     ]
+
+
+def read_brief(text: str) -> DesignBrief | None:
+    """The brief of an idea's file, or None when it has no usable one."""
+    parts: dict[str, list[str]] = {}
+    references: list[dict[str, str]] = []
+    for label, value in _brief_entries(text):
+        if label == "Reference":
+            address, _, note = value.partition(" (")
+            references.append({"address": address, "note": note.removesuffix(")")})
+        else:
+            parts.setdefault(label, []).append(value)
+    if any(len(parts.get(label, ())) != 1 for label in _BRIEF_PARTS):
+        return None
+    entries = {label.lower(): parts[label][0] for label in _BRIEF_PARTS}
+    try:
+        return design_brief({**entries, "references": references})
+    except RefusedResult:
+        return None
+
+
+def _brief_entries(text: str) -> list[tuple[str, str]]:
+    """The `- Label: value` lines of the brief's section."""
+    entries = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.removeprefix("## ").strip() == _BRIEF_HEADING
+        elif inside and line.startswith("- "):
+            label, separator, value = line.removeprefix("- ").partition(": ")
+            if separator:
+                entries.append((label, value))
+    return entries

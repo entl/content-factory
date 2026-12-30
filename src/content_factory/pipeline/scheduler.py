@@ -1,6 +1,6 @@
 """Chooses the next node to run, one at a time, until nothing can proceed."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -9,7 +9,7 @@ from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import Work
 from content_factory.pipeline.graph import Threads
 from content_factory.pipeline.journal import Journal
-from content_factory.pipeline.ports import BetweenSteps, Clock
+from content_factory.pipeline.ports import BetweenSteps, Clock, LowPriorityWork
 from content_factory.pipeline.position import Node, Position
 from content_factory.pipeline.publishing_calendar import Slot
 from content_factory.pipeline.publishing_gate import PublishingGate
@@ -41,7 +41,10 @@ class Scheduler:
         clock: Clock,
         gate: PublishingGate,
         between_steps: BetweenSteps,
+        last_in_line: LowPriorityWork,
+        take_in: Callable[[], object],
     ) -> None:
+        """`take_in` picks up the ideas that arrived while a long step ran."""
         self._saved = saved
         self._open_store = open_store
         self._serials = serials
@@ -50,12 +53,15 @@ class Scheduler:
         self._clock = clock
         self._gate = gate
         self._between_steps = between_steps
+        self._last_in_line = last_in_line
+        self._take_in = take_in
 
     def run(self) -> datetime | None:
         """Return when waiting work can resume, or None. Never sleeps."""
         while True:
             # First, as it takes long: what is read below is then current.
             resume = self._between_steps.run_due()
+            self._last_in_line.apply_answers()
             threads = list(self._threads())
             due = next((each for each in threads if self._is_paperwork(each)), None)
             if due is not None:
@@ -83,6 +89,12 @@ class Scheduler:
                 ready[thread.idea.id] = (thread, candidate)
             chosen = choose([candidate for _, candidate in ready.values()])
             if chosen is None:
+                progressed = self._last_in_line.run_step()
+                if progressed.worked:
+                    self._take_in()
+                    continue
+                if progressed.resume is not None:
+                    waits.append(progressed.resume)
                 return min(waits, default=None)
             self._saved.advance(ready[chosen.idea_id][0].position)
 

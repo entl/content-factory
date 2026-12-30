@@ -266,3 +266,39 @@ class Analysis:
     read_until: Any  # by source, the time of the newest collection read
     decision_id: int | None
     answered_at: datetime | None
+
+
+DesignStep = Literal[
+    "specification", "kit", "demo", "comparison", "approval", "publishing"
+]
+DesignStatus = Literal["ready", "running", "waiting", "asking", "approved", "rejected"]
+DesignQuestion = Literal["approval", "rounds", "failure"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewDesignJob:
+    idea_slug: str
+    name: str  # of the design; its id once published
+    brief: Any  # the job's own copy of the idea's design brief, as JSON
+    requested_at: datetime
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class DesignJob(NewDesignJob):
+    """A design from its brief to the owner's approval."""
+
+    id: int
+    step: DesignStep  # the one that runs next, or that the question is about
+    status: DesignStatus
+    round: int  # counted over the whole job
+    set_round: int  # within the set that DESIGN_MAX_ROUNDS limits
+    fix_rounds: int
+    instructions: str  # the owner's, blank without any
+    feedback: str  # why the last kit was rejected, blank without
+    specification: str  # the text of DESIGN.md, blank before the first
+    comparison: str  # of the last demo with the references
+    question: DesignQuestion | None  # the open one
+    decision_id: int | None
+    waits_until: datetime | None
+    ended_at: datetime | None

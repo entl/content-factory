@@ -16,6 +16,7 @@ from content_factory.api.access import OwnerOnlyWrites, OwnOrigin
 from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, Fingerprint
 from content_factory.api.decisions import OwnerDecisions
+from content_factory.api.design_jobs import DesignJobViews
 from content_factory.api.file_stamps import FileStamps
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
@@ -31,6 +32,12 @@ from content_factory.api.usage_files import UsageFiles
 from content_factory.api.views import WorkerState
 from content_factory.api.web_build import WebBuild
 from content_factory.decisions import DecisionService
+from content_factory.design_jobs.asking import (
+    DesignRequests,
+    NotStartable,
+    UnknownIdea,
+)
+from content_factory.design_jobs.workshop import DiskWorkshop
 from content_factory.errors import StorageError
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
@@ -75,12 +82,15 @@ def build_app(
     stamps = FileStamps(usage_files.records_file, usage_files.ledger_file)
     changes = ChangeFeed(Fingerprint(open_store, worker_state, stamps))
     owner_decisions = OwnerDecisions(open_store, decisions)
+    design_jobs = DesignJobViews(open_store, clock)
+    idea_files = IdeaFiles(data_dir)
     endpoints = Endpoints(
         board=BoardReader(
             open_store,
             worker_state,
-            IdeaFiles(data_dir).read,
+            idea_files.read,
             RenderFiles(data_dir).unfinished,
+            design_jobs,
         ),
         decisions=owner_decisions,
         ideas=IdeaPosting(open_store, intake),
@@ -92,6 +102,10 @@ def build_app(
         ),
         changes=changes,
         analyses=AnalysisRequests(open_store, clock, scheduled_analysis),
+        designs=DesignRequests(
+            open_store, idea_files.read, DiskWorkshop(data_dir), clock
+        ),
+        design_jobs=design_jobs,
     )
     # The interactive docs load scripts from a CDN.
     app = FastAPI(
@@ -127,6 +141,14 @@ def _answer_errors(app: FastAPI) -> None:
 
     @app.exception_handler(AnalysisPending)
     def pending(request: Request, error: AnalysisPending) -> JSONResponse:
+        return fixed(409, str(error))
+
+    @app.exception_handler(UnknownIdea)
+    def unknown_idea(request: Request, error: UnknownIdea) -> JSONResponse:
+        return fixed(404, "not found")
+
+    @app.exception_handler(NotStartable)
+    def not_startable(request: Request, error: NotStartable) -> JSONResponse:
         return fixed(409, str(error))
 
     @app.exception_handler(StorageError)

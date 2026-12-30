@@ -29,6 +29,7 @@ from content_factory.storage.records import (
     AnswerResult,
     BotChat,
     Decision,
+    DesignJob,
     DraftAttempt,
     DraftAttemptState,
     Episode,
@@ -37,6 +38,7 @@ from content_factory.storage.records import (
     IdeaStatus,
     NewAgentRun,
     NewDecision,
+    NewDesignJob,
     NewDraftAttempt,
     NewEpisode,
     NewIdea,
@@ -893,6 +895,49 @@ class _Analyses(_Table):
         )
 
 
+class _DesignJobs(_Table):
+    def request(self, job: NewDesignJob) -> DesignJob | None:
+        return self._first(
+            DesignJob,
+            "INSERT INTO design_jobs (channel_id, idea_slug, name, brief, "
+            "requested_at, step, status, round, set_round, fix_rounds, "
+            "instructions, feedback, specification, comparison) "
+            "VALUES (%(channel_id)s, %(idea_slug)s, %(name)s, %(brief)s, "
+            "%(requested_at)s, 'specification', 'ready', 1, 1, 0, '', '', '', '') "
+            "ON CONFLICT (channel_id, idea_slug) WHERE status <> 'rejected' "
+            "DO NOTHING RETURNING *",
+            {**vars(job), "brief": Jsonb(job.brief)},
+        )
+
+    def latest(self, idea_slug: str) -> DesignJob | None:
+        return self._first(
+            DesignJob,
+            "SELECT * FROM design_jobs WHERE idea_slug = %(idea_slug)s "
+            "ORDER BY id DESC LIMIT 1",
+            {"idea_slug": idea_slug},
+        )
+
+    def list_all(self) -> list[DesignJob]:
+        return self._fetch(DesignJob, "SELECT * FROM design_jobs ORDER BY id", {})
+
+    def save(self, job: DesignJob) -> None:
+        self._run(
+            "UPDATE design_jobs SET name = %(name)s, step = %(step)s, "
+            "status = %(status)s, round = %(round)s, set_round = %(set_round)s, "
+            "fix_rounds = %(fix_rounds)s, instructions = %(instructions)s, "
+            "feedback = %(feedback)s, specification = %(specification)s, "
+            "comparison = %(comparison)s, question = %(question)s, "
+            "decision_id = %(decision_id)s, waits_until = %(waits_until)s, "
+            "ended_at = %(ended_at)s WHERE id = %(id)s",
+            vars(job),
+        )
+
+    def latest_wait(self) -> datetime | None:
+        return self._one(
+            _Until, "SELECT max(waits_until) AS until FROM design_jobs", {}
+        ).until
+
+
 @dataclass(frozen=True)
 class _Fingerprint:
     value: str
@@ -914,6 +959,7 @@ class _Changes(_Table):
             "UNION ALL SELECT 'usage', id, xmin::text FROM usage "
             "UNION ALL SELECT 'publications', id, xmin::text FROM publications "
             "UNION ALL SELECT 'draft_attempts', id, xmin::text FROM draft_attempts "
+            "UNION ALL SELECT 'design_jobs', id, xmin::text FROM design_jobs "
             # So that an empty database has a value too.
             "UNION ALL SELECT '', 0, '') AS rows",
             {},
@@ -933,6 +979,7 @@ class _PostgresStore:
         self.draft_attempts = _DraftAttempts(connection)
         self.telegram_messages = _TelegramMessages(connection)
         self.analyses = _Analyses(connection)
+        self.design_jobs = _DesignJobs(connection)
         self.changes = _Changes(connection)
 
 

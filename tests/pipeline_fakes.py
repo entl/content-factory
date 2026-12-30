@@ -30,6 +30,7 @@ from content_factory.pipeline.ports import (
     EpisodeBrief,
     Filming,
     IdeaBrief,
+    Progressed,
     Roles,
     SafetyResult,
     ScriptReview,
@@ -392,6 +393,14 @@ class NoAnalysis:
         return None
 
 
+class NoDesigns:
+    def apply_answers(self) -> None:
+        pass
+
+    def run_step(self) -> Progressed:
+        return Progressed(worked=False)
+
+
 class Factory:
     """A data folder, a database and the fakes; each call builds a new pipeline."""
 
@@ -447,6 +456,7 @@ class Factory:
             "clock": self.clock,
             "calendar": PublishingCalendar(PublishingRules(18, 5), LocalTime(UTC)),
             "between_steps": NoAnalysis(),
+            "last_in_line": NoDesigns(),
         }
         return Pipeline(**{**options, **changes})
 

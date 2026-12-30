@@ -53,8 +53,12 @@ class Journal:
     def plan_wait(self, now: datetime) -> datetime | None:
         """When the plan can be used again, or None when it can be now.
 
-        A limit hit by a step or by the trend analysis holds both.
+        A limit hit by a step, the trend analysis or a design job holds all three.
         """
         with self._open_store() as store:
-            waits = (store.step_runs.latest_wait(), store.analyses.latest_wait())
+            waits = (
+                store.step_runs.latest_wait(),
+                store.analyses.latest_wait(),
+                store.design_jobs.latest_wait(),
+            )
         return max((each for each in waits if each and each > now), default=None)

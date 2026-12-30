@@ -88,7 +88,7 @@ def _proposal(entry: Mapping[str, Any]) -> IdeaProposal:
     design = (
         _design_id(entry["design"])
         if "design" in entry
-        else _brief(entry["design_brief"])
+        else design_brief(entry["design_brief"])
     )
     return IdeaProposal(
         _line(entry["inspiration"], "an inspiration", _TEXT_LENGTH),
@@ -104,7 +104,8 @@ def _design_id(value: str) -> str:
     return value
 
 
-def _brief(brief: Mapping[str, Any]) -> DesignBrief:
+def design_brief(brief: Mapping[str, Any]) -> DesignBrief:
+    """The brief, within its limits. Raises `RefusedResult`."""
     if not 1 <= len(brief["references"]) <= MAX_REFERENCES:
         raise RefusedResult(f"a brief has not 1 to {MAX_REFERENCES} references")
     return DesignBrief(
