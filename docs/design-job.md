@@ -1,8 +1,8 @@
 # The design job
 
 A design job turns the design brief of an idea ([ideas.md](ideas.md#design-brief))
-into a design in `DATA_DIR/designs` that you have approved. A serial does not wait
-for it: an idea whose design is being made goes on through the pipeline as before.
+into a design in `DATA_DIR/designs` that you have approved. A serial that starts
+from the idea meanwhile [waits for it](#a-serial-that-waits).
 
 ## Start one
 
@@ -66,6 +66,31 @@ again is the kit step, with new fix rounds and the last reason. A failed demo
 step with instructions goes back to the kit builder, which is who can act on
 them. Changes asked at the text approval are added to the earlier ones, which no
 kit was built with yet; accepting the text keeps them all.
+
+## A serial that waits
+
+A serial that starts while its idea's job is unfinished or approved is tied to
+that job. A job rejected before then is ignored.
+
+- The director writes the vision for that design and is offered no other. While
+  the design is being made, it gets the design's name and the job's brief, and
+  `## Design` says that the design is still being made.
+- When you approve the vision and the design is approved too, production starts
+  at once. Otherwise the serial waits: it stays at its vision, and the board shows
+  `For the design <name> to be approved`. Telegram tells you once.
+- The job's own questions and plan waits do not end the wait. Another serial may
+  start and publish meanwhile ([spec.md](spec.md#6-decisions-and-escalations)).
+- Once the design is approved, production starts by itself, with the name it was
+  published under. The bible names that one, and the vision is not asked about
+  again.
+- If you reject the job, the serial asks you one question. **Approve** has the
+  vision written again with an available design, **Request changes** does the
+  same with your instructions, and **Reject** drops the serial. A job rejected
+  before you approved the vision is asked about after that approval.
+
+A design step still gives way to every other step, so a serial can wait long
+while another one is produced. To end a wait, reject the job at one of its
+questions.
 
 ## When it runs
 

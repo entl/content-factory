@@ -96,7 +96,7 @@ expect to need this. No real send has confirmed it.
 - Nothing is sent while `MAX_UNPUBLISHED_DRAFTS` drafts of the last 24 hours
   are unpublished. Confirm publication in Telegram to free a place.
 - Episodes go in order, and the older serial goes first unless it is paused with
-  nothing approved to send.
+  nothing approved to send. A serial that waits for its design is paused.
 
 ## When the outcome is unknown
 

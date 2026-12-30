@@ -53,6 +53,10 @@ Each draft that is not yet confirmed as published gets one message with a
 **Published** button. Tap it after you publish the draft on that platform. It is
 not repeated.
 
+When a serial starts to [wait for its design](design-job.md#a-serial-that-waits),
+you get one message without buttons that names both. It is not repeated, and not
+sent when the wait is over before the bot could send it.
+
 The bot reacts only to your account, in your private chat with it. Everyone else
 is ignored without a reply.
 

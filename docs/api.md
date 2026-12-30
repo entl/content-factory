@@ -143,8 +143,10 @@ The worker is `running`, `stopped` (it ended by itself; start `serve` again) or
   running worker, so a step that was cut off is not shown as active.
 - `waiting`: null, or what it waits for, by `kind`: `decision` (with
   `decision_id` and `subject`), `step` (with `waiting_reason` and
-  `waits_until`, as when the Claude plan is used up) or `paused` (a question
-  about an earlier episode is open).
+  `waits_until`, as when the Claude plan is used up), `design` (with `design`,
+  the name of the [design](design-job.md#a-serial-that-waits) a serial waits
+  for; nothing is asked of you) or `paused` (a question about an earlier episode
+  is open). An open decision comes first.
 
 An approved episode that the publishing calendar holds
 ([publishing.md](publishing.md)) is `approved` and waits for nothing here.
