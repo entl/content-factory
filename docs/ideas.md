@@ -54,8 +54,9 @@ section. A made-up example:
 has 1 to 5 references, each with an `http` or `https` address of up to 300
 characters and a note of up to 200 on what to take from it.
 
-No design is built from a brief. The director takes it as a preference when it
-chooses among the available designs, and is told not to open the addresses.
+A [design job](design-job.md) can build a design from a brief, when you start
+one. The director takes a brief as a preference when it chooses among the
+available designs, and is told not to open the addresses.
 
 ## Checks
 

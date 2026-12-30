@@ -120,11 +120,13 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/decisions/{id}/material` | The files of a decision's [material](#material) |
 | `GET /api/decisions/{id}/material/{path}` | One of them; byte ranges work |
 | `GET /api/publications/unconfirmed` | The sent drafts not yet confirmed as published |
-| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin`: `owner` or `researcher` |
+| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin` (`owner` or `researcher`), `design_brief` (whether it has a usable one) and `design_job` (the newest one, or null) |
+| `GET /api/design-jobs` | The unfinished [design jobs](design-job.md), oldest first: `name`, `idea_slug`, `status`, `step`, `round`, `waiting_for` (`production`, `plan`, `owner` or null), `waits_until` and `decision_id` |
 | `GET /api/usage` | This UTC month's [use](#usage) of Claude and ElevenLabs, and the disk space |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
 | `POST /api/inbox` | Adds an idea |
+| `POST /api/inbox/{slug}/design` | Starts a [design job](design-job.md): 202 with the job; 200 with the one that is unfinished or approved; 404 for an unknown idea; 409 when the idea has left the inbox or has no usable brief |
 | `POST /api/decisions/{id}/answer` | Answers a decision |
 | `POST /api/publications/{id}/confirm` | Confirms that a draft was published |
 | `POST /api/trends/analysis` | Requests a [trend analysis](trend-analysis.md): 202, or 409 while one is requested, running or waiting |
@@ -260,7 +262,8 @@ neither does the free disk space.
 
 `serve` gives the built app on the API's own address: the Board at `/` (every
 serial with its episodes), the Inbox at `/inbox` (the ideas not yet started, and
-a form to add one; the researcher's are marked), Decisions at `/decisions` and Usage at `/usage` (Claude runs
+a form to add one; the researcher's are marked; an idea with a design brief has a
+button that starts a design job, and unfinished jobs are listed), Decisions at `/decisions` and Usage at `/usage` (Claude runs
 and plan waits, ElevenLabs credits and disk space of this UTC month). All update
 themselves over the event stream, Usage also reads again every minute, and the
 navigation shows how many decisions are open.

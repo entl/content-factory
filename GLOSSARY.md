@@ -74,6 +74,10 @@ _Avoid_: Style, look, theme
 **Design brief**:
 A description, with references, of a Design that does not exist yet. Its format is in [docs/ideas.md](docs/ideas.md#design-brief).
 
+**Design job**:
+The work from a Design brief to an approved Design, started by the owner. See [docs/design-job.md](docs/design-job.md).
+_Avoid_: Design task, design run
+
 **Serial assets**:
 The characters, places and props made for one Serial from its Design and reused across its Episodes.
 _Avoid_: Design assets, episode design
