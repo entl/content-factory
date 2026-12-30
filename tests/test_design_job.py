@@ -504,6 +504,66 @@ def test_a_failed_step_runs_again_with_the_instructions(designs: Designs) -> Non
     assert request[-1].instructions == "shorter"
 
 
+def test_a_render_log_the_database_cannot_hold_reaches_the_builder(
+    designs: Designs, demo_video: Path
+) -> None:
+    log = RenderResult(False, "bro\x00ken \udcff layer")
+    film_with(designs, CopyRenderer(demo_video, log))
+    designs.start()
+
+    designs.work()
+
+    kits = [r for r in designs.fake.requests if isinstance(r, KitRequest)]
+    assert [r.feedback for r in kits] == ["", "broken ? layer"]
+    assert designs.question().kind == "approval"
+
+
+def test_a_failure_the_database_cannot_hold_is_asked_about(designs: Designs) -> None:
+    designs.factory.world.answers["specify"] = [StepFailed("no\x00 result")]
+    designs.start()
+
+    designs.work()
+
+    assert "no result" in designs.question().reason
+
+
+def test_only_the_stills_of_this_demo_are_shown(
+    designs: Designs, demo_video: Path
+) -> None:
+    film_with(designs, CopyRenderer(demo_video))
+    job = designs.start()
+    stills = designs.workshop.stills_folder(job.id)
+    stills.mkdir()
+    (stills / "extra.jpg").write_bytes(b"left behind")
+
+    designs.work()
+
+    material = designs.data_dir / str(designs.question().material)
+    assert len(list(material.glob("*.jpg"))) == 6
+
+
+def test_a_failed_deletion_after_the_move_is_tried_again(
+    designs: Designs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    designs.start()
+    designs.work()
+    clear = DiskWorkshop.clear
+
+    def locked(*args: Any) -> None:
+        raise PermissionError(13, "locked")
+
+    monkeypatch.setattr(DiskWorkshop, "clear", locked)
+    designs.answer()
+    assert designs.job().status != "asking"
+    assert designs.factory.open_decisions() == []
+    monkeypatch.setattr(DiskWorkshop, "clear", clear)
+
+    designs.work()
+
+    assert designs.job().status == "approved"
+    designs.assert_only_material_is_left()
+
+
 @pytest.mark.parametrize(
     "size, rate", [("540x960", 30), ("1080x1920", 25)], ids=["size", "frame rate"]
 )

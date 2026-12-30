@@ -43,6 +43,13 @@ class DiskWorkshop:
     def stills_folder(self, job_id: int) -> Path:
         return self.folder(job_id) / "stills"
 
+    def emptied_stills_folder(self, job_id: int) -> Path:
+        """Without what a role with a shell or an earlier render may have left."""
+        folder = self.stills_folder(job_id)
+        _delete(folder)
+        folder.mkdir()
+        return folder
+
     def stills(self, job_id: int) -> tuple[Path, ...]:
         return tuple(sorted(self.stills_folder(job_id).glob("*.jpg")))
 

@@ -22,6 +22,7 @@ from content_factory.design_jobs.ports import (
 )
 from content_factory.errors import StorageError, UnstorableValue
 from content_factory.pipeline.journal import Journal
+from content_factory.pipeline.outcome import storable
 from content_factory.pipeline.ports import Clock, Progressed
 from content_factory.production.ports import PlanReached, StepFailed
 from content_factory.storage.records import (
@@ -144,7 +145,7 @@ class DesignLine:
 
     def _escalate(self, job: DesignJob, reason: str) -> None:
         with self._open_store() as store:
-            _ask(store, job, "failure", questions.failure(job, reason))
+            _ask(store, job, "failure", questions.failure(job, storable(reason)))
 
     def _specify(self, job: DesignJob) -> None:
         request = SpecificationRequest(
@@ -171,13 +172,13 @@ class DesignLine:
         try:
             self._studio.film(job.id, self._workshop.checked_kit(job.id))
         except UnusableKit as error:
+            # It may hold the end of a render's log, which can hold anything.
+            reason = storable(str(error))
             if rules.has_fix_round(job):
-                self._save(rules.rejected_kit(job, str(error)))
+                self._save(rules.rejected_kit(job, reason))
             else:
                 # The question is about the kit step, which gets the reason again.
-                self._escalate(
-                    replace(job, step="kit", feedback=str(error)), str(error)
-                )
+                self._escalate(replace(job, step="kit", feedback=reason), reason)
         else:
             self._save(rules.filmed(job))
 
@@ -211,7 +212,13 @@ class DesignLine:
             # Before the move: a restart must know where to look for it.
             self._save(job)
             self._workshop.publish(job.id, job.name, job.specification)
-        self._workshop.clear(job.id)
+        try:
+            self._workshop.clear(job.id)
+        except OSError as error:
+            # The design is published, so there is nothing to ask: the next pass
+            # deletes the rest.
+            _log.warning("design job %d is cleared later: %s", job.id, error.strerror)
+            return
         self._save(rules.published(job, self._clock()))
 
     def _apply_answer(self, job: DesignJob) -> None:

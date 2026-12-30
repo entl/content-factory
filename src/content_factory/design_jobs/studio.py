@@ -52,9 +52,9 @@ class RenderedDemo:
             raise UnusableKit(str(error)) from None
         if not result.succeeded:
             raise UnusableKit(result.feedback)
-        self._keep_stills(paths.video, self._workshop.stills_folder(job_id))
+        self._keep_stills(job_id, paths.video)
 
-    def _keep_stills(self, video: Path, folder: Path) -> None:
+    def _keep_stills(self, job_id: int, video: Path) -> None:
         tools = ffmpeg.find_tools()
         try:
             probe = ffmpeg.probe(tools, "mov", video)
@@ -71,7 +71,7 @@ class RenderedDemo:
             ]
         except ffmpeg.MediaError as error:
             raise UnusableKit(f"the demo video cannot be read: {error}") from None
-        folder.mkdir(exist_ok=True)
+        folder = self._workshop.emptied_stills_folder(job_id)
         for number, still in enumerate(stills, start=1):
             (folder / f"still-{number}.jpg").write_bytes(still)
 
