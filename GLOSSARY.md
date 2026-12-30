@@ -11,7 +11,7 @@ A high-level inspiration for a serial, without specific details. It may referenc
 _Avoid_: Brief, pitch, concept
 
 **Inbox**:
-The queue of Ideas waiting for the Director.
+The queue of Ideas waiting for the Director, filled by the Owner and the Researcher.
 _Avoid_: Backlog
 
 **Vision**:
@@ -72,7 +72,7 @@ A reusable, story-independent visual language, made of a specification and the k
 _Avoid_: Style, look, theme
 
 **Design brief**:
-A description, with references, of a Design that does not exist yet.
+A description, with references, of a Design that does not exist yet. Its format is in [docs/ideas.md](docs/ideas.md#design-brief).
 
 **Serial assets**:
 The characters, places and props made for one Serial from its Design and reused across its Episodes.

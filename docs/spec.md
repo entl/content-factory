@@ -26,6 +26,7 @@ All values are settings.
 | Paid SFX | `SFX_MAX_CREDITS_PER_EPISODE` | Beyond that, escalate |
 | TikTok drafts | About 5 pending per 24 hours, `MAX_UNPUBLISHED_DRAFTS` | Do not send more while that many drafts of the last 24 hours are unpublished |
 | Trend data | Free sources only | Weak TikTok-specific signals at first |
+| Waiting researcher ideas | `MAX_WAITING_RESEARCHER_IDEAS`, default 5 | The researcher's further ideas are left out ([ideas.md](ideas.md#the-limit)) |
 
 ## 3. Architecture
 
@@ -57,7 +58,7 @@ All values are settings.
 
 1. Episode in progress
 2. Next episode of that serial
-3. New visions
+3. New visions: the owner's ideas before the researcher's, then the oldest first
 4. Feedback
 5. Research beyond the scheduled analysis (see section 8)
 
@@ -253,7 +254,7 @@ Research runs in the background, inside the backend:
 
 - After the PC was off, each overdue job runs once.
 - The scheduled analysis runs even when the plan is low, with a fixed size limit, so production cannot starve it.
-- The pipeline worker runs the analysis between two steps ([trend-analysis.md](trend-analysis.md), [adr/0015](adr/0015-analysis-runs-between-steps-and-applies-as-a-whole.md)). It updates the trends; writing ideas comes later.
+- The pipeline worker runs the analysis between two steps ([trend-analysis.md](trend-analysis.md), [adr/0015](adr/0015-analysis-runs-between-steps-and-applies-as-a-whole.md)). It updates the trends and saves ideas to the inbox ([ideas.md](ideas.md)).
 
 ### Feedback
 

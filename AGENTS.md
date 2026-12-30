@@ -61,7 +61,11 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   [docs/trend-analysis.md](docs/trend-analysis.md). `result.py`, `rules.py` and
   `escalation.py` are pure; `service.py` runs between two pipeline steps,
   `asking.py` takes the owner's request and `ports.py` is what they need from
-  outside. `researcher.py` is the role; `command.py` wires it.
+  outside. `researcher.py` is the role; `command.py` wires it. The researcher's
+  ideas are described in [docs/ideas.md](docs/ideas.md): `proposals.py` (their
+  form in the result), `idea_rules.py`, `closeness.py` and `idea_document.py`
+  are pure, `idea_keeper.py` asks for, checks and saves them, and `idea_store.py`
+  touches the database and the files.
 - `src/content_factory/trends/`: the trends in shared memory, described in
   [docs/trends.md](docs/trends.md). `model.py`, `identity.py`, `document.py`
   (the file format), `merge.py` and `batch.py` are pure; `store.py` touches disk;
