@@ -24,3 +24,11 @@ reads untrusted web pages and can reach any web address, so a page that tricks i
 could make it send out what it was given. Both are private. Code compares against
 the owner's ideas itself. The role gets design ids only, so it often writes a
 design brief, and the director picks the closest design.
+
+The idea itself goes the other way, from the web role to roles that hold private
+text. The safety checker has the content policy and can fetch, and a brief holds
+addresses the researcher chose, so it is told to open none of them and to put
+nothing of its task into a search or an address. The director, which has a shell,
+is told not to open a brief's addresses either, and reads the idea before the
+owner approves anything. Instructions and the data line lower this risk but do
+not remove it.

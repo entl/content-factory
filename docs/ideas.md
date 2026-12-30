@@ -54,8 +54,11 @@ section. A made-up example:
 has 1 to 5 references, each with an `http` or `https` address of up to 300
 characters and a note of up to 200 on what to take from it.
 
+The safety checker and the director are told not to open the addresses
+([adr/0016](adr/0016-ideas-are-saved-with-the-analysis-and-a-failing-one-is-left-out.md)).
+
 No design is built from a brief. The director takes it as a preference when it
-chooses among the available designs, and is told not to open the addresses.
+chooses among the available designs.
 
 ## Checks
 
