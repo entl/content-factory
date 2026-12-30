@@ -15,8 +15,16 @@ from content_factory.trends.model import Stage, Trend, TrendListing
 INTERVAL = timedelta(days=3)
 
 
+def next_due(
+    now: datetime, last_ended: datetime | None, plan_wait: datetime | None
+) -> datetime:
+    """When the next scheduled analysis is due; never before a plan wait ends."""
+    due = now if last_ended is None else last_ended + INTERVAL
+    return due if plan_wait is None else max(due, plan_wait)
+
+
 def is_due(now: datetime, last_ended: datetime | None) -> bool:
-    return last_ended is None or now - last_ended >= INTERVAL
+    return next_due(now, last_ended, None) <= now
 
 
 def writes_for(

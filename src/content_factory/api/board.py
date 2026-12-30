@@ -8,6 +8,7 @@ from content_factory.analysis.idea_document import read_brief
 from content_factory.api.design_jobs import DesignJobViews
 from content_factory.api.inputs import is_episode_number, is_slug
 from content_factory.api.progress import progress_of
+from content_factory.api.trend_links import IdeaTrends
 from content_factory.api.views import (
     Board,
     DraftAttemptView,
@@ -23,6 +24,7 @@ from content_factory.api.views import (
 from content_factory.serials import paused_among
 from content_factory.storage.records import Decision, Episode, Serial, StepRun
 from content_factory.storage.repositories import OpenStore
+from content_factory.trends.model import TrendListing
 
 # The text of an idea by its path in DATA_DIR, or None when it is missing.
 ReadIdea = Callable[[str], str | None]
@@ -81,12 +83,14 @@ class BoardReader:
         read_idea: ReadIdea,
         read_render: ReadRender,
         design_jobs: DesignJobViews,
+        trends: Callable[[], TrendListing],
     ) -> None:
         self._open_store = open_store
         self._worker = worker
         self._read_idea = read_idea
         self._read_render = read_render
         self._design_jobs = design_jobs
+        self._trends = trends
 
     def board(self) -> Board:
         """As many queries for many serials as for one."""
@@ -153,6 +157,7 @@ class BoardReader:
             runs = store.step_runs.list_all()
             decisions = store.decisions.list_open()
         design_jobs = self._design_jobs.newest_by_idea()
+        trends = IdeaTrends(self._trends())
         found = []
         for idea in ideas:
             own = [run for run in runs if run.idea_id == idea.id]
@@ -169,6 +174,7 @@ class BoardReader:
                     created_at=idea.created_at,
                     design_brief=text is not None and read_brief(text) is not None,
                     design_job=design_jobs.get(idea.slug),
+                    trends=trends.of(text) if idea.origin == "researcher" else [],
                 )
             )
         return found

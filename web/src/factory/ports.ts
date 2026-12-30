@@ -9,6 +9,8 @@ import type {
   IdeaStatus,
   InboxIdea,
   MaterialListing,
+  ResearchStatus,
+  Trends,
   Verdict,
 } from "./model";
 import type { Usage } from "./usage";
@@ -32,12 +34,17 @@ export type AnswerOutcome = { kind: "answered"; result: AnswerResult } | WriteFa
 export type ConfirmOutcome = { kind: "confirmed" } | WriteFailure;
 
 export type DesignOutcome = { kind: "started" } | WriteFailure;
+export type AnalysisOutcome = { kind: "requested" } | WriteFailure;
 
 export interface FactoryApi {
   board(): Promise<Board>;
   inbox(): Promise<InboxIdea[]>;
   usage(): Promise<Usage>;
-  /** The unfinished ones. */
+  trends(): Promise<Trends>;
+  research(): Promise<ResearchStatus>;
+  /** Never rejects. */
+  requestAnalysis(secret: string): Promise<AnalysisOutcome>;
+  /** The unfinished ones first. */
   designJobs(): Promise<DesignJob[]>;
   /** Never rejects. */
   createDesign(slug: string, secret: string): Promise<DesignOutcome>;

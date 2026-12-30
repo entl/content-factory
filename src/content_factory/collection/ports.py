@@ -1,6 +1,7 @@
 """What the collection needs from outside."""
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
@@ -15,6 +16,20 @@ class SourceError(Exception):
 
 class UnusableCollection(Exception):
     """A saved collection that cannot be read back."""
+
+
+@dataclass(frozen=True)
+class Failure:
+    """The last attempt to collect a source, which gave nothing."""
+
+    at: datetime
+    reason: str  # as it is logged
+
+
+class Failures(Protocol):
+    def failure(self, source: str) -> Failure | None:
+        """None when the last attempt did not fail, or none was made."""
+        ...
 
 
 class Source(Protocol):

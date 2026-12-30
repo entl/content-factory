@@ -107,9 +107,9 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `src/content_factory/collection/`: the daily collection of trend data in
   `serve`, described in [docs/collection.md](docs/collection.md). `rules.py` and
   `items.py` are pure; `schedule.py` runs them; `ports.py` is what they need from
-  outside. One module per source (`hacker_news.py`, `google_trends.py`,
-  `youtube.py`), `fetch.py` for their requests, `store.py` for the files;
-  `command.py` wires them.
+  outside. `status.py` says where each source stands. One module per source
+  (`hacker_news.py`, `google_trends.py`, `youtube.py`), `fetch.py` for their
+  requests, `store.py` for the files; `command.py` wires them.
 - `src/content_factory/background.py`: the thread on which `serve` runs the
   daily backup, cleanup and collection. `production/serial_lock.py` is the lock of a
   serial's folder.
@@ -130,8 +130,9 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `src/content_factory/api/`: the local API and the `serve` command, described in
   [docs/api.md](docs/api.md). `app.py`, `routes.py`, `middleware.py`, `site.py`
   (the built web UI beside the API) and `server.py` are the web layer; the rest
-  knows nothing of the web framework. `file_rules.py` says which files may be
-  shown, for `media.py` (an episode's) and `material_library.py` (a decision's).
+  knows nothing of the web framework. `trends.py` and `research.py` are the reads
+  of the Memory page and `trend_links.py` ties ideas to trends. `file_rules.py`
+  says which files may be shown, for `media.py` (an episode's) and `material_library.py` (a decision's).
   `publications.py` lists and confirms drafts. `web_build.py` finds the UI's files.
   `command.py` wires the command and names its child processes
   (`WORKER_COMMAND`, `BOT_COMMAND`), which `child_process.py` runs. Tests replace
@@ -143,7 +144,8 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   `adapters/` (HTTP and the tab's storage), `live/` (the event stream and
   reading again), `ui/` (shared parts of this app), `components/ui/` (shadcn/ui
   components), `lib/utils.ts` (their class helper), `owner/` (asking for the
-  owner secret), `board/`, `inbox/`, `decisions/`, `usage/`, `routes.tsx` (the
+  owner secret), `board/`, `inbox/`, `decisions/`, `memory/`, `usage/`,
+  `routes.tsx` (the
   one list of pages) and `styles/theme.css` (the theme: colours of both schemes,
   radius and focus ring). `@/` means `web/src/`. `dev/` is the dev server's
   request check and proxy, `test/` the tests of the app. The build goes to

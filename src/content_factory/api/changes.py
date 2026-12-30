@@ -21,23 +21,24 @@ class Signal(Enum):
 
 class Fingerprint:
     """Differs after every change of what is stored, of the worker's state or of
-    the watched files.
+    what else is watched.
     """
 
     def __init__(
         self,
         open_store: OpenStore,
         worker: Callable[[], WorkerState],
-        files: Callable[[], str],
+        *watched: Callable[[], str],
     ) -> None:
         self._open_store = open_store
         self._worker = worker
-        self._files = files
+        self._watched = watched
 
     def __call__(self) -> str:
         with self._open_store() as store:
             stored = store.changes.fingerprint()
-        return f"{stored} {self._worker()} {self._files()}"
+        watched = " ".join(read() for read in self._watched)
+        return f"{stored} {self._worker()} {watched}"
 
 
 class ChangeFeed:

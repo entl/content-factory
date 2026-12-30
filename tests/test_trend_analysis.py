@@ -18,6 +18,7 @@ from test_data_dir_location import link_folder
 
 from content_factory import cli
 from content_factory.agent_run import run_role
+from content_factory.analysis import rules
 from content_factory.analysis.asking import AnalysisPending, AnalysisRequests
 from content_factory.analysis.command import idea_keeper
 from content_factory.analysis.ports import Brief, Research, Researcher, ResultCheck
@@ -399,6 +400,23 @@ def test_the_oldest_collections_are_left_out(
     analyses.request()
     analyses.run(researcher)
     assert fake.runs()[-1]["tree"] == []  # what was left out is not read later
+
+
+@pytest.mark.parametrize(
+    ("ended_days_ago", "wait_hours", "due_in"),
+    [
+        (1, None, timedelta(days=2)),
+        (None, None, timedelta(0)),
+        (None, 5, timedelta(hours=5)),
+        (1, 1, timedelta(days=2)),
+    ],
+)
+def test_when_the_next_analysis_is_due(
+    ended_days_ago: int | None, wait_hours: int | None, due_in: timedelta
+) -> None:
+    ended = None if ended_days_ago is None else START - timedelta(ended_days_ago)
+    wait = None if wait_hours is None else START + timedelta(hours=wait_hours)
+    assert rules.next_due(START, ended, wait) == START + due_in
 
 
 def test_the_schedule_counts_from_the_last_end(analyses: Analyses) -> None:

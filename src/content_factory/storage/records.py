@@ -266,6 +266,7 @@ class Analysis:
     read_until: Any  # by source, the time of the newest collection read
     decision_id: int | None
     answered_at: datetime | None
+    failure_reason: str | None
 
 
 DesignStep = Literal[

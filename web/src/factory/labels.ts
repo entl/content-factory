@@ -10,6 +10,7 @@ import type {
   Step,
   StepRun,
   StepStatus,
+  TrendStage,
   Verdict,
   WorkerState,
 } from "./model";
@@ -54,6 +55,12 @@ export const WORKER_NOTICES: Record<WorkerState, string | null> = {
   running: null,
   stopped: "The pipeline worker has stopped. Start serve again to run steps.",
   not_connected: "serve runs with --api-only here, so no steps run.",
+};
+
+export const TREND_STAGE_LABELS: Record<TrendStage, string> = {
+  rising: "Rising",
+  peak: "Peak",
+  fading: "Fading",
 };
 
 export const DESIGN_STEP_LABELS: Record<DesignStep, string> = {

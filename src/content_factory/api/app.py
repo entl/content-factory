@@ -25,12 +25,15 @@ from content_factory.api.media import MediaLibrary
 from content_factory.api.middleware import AccessControl, NoSniff
 from content_factory.api.publications import OwnerPublications
 from content_factory.api.renders import RenderFiles
+from content_factory.api.research import ResearchReader
 from content_factory.api.routes import Endpoints, api_router
 from content_factory.api.site import WebSite
+from content_factory.api.trends import TrendViews
 from content_factory.api.usage import UsageReader
 from content_factory.api.usage_files import UsageFiles
 from content_factory.api.views import WorkerState
 from content_factory.api.web_build import WebBuild
+from content_factory.collection.status import CollectionStatus
 from content_factory.decisions import DecisionService
 from content_factory.design_jobs.asking import (
     DesignRequests,
@@ -45,6 +48,7 @@ from content_factory.pipeline.ports import Clock, IdeaConflict
 from content_factory.publish_confirmation import StorePublishConfirmation
 from content_factory.settings import Secret
 from content_factory.storage.repositories import OpenStore
+from content_factory.trends.store import TrendStore
 
 # Nothing about the requests or their failures leaves this PC.
 _NO_TELEMETRY: TelemetryConfig = {
@@ -77,13 +81,17 @@ def build_app(
     web: WebBuild,
     monthly_credits: int | None,
     scheduled_analysis: bool,
+    collection: CollectionStatus,
 ) -> Api:
     usage_files = UsageFiles(data_dir)
     stamps = FileStamps(usage_files.records_file, usage_files.ledger_file)
-    changes = ChangeFeed(Fingerprint(open_store, worker_state, stamps))
+    changes = ChangeFeed(
+        Fingerprint(open_store, worker_state, stamps, collection.fingerprint)
+    )
     owner_decisions = OwnerDecisions(open_store, decisions)
     design_jobs = DesignJobViews(open_store, clock)
     idea_files = IdeaFiles(data_dir)
+    trends = TrendStore(data_dir)
     endpoints = Endpoints(
         board=BoardReader(
             open_store,
@@ -91,6 +99,7 @@ def build_app(
             idea_files.read,
             RenderFiles(data_dir).unfinished,
             design_jobs,
+            trends.listing,
         ),
         decisions=owner_decisions,
         ideas=IdeaPosting(open_store, intake),
@@ -106,6 +115,10 @@ def build_app(
             open_store, idea_files.read, DiskWorkshop(data_dir), clock
         ),
         design_jobs=design_jobs,
+        trends=TrendViews(open_store, trends.listing, idea_files.read),
+        research=ResearchReader(
+            open_store, clock, scheduled_analysis, worker_state, collection
+        ),
     )
     # The interactive docs load scripts from a CDN.
     app = FastAPI(

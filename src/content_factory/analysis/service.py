@@ -227,7 +227,7 @@ class TrendAnalysis:
             decision_id = None
             if not store.analyses.has_open_question():
                 decision_id = store.decisions.open(escalation.question(cause)).id
-            store.analyses.fail(analysis.id, self._clock(), decision_id)
+            store.analyses.fail(analysis.id, self._clock(), cause, decision_id)
 
     def _apply_answers(self) -> None:
         while self._apply_one_answer():

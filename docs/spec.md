@@ -280,7 +280,7 @@ The UI reads and writes through the local API ([api.md](api.md)), which refuses 
 - **Decisions:** everything open, with preview, comment and buttons
 - **Inbox:** ideas, including the owner's own
 - **Library:** visions, bibles, scripts, videos, designs, sounds
-- **Memory:** trends, suggestions, lessons
+- **Memory:** trends, suggestions, lessons. For trends: the active and the archived ones with stage, last-seen date, evidence and the ideas made from each, the state of collection and analysis, and **Run analysis now**. Suggestions and lessons come with feedback
 - **Publishing:** calendar and draft status
 - **Usage:** Claude plan, ElevenLabs credits, disk
 - **Uploads:** CSV files and comments

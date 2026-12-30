@@ -5,8 +5,10 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from collection_fakes import FakeSource
 from pipeline_fakes import Factory
 
+from content_factory.analysis.asking import AnalysisRequests
 from content_factory.api.changes import (
     ChangeFeed,
     Fingerprint,
@@ -14,6 +16,10 @@ from content_factory.api.changes import (
     server_sent_events,
 )
 from content_factory.api.views import WorkerState
+from content_factory.collection.ports import SourceError
+from content_factory.collection.schedule import ScheduledCollection
+from content_factory.collection.status import CollectionStatus
+from content_factory.collection.store import DiskCollectionStore
 from content_factory.errors import StorageError
 from content_factory.settings import Secret
 from content_factory.storage.records import Answer, NewDecision, NewStepRun, NewUsage
@@ -64,6 +70,34 @@ def test_fingerprint_follows_every_change(database: Secret, tmp_path: Path) -> N
     assert read() == seen[-1]
     state = WorkerState.STOPPED
     changed()
+    AnalysisRequests(factory.open_store, factory.clock, scheduled=True).request()
+    changed()
+    with factory.open_store() as store:
+        analysis = store.analyses.unfinished()
+        assert analysis is not None
+        store.analyses.start(analysis.id)
+    changed()
+
+
+def test_fingerprint_follows_a_failing_source(database: Secret, tmp_path: Path) -> None:
+    factory = Factory(database, tmp_path)
+    source = FakeSource("news")
+    store = DiskCollectionStore(factory.data_dir)
+    collection = ScheduledCollection([source], store, factory.clock, lambda: None)
+    status = CollectionStatus([source], store, factory.clock, collection)
+    read = Fingerprint(
+        factory.open_store, lambda: WorkerState.RUNNING, status.fingerprint
+    )
+    before = read()
+
+    source.failure = SourceError("made up")
+    collection.run()
+    failing = read()
+    source.failure = None
+    factory.clock.advance(3600)
+    collection.run()
+
+    assert len({before, failing, read()}) == 3
 
 
 class Source:

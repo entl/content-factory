@@ -27,7 +27,8 @@ again after the restart.
 uv run content-factory analyse-trends
 ```
 
-or `POST /api/trends/analysis` with the owner secret ([api.md](api.md)). Both
+or `POST /api/trends/analysis` with the owner secret ([api.md](api.md)), which
+**Run analysis now** on the Memory page of the web UI sends. Both
 save a request that the worker picks up, also with the schedule off. A request
 made while `serve` is off is kept. While an analysis is requested, running or
 waiting, nothing more is saved: the command ends with code 1 and the API answers
@@ -101,7 +102,9 @@ holds the lock, it is tried again.
 ## When it fails
 
 No trend changes, the same files are read again by the next one, and an
-escalation asks you, in Telegram and the UI. Its reason is written by code. While
+escalation asks you, in Telegram and the UI. Its reason is written by code. The
+cause is also saved with the analysis, for every failure, and the Memory page
+shows it. While
 one is open, no second one is opened; it holds back neither the schedule nor a
 manual start.
 

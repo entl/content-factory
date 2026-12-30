@@ -275,8 +275,12 @@ class AnalysisRepository(Protocol):
 
     def succeed(self, analysis_id: int, at: datetime) -> None: ...
 
-    def fail(self, analysis_id: int, at: datetime, decision_id: int | None) -> None:
-        """`decision_id` is the question this failure opened, if it did."""
+    def fail(
+        self, analysis_id: int, at: datetime, reason: str, decision_id: int | None
+    ) -> None:
+        """`reason` holds nothing the role or the web said. `decision_id` is the
+        question this failure opened, if it did.
+        """
         ...
 
     def discard_scheduled(self) -> None:
@@ -284,6 +288,10 @@ class AnalysisRepository(Protocol):
         ...
 
     def last_ended(self) -> datetime | None: ...
+
+    def latest_ended(self) -> Analysis | None:
+        """The one that ended last."""
+        ...
 
     def last_read(self) -> dict[str, datetime]:
         """What the last successful analysis read up to, by source."""

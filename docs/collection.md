@@ -36,6 +36,11 @@ affected. A source whose setting is missing is skipped, and the log says so once
 per start of `serve`. The log has one line for each saved collection and each
 failure.
 
+The Memory page shows where each source stands
+([api.md](api.md#trends-and-research)). A source's last failure, its time and
+reason, is kept in memory only. A restart loses it: a source that is due then
+shows as not checked yet, never as fine, and is tried soon.
+
 Stopping `serve` interrupts a collection between two requests; nothing is saved
 for the interrupted source.
 
