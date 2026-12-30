@@ -23,7 +23,7 @@ from content_factory.analysis.idea_document import idea_document, read_brief
 from content_factory.analysis.proposals import DesignBrief, IdeaProposal, Reference
 from content_factory.api.material_library import MaterialLibrary
 from content_factory.backup.data_folder import DataFolder
-from content_factory.design_jobs.asking import DesignRequests
+from content_factory.design_jobs.asking import DesignRequests, NotStartable
 from content_factory.design_jobs.ports import (
     ComparisonRequest,
     DemoStudio,
@@ -31,7 +31,10 @@ from content_factory.design_jobs.ports import (
     KitRequest,
     SpecificationRequest,
 )
-from content_factory.design_jobs.results import specification_problem
+from content_factory.design_jobs.results import (
+    comparison_problem,
+    specification_problem,
+)
 from content_factory.design_jobs.service import DesignLine
 from content_factory.design_jobs.studio import RenderedDemo
 from content_factory.design_jobs.team import DATA_LINE, RoleDesignTeam
@@ -568,17 +571,78 @@ def test_the_last_round_of_the_text_escalates(
     if verdict == "approve":
         assert designs.fake.built_from == [DESIGN]
         kits = [r for r in designs.fake.requests if isinstance(r, KitRequest)]
-        assert kits[0].instructions == ""
+        assert kits[0].instructions == "warmer"
     else:
         assert designs.fake.built_from == []
         ended = designs.job().status == "rejected"
         assert ended == (verdict == "reject")
 
 
-@pytest.mark.parametrize("hidden", ["\u200b", "\U000e0041", "\u202e", "\x1b"])
+@pytest.mark.parametrize("max_rounds", [3, 2])
+def test_changes_to_the_text_keep_those_no_kit_was_built_with(
+    designs: Designs, max_rounds: int
+) -> None:
+    designs.max_rounds = max_rounds
+    designs.factory.world.answers["specify"] = [DESIGN, CHANGED, CHANGED + "More.\n"]
+    designs.start()
+    designs.approve_text()
+    designs.answer("request_changes", "captions overflow")
+
+    designs.answer("request_changes", "navy")
+    designs.answer()
+
+    kits = [r for r in designs.fake.requests if isinstance(r, KitRequest)]
+    assert kits[-1].instructions == "captions overflow\n\nnavy"
+
+
+UNSEEN = [
+    "\x1b",
+    "\u200b",
+    "\u202e",
+    "\u2028",
+    "\u2800",
+    "\u3164",
+    "\ufe0f",
+    "\ue000",
+    "\u034f",
+    "\U000e0041",
+    "\U000e0100",
+]
+
+
+@pytest.mark.parametrize("hidden", UNSEEN)
 def test_a_text_with_unseen_characters_is_refused(hidden: str) -> None:
     assert specification_problem({"design": DESIGN + hidden}) is not None
     assert specification_problem({"design": DESIGN}) is None
+
+
+@pytest.mark.parametrize("hidden", UNSEEN)
+@pytest.mark.parametrize("side", ["matches", "differs"])
+def test_a_comparison_with_unseen_characters_is_refused(hidden: str, side: str) -> None:
+    said = {"matches": "The light.", "differs": "Nothing."}
+    reference: dict[str, Any] = {"address": "a", "opened": True, **said}
+    result = {"brief": said, "references": [reference]}
+    assert comparison_problem(result, ["a"]) is None
+
+    reference[side] += hidden
+
+    assert comparison_problem(result, ["a"]) is not None
+
+
+@pytest.mark.parametrize(
+    "brief",
+    [
+        replace(BRIEF, motion="Slow\U000e0041"),
+        replace(BRIEF, references=(Reference("https://example.com/a", "\u200b"),)),
+    ],
+)
+def test_a_brief_with_unseen_characters_starts_no_job(
+    designs: Designs, brief: DesignBrief
+) -> None:
+    designs.submit(text=idea_text(brief))
+
+    with pytest.raises(NotStartable, match="invisible"):
+        designs.requests().start(SLUG)
 
 
 # 6: fix rounds

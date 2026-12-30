@@ -113,18 +113,14 @@ def answered(
     if verdict == "approve":
         if job.step != "review":
             return Answered(replace(job, step="publishing"))
-        # Changes asked for after the last round are dropped by accepting the text.
-        kept = "" if question == "rounds" else job.instructions
         return Answered(
-            replace(
-                job,
-                step="kit",
-                approved_specification=job.specification,
-                instructions=kept,
-            )
+            replace(job, step="kit", approved_specification=job.specification)
         )
     if question == "rounds":
         return Answered(_next_round(job, _join(job.instructions, instructions), 1))
+    if job.step == "review":
+        # No kit was built with the earlier instructions yet.
+        instructions = _join(job.instructions, instructions)
     if job.set_round < max_rounds:
         return Answered(_next_round(job, instructions, job.set_round + 1))
     return Answered(replace(job, instructions=instructions), ask_rounds=True)
