@@ -195,6 +195,8 @@ MAX_UNPUBLISHED_DRAFTS = Variable("MAX_UNPUBLISHED_DRAFTS", _positive, default=5
 MAX_WAITING_RESEARCHER_IDEAS = Variable(
     "MAX_WAITING_RESEARCHER_IDEAS", _positive, default=5
 )
+# The most proposed designs of the researcher that wait at once.
+MAX_PROPOSED_DESIGNS = Variable("MAX_PROPOSED_DESIGNS", _positive, default=20)
 # The design rounds of a design job before the owner is asked how to go on.
 DESIGN_MAX_ROUNDS = Variable("DESIGN_MAX_ROUNDS", _positive, default=3)
 TREND_ANALYSIS = Variable("TREND_ANALYSIS", _on_off, default=True)
@@ -222,6 +224,7 @@ VARIABLES: tuple[Variable[Any], ...] = (
     TREND_ANALYSIS,
     TREND_ANALYSIS_MAX_TURNS,
     MAX_WAITING_RESEARCHER_IDEAS,
+    MAX_PROPOSED_DESIGNS,
     DESIGN_MAX_ROUNDS,
 )
 

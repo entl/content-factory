@@ -65,7 +65,11 @@ class RoleDirector:
         required_text(paths.policy, paths.data_dir)
         idea = required_text(brief.idea, paths.data_dir)
         paths.serial.mkdir(parents=True, exist_ok=True)
-        workspace = workspace_for(brief.origin)
+        # A brief from the web confines the director like a researcher's idea does.
+        untrusted = (
+            isinstance(brief.design, DesignInTheMaking) and brief.design.untrusted
+        )
+        workspace = workspace_for("researcher" if untrusted else brief.origin)
         with workspace.files(paths, offer.existing) as files:
             agent = self._agents(working_folder=files.folder, run_id=paths.slug)
             handover = workspace.handover(paths, files)

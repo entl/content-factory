@@ -9,6 +9,7 @@ from content_factory.pipeline.design_wait import DesignWait
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import Work
 from content_factory.pipeline.graph import Threads
+from content_factory.pipeline.idea_designs import IdeaDesigns
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import BetweenSteps, Clock, LowPriorityWork
 from content_factory.pipeline.position import Node, Position
@@ -40,6 +41,7 @@ class Scheduler:
         journal: Journal,
         desk: Desk,
         design_wait: DesignWait,
+        idea_designs: IdeaDesigns,
         clock: Clock,
         gate: PublishingGate,
         between_steps: BetweenSteps,
@@ -53,6 +55,7 @@ class Scheduler:
         self._journal = journal
         self._desk = desk
         self._design_wait = design_wait
+        self._idea_designs = idea_designs
         self._clock = clock
         self._gate = gate
         self._between_steps = between_steps
@@ -146,7 +149,10 @@ class Scheduler:
         if position.next in (Node.ANSWER, Node.DESIGN):
             return None
         if position.next in _VISION_STAGE:
-            if serial is None and not self._serials.may_start():
+            if serial is None and (
+                not self._serials.may_start()
+                or self._idea_designs.awaiting_image(thread.idea) is not None
+            ):
                 return None
             return Candidate(
                 thread.idea.id,

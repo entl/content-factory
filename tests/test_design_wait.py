@@ -1,21 +1,31 @@
 """A serial that waits for the design job of its idea (docs/design-job.md)."""
 
+import io
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import psycopg
 import pytest
 from fake_telegram import World
+from PIL import Image
 from pipeline_fakes import Factory, vision_text
 from test_api_reads_and_writes import Api
 from test_design_job import NAME, SLUG, Designs, idea_text
 from test_idea_to_bible import Died, add_design
 
+from content_factory.analysis.idea_rules import KeptIdea
+from content_factory.analysis.idea_store import StoredIdeas
 from content_factory.api.views import WaitingForDesign
 from content_factory.design_jobs.asking import DesignRequests, NotStartable
+from content_factory.design_jobs.workshop import DiskWorkshop
+from content_factory.design_library.editor import LibraryEditor, NewProposal
+from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.pipeline import design_wait, graph
 from content_factory.pipeline.director import RoleDirector
+from content_factory.pipeline.idea_files import IdeaFiles
+from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.ports import VisionBrief
 from content_factory.pipeline.position import Asking, Node, Position, Question
 from content_factory.production.designs import DesignFolders
@@ -25,10 +35,12 @@ from content_factory.storage import migrator, postgres
 from content_factory.storage.records import (
     Answer,
     Decision,
-    NewDecision,
+    DesignJob,
     NewStepRun,
     Serial,
 )
+
+PROPOSED = "paper-dusk"
 
 
 class DirectorAgent:
@@ -44,7 +56,8 @@ class DirectorAgent:
         vision = vision_text(3, offered[0])
         (self.folder / "vision.md").write_text(vision, "utf-8")
         answer = {"decision": "done", "reason": "", "episodes": 3}
-        return {**answer, "design_id": offered[0]}
+        # A confined director returns the vision instead of writing it.
+        return {**answer, "design_id": offered[0], "vision": vision}
 
 
 class Waits(Designs):
@@ -80,6 +93,12 @@ class Waits(Designs):
         """From wherever the job is to its published design."""
         self.work()
         while self.job().status == "asking":
+            self.answer()
+
+    def approve_library_design(self) -> None:
+        """Like `approve_design`, for a job that no idea's brief started."""
+        self.work()
+        while build_jobs(self)[-1].status == "asking":
             self.answer()
 
     def reject_design(self) -> None:
@@ -418,7 +437,9 @@ def test_a_serial_and_thread_from_before_go_on(
     empty_database: Secret, tmp_path: Path
 ) -> None:
     older = tmp_path / "older"
-    shutil.copytree(migrator.MIGRATIONS, older, ignore=shutil.ignore_patterns("0011_*"))
+    shutil.copytree(
+        migrator.MIGRATIONS, older, ignore=shutil.ignore_patterns("001[1-9]_*")
+    )
     postgres.migrate(empty_database, older)
     factory = Factory(empty_database, tmp_path)
     vision = factory.data_dir / "serials" / "fox" / "vision.md"
@@ -439,15 +460,15 @@ def test_a_serial_and_thread_from_before_go_on(
             NewStepRun(step="vision", round=1, idea_id=idea.id, serial_id=1)
         )
         store.step_runs.finish(run.id, "succeeded", {})
-        decision = store.decisions.open(
-            NewDecision(
-                kind="approval",
-                subject="fox: vision",
-                reason="r",
-                serial_id=1,
-                step_run_id=run.id,
-            )
-        )
+    # By hand: today's code reads a decision by columns a later migration adds.
+    with psycopg.connect(empty_database.get_secret_value()) as connection:
+        row = connection.execute(
+            "INSERT INTO decisions "
+            "(channel_id, kind, subject, reason, serial_id, step_run_id) "
+            "VALUES ('default', 'approval', 'fox: vision', 'r', 1, %s) RETURNING id",
+            [run.id],
+        ).fetchone()
+    assert row is not None
     asking = Asking(run.id, Question.VISION, "vision", "The vision is ready.")
     saved = Position(idea.id, Node.ANSWER, episodes=3, asking=asking).to_state()
     with postgres.open_saver(empty_database) as saver:
@@ -459,7 +480,7 @@ def test_a_serial_and_thread_from_before_go_on(
         )
 
     postgres.migrate(empty_database)
-    factory.decisions.answer(decision.id, Answer(answer="approve", answered_via="ui"))
+    factory.decisions.answer(row[0], Answer(answer="approve", answered_via="ui"))
     factory.run()
 
     assert factory.statuses() == ("started", "finished", ["draft_sent"] * 3)
@@ -467,3 +488,138 @@ def test_a_serial_and_thread_from_before_go_on(
 
 def _same(position: Position) -> Position:
     return position
+
+
+# A serial of an idea that refers to a proposed design
+
+
+def propose(waits: Waits, *, picture: bool = True) -> None:
+    """The researcher's proposed design `paper-dusk` and an idea that names it."""
+    folders = DesignFolders(waits.data_dir)
+    pictures = DiskPictureFiles(waits.data_dir)
+    editor = LibraryEditor(
+        waits.factory.open_store, folders, pictures, DiskWorkshop(waits.data_dir)
+    )
+    brief = dict.fromkeys(("look", "colours", "lettering", "motion"), "made up")
+    editor.save_proposed(
+        PROPOSED,
+        NewProposal("Paper dusk", "d", brief | {"references": []}, "researcher"),
+    )
+    if picture:
+        add_picture(waits)
+    files = IdeaFiles(waits.data_dir)
+    memory = StoredIdeas(
+        waits.factory.open_store, files, IdeaIntake(waits.factory.open_store, files)
+    )
+    text = f"## Idea\n\n- Inspiration: a fox\n\n## Design\n\n- Design: {PROPOSED}\n"
+    memory.save(KeptIdea(SLUG, text))
+
+
+def add_picture(waits: Waits) -> None:
+    content = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(content, "PNG")
+    LibraryEditor(
+        waits.factory.open_store,
+        DesignFolders(waits.data_dir),
+        DiskPictureFiles(waits.data_dir),
+        DiskWorkshop(waits.data_dir),
+    ).add_picture(PROPOSED, content.getvalue())
+
+
+def build_jobs(waits: Waits) -> list[DesignJob]:
+    with waits.factory.open_store() as store:
+        return store.design_jobs.list_all()
+
+
+def test_approving_the_vision_of_a_proposed_design_builds_it(waits: Waits) -> None:
+    propose(waits)
+    waits.run()
+    ((offered, _),) = waits.director_runs
+    assert offered == [PROPOSED]
+    (question,) = waits.serial_questions()
+    assert "approving starts a build" in question.reason
+    assert build_jobs(waits) == []
+
+    waits.approve_vision()
+    waits.run()
+
+    waits.assert_waits()
+    (job,) = build_jobs(waits)
+    assert (job.design_id, job.name) == (PROPOSED, PROPOSED)
+
+    waits.approve_library_design()
+    waits.run()
+
+    assert waits.serial().design_id == PROPOSED
+    assert waits.factory.world.calls("write")[0] == "write:ep-01"
+
+
+def test_an_idea_without_a_picture_waits_in_the_inbox(waits: Waits) -> None:
+    propose(waits, picture=False)
+    waits.factory.submit("owl")
+    waits.run()
+
+    assert waits.serial_questions() == []
+    assert len(waits.serial_questions("owl")) == 1
+
+    add_picture(waits)
+    waits.approve_vision("owl")
+    waits.run()
+
+    assert len(waits.serial_questions()) == 1
+
+
+def test_a_design_archived_before_the_vision_leaves_a_free_choice(
+    waits: Waits,
+) -> None:
+    propose(waits)
+    with waits.factory.open_store() as store:
+        entry = store.design_library.get(PROPOSED)
+        assert entry is not None
+        store.design_library.save(replace(entry, status="archived"))
+
+    waits.run()
+
+    ((offered, _),) = waits.director_runs
+    assert offered == ["v6"]
+
+
+@pytest.mark.parametrize("chosen", [None, "v6", "paper-dusk"])
+def test_the_owner_chooses_the_design_of_a_vision(
+    waits: Waits, chosen: str | None
+) -> None:
+    add_design(waits.data_dir, "a1")
+    propose(waits)
+    if chosen == PROPOSED:
+        # Its own vision is for a ready design; the owner picks the proposed one.
+        with waits.factory.open_store() as store:
+            entry = store.design_library.get(PROPOSED)
+            assert entry is not None
+            store.design_library.save(replace(entry, status="archived"))
+        waits.run()
+        with waits.factory.open_store() as store:
+            store.design_library.save(entry)
+    else:
+        waits.run()
+    (question,) = waits.serial_questions()
+
+    waits.factory.decisions.answer(
+        question.id, Answer(answer="approve", answered_via="ui", choice=chosen)
+    )
+    waits.run()
+
+    offered = [each for each, _ in waits.director_runs]
+    if chosen is None:
+        assert len(offered) == 1
+        assert [job.design_id for job in build_jobs(waits)] == [PROPOSED]
+        return
+    assert offered[1:] == [[chosen]]
+    assert build_jobs(waits) == []
+    assert len(waits.serial_questions()) == 1
+
+    waits.approve_vision()
+    waits.run()
+
+    assert waits.serial().design_id == chosen
+    assert bool(waits.factory.world.calls("write")) is (chosen == "v6")
+    assert len(build_jobs(waits)) == (chosen == PROPOSED)

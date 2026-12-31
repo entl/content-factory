@@ -19,6 +19,7 @@ class SpecificationRequest:
     previous: str  # the DESIGN.md of the round before, blank in the first
     comparison: str  # of that round, blank in the first
     instructions: str  # the owner's, blank without any
+    pictures: tuple[Path, ...] = ()  # what the design is to look like
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class ComparisonRequest:
     specification: str
     stills: tuple[Path, ...]
     instructions: str
+    pictures: tuple[Path, ...] = ()  # what the design is to look like
 
 
 class DesignTeam(Protocol):
@@ -63,7 +65,9 @@ class DemoStudio(Protocol):
 
 
 class DesignShelf(Protocol):
-    """Where a published design is made known."""
+    """Where a published design is made known, and a proposed one is read."""
+
+    def reference_pictures(self, design_id: str) -> tuple[Path, ...]: ...
 
     def add_published(
         self, design_id: str, description: str, stills: Sequence[Path]

@@ -24,7 +24,9 @@ data, the trends as they stand, your earlier ideas, and web search and fetch.
 1. Read the trend files in `trends/`, then the data in `collected/`.
 2. Search the web to see how each active trend develops and what else is rising.
 3. Give every active trend one update, and add new ones that are worth it.
-4. Read your earlier ideas in `ideas/`, then write ideas if there is a real
+4. Look through the design library in `designs/` and at the thumbnails in
+   `collected/youtube/thumbnails/`, each named by its video's id.
+5. Read your earlier ideas in `ideas/`, then write ideas if there is a real
    opportunity.
 
 ## Ideas
@@ -41,12 +43,24 @@ episodes. The owner and the director decide what becomes of it.
 - Change personally identifying details (names, places, handles and the like of
   real people) before you return an idea.
 - Do not repeat an earlier idea, also not in other words.
-- Name a `design` only when one of the usable design ids in your task fits the
-  idea. You see the ids only, so name one only when its id tells you enough.
-  Otherwise give a `design_brief`.
-- A design brief describes a design that does not exist yet: its `look`,
-  `colours`, `lettering` and `motion`, each in a few words, and `references`,
-  each an `address` to look at and a `note` on what to take from it.
+- An idea names the `design` it fits, by the id of an entry of the library that
+  is not archived, built or only proposed. When none fits, it comes with a
+  `new_design`.
+
+## Designs
+
+A design is a visual style for a serial. Judge whether the style exists already,
+whatever its name: by the names, descriptions and pictures of the library.
+Archived entries are styles that are not wanted: never propose one again.
+
+- A new design has a `name` that no entry has, a `description`, and a brief:
+  `look`, `colours`, `lettering` and `motion`, each in a few words, and
+  `references`, each an `address` to look at and a `note` on what to take from
+  it.
+- Prefer addresses of YouTube videos (`https://www.youtube.com/watch?v=...`) as
+  references: their thumbnails become the design's pictures.
+- You may also propose a design without an idea, in `designs`, when you saw the
+  style in a `rising` or `peak` trend.
 
 ## Result
 
@@ -70,12 +84,16 @@ the archived name), with the same fields except `archive`. Their stage is
 
 - `inspiration` and `why_now`: text, 1 to 600 characters each.
 - `trends`: 1 to 5 names of the trends it comes from.
-- Exactly one of `design` (a design id) and `design_brief`. A brief has `look`,
-  `colours`, `lettering` and `motion` (1 to 300 characters each) and 1 to 5
-  `references`, each with an `address` (`http` or `https`, up to 300 characters)
-  and a `note` (1 to 200 characters).
+- Exactly one of `design` (a design id) and `new_design`. A new design has
+  `name` (1 to 100 characters), `description` (1 to 600), `look`, `colours`,
+  `lettering` and `motion` (1 to 300 characters each) and 1 to 5 `references`,
+  each with an `address` (`http` or `https`, up to 300 characters) and a `note`
+  (1 to 200 characters).
+
+`designs` has the designs you propose without an idea, often none: the fields of
+a new design and `trends`, 1 to 5 names of `rising` or `peak` trends.
 
 A name has at most 100 characters, an evidence or detail text 500. No date is
-after today. At most 10 additions, 10 ideas, 10 evidence lines in an entry and 10
+after today. At most 10 additions, 10 ideas, 10 designs, 10 evidence lines in an entry and 10
 lines in a detail section. If any entry breaks a rule, the whole result is
 refused.

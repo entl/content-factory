@@ -6,6 +6,7 @@ import type {
   Decision,
   Design,
   DesignJob,
+  DesignProposal,
   Draft,
   IdeaStatus,
   InboxIdea,
@@ -13,11 +14,13 @@ import type {
   ResearchStatus,
   Trends,
   Verdict,
+  VisionChoice,
 } from "../factory/model";
 import type {
   AddResult,
   AnalysisOutcome,
   AnswerOutcome,
+  ChangeOutcome,
   ConfirmOutcome,
   DesignOutcome,
   FactoryApi,
@@ -55,6 +58,44 @@ export class HttpApi implements FactoryApi {
     return `/api/designs/${encodeURIComponent(designId)}/pictures/${pictureId}`;
   }
 
+  proposeDesign(proposal: DesignProposal, secret: string): Promise<ChangeOutcome> {
+    return this.#change("/api/designs", proposal, secret);
+  }
+
+  renameDesign(
+    designId: string,
+    name: string,
+    description: string,
+    secret: string,
+  ): Promise<ChangeOutcome> {
+    return this.#change(designPath(designId), { name, description }, secret);
+  }
+
+  addDesignPicture(designId: string, picture: Blob, secret: string): Promise<ChangeOutcome> {
+    return this.#change(`${designPath(designId)}/pictures`, picture, secret);
+  }
+
+  replaceDesignPicture(
+    designId: string,
+    pictureId: number,
+    picture: Blob,
+    secret: string,
+  ): Promise<ChangeOutcome> {
+    return this.#change(`${designPath(designId)}/pictures/${pictureId}`, picture, secret);
+  }
+
+  archiveDesign(designId: string, secret: string): Promise<ChangeOutcome> {
+    return this.#change(`${designPath(designId)}/archive`, null, secret);
+  }
+
+  restoreDesign(designId: string, secret: string): Promise<ChangeOutcome> {
+    return this.#change(`${designPath(designId)}/restore`, null, secret);
+  }
+
+  buildDesign(designId: string, secret: string): Promise<ChangeOutcome> {
+    return this.#change(`${designPath(designId)}/build`, null, secret);
+  }
+
   trends(): Promise<Trends> {
     return this.#read<Trends>("/api/trends");
   }
@@ -88,6 +129,10 @@ export class HttpApi implements FactoryApi {
     return this.#read<Decision>(`/api/decisions/${id}`);
   }
 
+  decisionDesigns(decisionId: number): Promise<VisionChoice | null> {
+    return this.#read<VisionChoice | null>(`/api/decisions/${decisionId}/designs`);
+  }
+
   material(decisionId: number): Promise<MaterialListing> {
     return this.#read<MaterialListing>(`/api/decisions/${decisionId}/material`);
   }
@@ -115,8 +160,13 @@ export class HttpApi implements FactoryApi {
     verdict: Verdict,
     instructions: string | null,
     secret: string,
+    design: string | null = null,
   ): Promise<AnswerOutcome> {
-    const body = instructions === null ? { answer: verdict } : { answer: verdict, instructions };
+    const body = {
+      answer: verdict,
+      ...(instructions === null ? {} : { instructions }),
+      ...(design === null ? {} : { design }),
+    };
     const response = await this.#post(`/api/decisions/${decisionId}/answer`, body, secret);
     if ("kind" in response) return response;
     if (!response.ok) return failureOf(response);
@@ -133,20 +183,25 @@ export class HttpApi implements FactoryApi {
     return response.ok ? { kind: "confirmed" } : failureOf(response);
   }
 
-  /** The response, or why there is none to look at. */
+  async #change(path: string, body: unknown, secret: string): Promise<ChangeOutcome> {
+    const response = await this.#post(path, body, secret);
+    if ("kind" in response) return response;
+    return response.ok ? { kind: "changed" } : failureOf(response);
+  }
+
+  /** The response, or why there is none to look at. A `Blob` is sent as it is. */
   async #post(path: string, body: unknown, secret: string): Promise<Response | WriteFailure> {
     // `fetch` would fail on it just as it does without a connection.
     if (!SENDABLE.test(secret)) return { kind: "unusable_secret" };
     const authorization = { Authorization: `Bearer ${secret}` };
+    const file = body instanceof Blob;
+    const type = file ? "application/octet-stream" : "application/json";
     let response: Response;
     try {
       response = await this.#fetch(path, {
         method: "POST",
-        headers:
-          body === null
-            ? authorization
-            : { "Content-Type": "application/json", ...authorization },
-        body: body === null ? null : JSON.stringify(body),
+        headers: body === null ? authorization : { "Content-Type": type, ...authorization },
+        body: body === null ? null : file ? body : JSON.stringify(body),
       });
     } catch {
       return { kind: "unreachable" };
@@ -165,6 +220,10 @@ export class HttpApi implements FactoryApi {
     if (!response.ok) throw new Error(`${path} answered ${response.status}`);
     return response;
   }
+}
+
+function designPath(designId: string): string {
+  return `/api/designs/${encodeURIComponent(designId)}`;
 }
 
 interface ResponseBody {

@@ -16,6 +16,7 @@ from content_factory.agent_run import run_role
 from content_factory.analysis.command import trend_analysis
 from content_factory.decisions import DecisionService
 from content_factory.design_jobs.command import design_line
+from content_factory.design_library.library import OfferedDesigns
 from content_factory.pipeline.animator import RoleAnimator
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.director import RoleDirector
@@ -98,7 +99,11 @@ def build_pipeline(*, clock: Clock, sleep: Callable[[float], None]) -> Pipeline:
     designs = DesignFolders(data_dir)
     bibles = Bibles(data_dir)
     roles = _roles(
-        agents, casting, designs, settings[VOICE_MAX_CREDITS_PER_TAKE], data_dir
+        agents,
+        casting,
+        OfferedDesigns(designs, open_database),
+        settings[VOICE_MAX_CREDITS_PER_TAKE],
+        data_dir,
     )
     services = Services(
         voice=LedgerVoice(casting),
@@ -140,7 +145,7 @@ def build_pipeline(*, clock: Clock, sleep: Callable[[float], None]) -> Pipeline:
 def _roles(
     agents: AgentFactory,
     casting: Casting,
-    designs: DesignFolders,
+    designs: OfferedDesigns,
     max_credits_per_take: int,
     data_dir: Path,
 ) -> Roles:

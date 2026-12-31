@@ -68,6 +68,7 @@ from content_factory.storage.repositories import Store
 _CONNECT_SECONDS = 10
 # Any numbers nothing else in this database locks.
 _SERIAL_STARTS_LOCK = 4_021_000_002
+_LIBRARY_LOCK = 4_021_000_004
 _SAVER_SETUP_LOCK = 4_021_000_003
 # The calendar month of requested_at; the connection's time zone is UTC.
 _THIS_MONTH: LiteralString = (
@@ -481,6 +482,7 @@ class _Decisions(_Table):
             Decision,
             "UPDATE decisions SET answer = %(answer)s, "
             "instructions = %(instructions)s, answered_via = %(answered_via)s, "
+            "choice = %(choice)s, "
             "answered_at = statement_timestamp() "
             "WHERE id = %(id)s AND answer IS NULL RETURNING *",
             vars(answer) | {"id": decision_id},
@@ -820,11 +822,17 @@ class _Analyses(_Table):
         analysis_id: int,
         changes: Sequence[Mapping[str, object]],
         ideas: Sequence[Mapping[str, object]],
+        designs: Sequence[Mapping[str, object]],
     ) -> None:
         self._run(
-            "UPDATE trend_analyses SET changes = %(changes)s, ideas = %(ideas)s "
-            "WHERE id = %(id)s",
-            {"id": analysis_id, "changes": Jsonb(changes), "ideas": Jsonb(ideas)},
+            "UPDATE trend_analyses SET changes = %(changes)s, ideas = %(ideas)s, "
+            "designs = %(designs)s WHERE id = %(id)s",
+            {
+                "id": analysis_id,
+                "changes": Jsonb(changes),
+                "ideas": Jsonb(ideas),
+                "designs": Jsonb(designs),
+            },
         )
 
     def kept_idea_slugs(self) -> set[str]:
@@ -937,14 +945,13 @@ class _DesignJobs(_Table):
     def request(self, job: NewDesignJob) -> DesignJob | None:
         return self._first(
             DesignJob,
-            "INSERT INTO design_jobs (channel_id, idea_slug, name, brief, "
+            "INSERT INTO design_jobs (channel_id, idea_slug, design_id, name, brief, "
             "requested_at, step, status, round, set_round, fix_rounds, "
             "instructions, feedback, specification, approved_specification, "
             "comparison) "
-            "VALUES (%(channel_id)s, %(idea_slug)s, %(name)s, %(brief)s, "
+            "VALUES (%(channel_id)s, %(idea_slug)s, %(design_id)s, %(name)s, %(brief)s, "
             "%(requested_at)s, 'specification', 'ready', 1, 1, 0, '', '', '', '', '') "
-            "ON CONFLICT (channel_id, idea_slug) WHERE status <> 'rejected' "
-            "DO NOTHING RETURNING *",
+            "ON CONFLICT DO NOTHING RETURNING *",
             {**vars(job), "brief": Jsonb(job.brief)},
         )
 
@@ -959,6 +966,14 @@ class _DesignJobs(_Table):
             "SELECT * FROM design_jobs WHERE idea_slug = %(idea_slug)s "
             "ORDER BY id DESC LIMIT 1",
             {"idea_slug": idea_slug},
+        )
+
+    def open_for_design(self, design_id: str) -> DesignJob | None:
+        return self._first(
+            DesignJob,
+            "SELECT * FROM design_jobs WHERE design_id = %(design_id)s "
+            "AND status NOT IN ('approved', 'rejected')",
+            {"design_id": design_id},
         )
 
     def list_all(self) -> list[DesignJob]:
@@ -987,8 +1002,9 @@ class _DesignTies(_Table):
     def add(self, tie: NewDesignTie) -> DesignTie:
         return self._one(
             DesignTie,
-            "INSERT INTO design_ties (channel_id, serial_id, design_job_id, state) "
-            "VALUES (%(channel_id)s, %(serial_id)s, %(design_job_id)s, 'tied') "
+            "INSERT INTO design_ties "
+            "(channel_id, serial_id, design_job_id, design_id, state) VALUES "
+            "(%(channel_id)s, %(serial_id)s, %(design_job_id)s, %(design_id)s, 'tied') "
             "RETURNING *",
             vars(tie),
         )
@@ -1003,6 +1019,7 @@ class _DesignTies(_Table):
     def save(self, tie: DesignTie) -> None:
         self._run(
             "UPDATE design_ties SET state = %(state)s, "
+            "design_job_id = %(design_job_id)s, design_id = %(design_id)s, "
             "decision_id = %(decision_id)s WHERE id = %(id)s",
             vars(tie),
         )
@@ -1059,6 +1076,27 @@ class _DesignLibrary(_Table):
                 "description": description,
             },
         )
+
+    def lock(self) -> None:
+        self._run("SELECT pg_advisory_xact_lock(%(key)s)", {"key": _LIBRARY_LOCK})
+
+    def get(self, design_id: str) -> DesignEntry | None:
+        return self._first(
+            DesignEntry,
+            "SELECT * FROM design_entries "
+            "WHERE channel_id = %(channel_id)s AND design_id = %(design_id)s",
+            {"channel_id": DEFAULT_CHANNEL, "design_id": design_id},
+        )
+
+    def save(self, entry: DesignEntry) -> None:
+        self._run(
+            "UPDATE design_entries SET name = %(name)s, "
+            "description = %(description)s, status = %(status)s WHERE id = %(id)s",
+            vars(entry) | {"brief": None},
+        )
+
+    def remove_picture(self, picture_id: int) -> None:
+        self._run("DELETE FROM design_pictures WHERE id = %(id)s", {"id": picture_id})
 
     def list_all(self) -> list[DesignEntry]:
         return self._fetch(DesignEntry, "SELECT * FROM design_entries ORDER BY id", {})

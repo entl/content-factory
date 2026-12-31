@@ -298,3 +298,17 @@ describe("design jobs", () => {
     expect(heading.closest("li")).toHaveFocus();
   });
 });
+
+describe("an idea held back by its design", () => {
+  it("says that the design needs an image and links to it", async () => {
+    const server = new FakeServer();
+    server.inbox = [idea({ design_needs_image: "paper-dusk" })];
+    start("/inbox", server);
+
+    expect(await screen.findByText(/Its design needs an image/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open the design" })).toHaveAttribute(
+      "href",
+      "/designs#design-paper-dusk",
+    );
+  });
+});

@@ -21,6 +21,7 @@ from content_factory.api.views import (
     StepRunView,
     WorkerState,
 )
+from content_factory.pipeline.idea_designs import IdeaDesigns
 from content_factory.serials import paused_among
 from content_factory.storage.records import Decision, Episode, Serial, StepRun
 from content_factory.storage.repositories import OpenStore, Store
@@ -92,6 +93,7 @@ class BoardReader:
         read_render: ReadRender,
         design_jobs: DesignJobViews,
         trends: Callable[[], TrendListing],
+        idea_designs: IdeaDesigns,
     ) -> None:
         self._open_store = open_store
         self._worker = worker
@@ -99,6 +101,7 @@ class BoardReader:
         self._read_render = read_render
         self._design_jobs = design_jobs
         self._trends = trends
+        self._idea_designs = idea_designs
 
     def board(self) -> Board:
         """As many queries for many serials as for one."""
@@ -188,6 +191,7 @@ class BoardReader:
                     design_brief=text is not None and read_brief(text) is not None,
                     design_job=design_jobs.get(idea.slug),
                     trends=trends.of(text) if idea.origin == "researcher" else [],
+                    design_needs_image=self._idea_designs.awaiting_image(idea),
                 )
             )
         return found

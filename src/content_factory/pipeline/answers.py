@@ -137,8 +137,11 @@ def apply(position: Position, answer: Verdict, instructions: str) -> Answered:
     return replace(change, position=replace(change.position, asking=None))
 
 
-def explain(position: Position) -> str:
-    """The reason of the decision: what happened and what each answer will do."""
+def explain(position: Position, note: str = "") -> str:
+    """The reason of the decision: what happened and what each answer will do.
+
+    `note` is added to what happened.
+    """
     assert position.asking is not None
     row = _TABLE[position.asking.question]
     if position.episode:
@@ -154,8 +157,9 @@ def explain(position: Position) -> str:
         and position.asking.step == "post_production"
     ):
         approve = "send it as a draft although it failed the automatic checks"
+    happened = "\n".join(text for text in (position.asking.happened, note) if text)
     return (
-        f"{position.asking.happened}\n"
+        f"{happened}\n"
         f"Approve: {approve}.\n"
         f"Request changes: {row.changes_text}.\n"
         f"Reject: {reject}."

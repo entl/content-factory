@@ -29,12 +29,17 @@ from content_factory.api.views import (
     WaitingStep,
     WorkerState,
 )
+from content_factory.design_library.library import DesignLibrary
+from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.errors import StorageError
+from content_factory.pipeline.idea_designs import IdeaDesigns
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.pipeline import PipelineBusy
 from content_factory.pipeline.ports import IdeaConflict
+from content_factory.pipeline.vision_choices import VisionChoices
 from content_factory.pipeline.worker import work
+from content_factory.production.designs import DesignFolders
 from content_factory.production.episode import serial_slug
 from content_factory.settings import Secret
 from content_factory.storage.records import (
@@ -59,6 +64,12 @@ class Api:
         store = self.factory.open_store
         inbox = IdeaFiles(self.factory.data_dir)
         self.worker = WorkerState.RUNNING
+        library = DesignLibrary(
+            store,
+            DesignFolders(self.factory.data_dir),
+            DiskPictureFiles(self.factory.data_dir),
+        )
+        ideas = IdeaDesigns(inbox.read, library)
         self.board = BoardReader(
             store,
             lambda: self.worker,
@@ -66,9 +77,12 @@ class Api:
             RenderFiles(self.factory.data_dir).unfinished,
             DesignJobViews(store, self.factory.clock),
             TrendStore(self.factory.data_dir).listing,
+            ideas,
         )
         self.ideas = IdeaPosting(store, IdeaIntake(store, inbox))
-        self.decisions = OwnerDecisions(store, self.factory.decisions)
+        self.decisions = OwnerDecisions(
+            store, self.factory.decisions, VisionChoices(store, library, ideas)
+        )
         files = UsageFiles(self.factory.data_dir)
         self.usage = UsageReader(store, self.factory.clock, files, None)
 

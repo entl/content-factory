@@ -1,13 +1,15 @@
 """What the analysis needs from outside."""
 
 from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Protocol
 
-from content_factory.analysis.idea_rules import KeptIdea, KnownIdea
-from content_factory.production.designs import DesignSurvey
+from content_factory.analysis.idea_rules import KeptDesign, KeptIdea, KnownIdea
+from content_factory.storage.records import DesignEntryStatus
 from content_factory.trends.batch import TrendWrite
 from content_factory.trends.model import TrendListing
 
@@ -46,16 +48,46 @@ class IdeaMemory(Protocol):
         ...
 
 
-class UsableDesigns(Protocol):
-    def survey(self) -> DesignSurvey: ...
+@dataclass(frozen=True)
+class KnownDesign:
+    """An entry of the design library, without its instructions or kit."""
+
+    design_id: str
+    name: str
+    description: str | None
+    status: DesignEntryStatus
+    pictures: tuple[Path, ...]
+
+
+class DesignMemory(Protocol):
+    def known(self) -> Sequence[KnownDesign]: ...
+
+    def names_in_use(self) -> AbstractSet[str]:
+        """Those of every entry, archived ones included."""
+        ...
+
+    def proposed_waiting(self) -> int:
+        """How many of the researcher's proposed designs wait."""
+        ...
+
+    def new_id(self, name: str, reserved: Sequence[str]) -> str:
+        """An id for a design of that name, which nothing else has."""
+        ...
+
+    def save(self, design: KeptDesign) -> None:
+        """Save it as the researcher's proposal, with its reference pictures;
+        saving it again changes nothing.
+        """
+        ...
 
 
 @dataclass(frozen=True)
 class IdeaRequest:
-    """What one analysis is told about ideas."""
+    """What one analysis is told about ideas and the design library."""
 
-    room: int  # how many more may be saved
-    designs: tuple[str, ...]  # the usable ids
+    room: int  # how many more ideas may be saved
+    design_room: int  # how many more designs may be proposed
+    library: tuple[KnownDesign, ...]
     own_ideas: Mapping[str, str]  # the researcher's earlier ones: text by slug
 
 

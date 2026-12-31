@@ -11,6 +11,7 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from test_api_media import link_folder, put
 from test_api_reads_and_writes import IDEA, Api, seeded
+from test_idea_to_bible import add_design
 
 from content_factory.api.app import build_app
 from content_factory.api.web_build import WebBuild
@@ -429,3 +430,32 @@ def test_event_stream(api: Api) -> None:
             await request
 
     asyncio.run(scenario())
+
+
+def test_an_approval_may_choose_another_design(api: Api) -> None:
+    for design in ("v6", "w7"):
+        add_design(api.factory.data_dir, design)
+    api.factory.submit()
+    api.factory.run()
+    (question,) = api.factory.open_decisions()
+    path = f"/api/decisions/{question.id}"
+
+    with web(api) as client:
+        choice = client.get(f"{path}/designs", headers=OWNER).json()
+        gone = {"answer": "approve", "design": "gone"}
+        refused = client.post(f"{path}/answer", headers=OWNER, json=gone)
+        assert api.factory.open_decisions() == [question]
+        other = {"answer": "approve", "design": "w7"}
+        taken = client.post(f"{path}/answer", headers=OWNER, json=other)
+        late = client.post(f"{path}/answer", headers=OWNER, json=gone)
+
+    assert (choice["selected"], choice["suggested"]) == ("v6", None)
+    assert [each["id"] for each in choice["options"]] == ["v6", "w7"]
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": "the design gone is no longer available"}
+    assert taken.status_code == 200
+    assert late.status_code == 200  # the first answer wins
+    api.factory.run()
+    (again,) = api.factory.open_decisions()
+    assert "Design: w7." in again.reason
+    assert api.factory.world.calls("write") == []

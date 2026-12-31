@@ -8,6 +8,8 @@ from pathlib import Path
 
 from content_factory.errors import StorageError, VoiceError
 from content_factory.pipeline import design_wait
+from content_factory.pipeline.design_wait import DesignWait
+from content_factory.pipeline.idea_designs import IdeaDesigns
 from content_factory.pipeline.journal import Entry, Journal
 from content_factory.pipeline.outcome import Outcome, Verdict
 from content_factory.pipeline.ports import Clock, RequiredDesign
@@ -62,6 +64,8 @@ class StepExecutor:
         handlers: Mapping[Step, StepHandler],
         clock: Clock,
         plan_wait: timedelta,
+        design_wait: DesignWait,
+        idea_designs: IdeaDesigns,
     ) -> None:
         self._data_dir = data_dir
         self._open_store = open_store
@@ -70,6 +74,8 @@ class StepExecutor:
         self._handlers = handlers
         self._clock = clock
         self._plan_wait = plan_wait
+        self._design_wait = design_wait
+        self._idea_designs = idea_designs
 
     def execute(self, step: Step, position: Position) -> Finished | None:
         """The finished run of the position's round, or None while it waits.
@@ -118,14 +124,15 @@ class StepExecutor:
         if step != "vision":
             return Work(idea, serial, episode)
         serial = serial or self._start_serial(idea)
-        with self._open_store() as store:
-            design = design_wait.required_design(store, serial.id)
-        return Work(idea, serial, episode, design)
+        return Work(idea, serial, episode, self._design_wait.required_design(serial.id))
 
     def _start_serial(self, idea: Idea) -> Serial:
+        design = self._idea_designs.proposed(idea)
+        proposed = None if design is None else design.design_id
+
         def link(store: Store, serial: Serial) -> None:
             store.ideas.link_serial(idea.id, serial.id)
-            design_wait.tie(store, idea, serial)
+            design_wait.tie(store, idea, serial, proposed)
 
         return self._serials.start(idea.slug, also=link)
 

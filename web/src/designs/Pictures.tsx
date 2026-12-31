@@ -4,38 +4,48 @@ import { useServices } from "../live/services";
 import { ExternalLink } from "../ui/ExternalLink";
 import { Hint } from "../ui/Hint";
 
-export function Stills({ design }: { design: Design }) {
+interface Props {
+  design: Design;
+  /** What is shown below each picture, such as a field that replaces it. */
+  control?: (picture: DesignPicture, label: string) => ReactNode;
+}
+
+export function Stills({ design, control }: Props) {
   const stills = design.pictures.filter((each) => each.kind === "still");
   if (stills.length === 0) return null;
   return (
     <Group title="Our stills" columns="grid-cols-3 sm:grid-cols-6">
-      {stills.map((still, index) => (
-        <li key={still.id}>
-          <Picture design={design} picture={still} label={`${design.name}: still ${index + 1}`} />
-        </li>
-      ))}
+      {stills.map((still, index) => {
+        const label = `${design.name}: still ${index + 1}`;
+        return (
+          <li key={still.id} className="flex min-w-0 flex-col gap-1">
+            <Picture design={design} picture={still} label={label} />
+            {control?.(still, label)}
+          </li>
+        );
+      })}
     </Group>
   );
 }
 
-export function References({ design }: { design: Design }) {
+export function References({ design, control }: Props) {
   const references = design.pictures.filter((each) => each.kind === "reference");
   if (references.length === 0) return null;
   return (
     <Group title="References" columns="grid-cols-2 sm:grid-cols-4">
-      {references.map((reference, index) => (
-        <li key={reference.id} className="flex min-w-0 flex-col gap-1">
-          <Picture
-            design={design}
-            picture={reference}
-            label={`${design.name}: reference ${index + 1}`}
-          />
-          <p className="text-sm break-all">
-            <span className="font-medium">Reference</span>{" "}
-            {reference.source !== null && <ExternalLink address={reference.source} />}
-          </p>
-        </li>
-      ))}
+      {references.map((reference, index) => {
+        const label = `${design.name}: reference ${index + 1}`;
+        return (
+          <li key={reference.id} className="flex min-w-0 flex-col gap-1">
+            <Picture design={design} picture={reference} label={label} />
+            <p className="text-sm break-all">
+              <span className="font-medium">Reference</span>{" "}
+              {reference.source !== null && <ExternalLink address={reference.source} />}
+            </p>
+            {control?.(reference, label)}
+          </li>
+        );
+      })}
     </Group>
   );
 }

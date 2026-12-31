@@ -67,7 +67,8 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   ideas are described in [docs/ideas.md](docs/ideas.md): `proposals.py` (their
   form in the result), `idea_rules.py`, `closeness.py` and `idea_document.py`
   are pure, `idea_keeper.py` asks for, checks and saves them, and `idea_store.py`
-  touches the database and the files.
+  touches the database and the files, `design_store.py` the design library and
+  `thumbnails.py` builds and fetches video thumbnails.
 - `src/content_factory/design_jobs/`: the design job, described in
   [docs/design-job.md](docs/design-job.md). `rules.py`, `questions.py` and
   `results.py` are pure; `service.py` runs one step after all other work,
@@ -77,8 +78,9 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
 - `src/content_factory/design_library/`: the design library, described in
   [docs/design-library.md](docs/design-library.md). `rules.py` is pure;
   `library.py` joins the stored entries with the usable design folders,
-  `stills_maker.py` runs `render-design-stills` and `ports.py` is what they need
-  from outside. `picture_folder.py` and `sources.py` touch disk; `command.py`
+  `editor.py` makes the changes of the owner and the researcher, `images.py`
+  checks an uploaded picture, `stills_maker.py` runs `render-design-stills` and
+  `ports.py` is what they need from outside. `picture_folder.py` and `sources.py` touch disk; `command.py`
   wires the command. `stills.py` in the package root takes the stills from a
   video, for it and for the design job.
 - `src/content_factory/trends/`: the trends in shared memory, described in

@@ -19,6 +19,8 @@ class PictureFiles(Protocol):
 
     def path(self, design_id: str, kind: PictureKind, file_name: str) -> Path: ...
 
+    def delete(self, design_id: str, kind: PictureKind, file_name: str) -> None: ...
+
     def write(
         self, design_id: str, kind: PictureKind, file_name: str, content: bytes
     ) -> None:

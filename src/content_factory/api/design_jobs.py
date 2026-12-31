@@ -21,7 +21,18 @@ class DesignJobViews:
         return self._views([job])[0]
 
     def newest_by_idea(self) -> dict[str, DesignJobView]:
-        return {view.idea_slug: view for view in self._views(self._jobs())}
+        return {
+            view.idea_slug: view
+            for view in self._views(self._jobs())
+            if view.idea_slug is not None
+        }
+
+    def newest_by_design(self) -> dict[str, DesignJobView]:
+        return {
+            view.design_id: view
+            for view in self._views(self._jobs())
+            if view.design_id is not None
+        }
 
     def every(self) -> list[DesignJobView]:
         """The unfinished ones, oldest first, then the ended ones, newest first."""
@@ -50,6 +61,7 @@ class DesignJobViews:
                     id=job.id,
                     name=job.name,
                     idea_slug=job.idea_slug,
+                    design_id=job.design_id,
                     status=job.status,
                     step=job.step,
                     round=job.set_round,

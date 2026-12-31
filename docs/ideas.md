@@ -34,10 +34,25 @@ made by code from the inspiration, the analysis and the idea's place in its
 result, and ends in `-r`, so it never equals the slug of an idea from the API.
 When a file or an idea has it already, a number is added.
 
+## Designs of ideas
+
+An idea names one entry of the [design library](design-library.md), ready or
+proposed, or comes with a new proposed design: a name, a description and a brief.
+Either way the file holds the entry's id in its `## Design` section.
+
+For the director a reference to a ready design is a preference. A proposed one is
+the design of the serial's vision
+([design-job.md](design-job.md#a-serial-that-waits)).
+
 ## Design brief
 
-When no usable design fits, the idea has a brief in place of the `## Design`
-section. A made-up example:
+A brief has `look`, `colours`, `lettering` and `motion` of 1 to 300 characters
+each, and up to 5 references, each with an `http` or `https` address of up to 300
+characters and a note of up to 200 on what to take from it. The researcher gives
+at least 1 reference; yours may have none, with pictures instead.
+
+Ideas saved before the library hold a brief in their file, in place of the
+`## Design` section. A made-up example:
 
 ```markdown
 ## Design brief
@@ -47,34 +62,33 @@ section. A made-up example:
 - Lettering: Rounded hand-drawn capitals
 - Motion: Slow sideways drift, one thing moving at a time
 - Reference: https://example.com/paper-theatre (the depth of the layers)
-- Reference: https://example.org/night-poster (the two-colour light)
 ```
 
-`look`, `colours`, `lettering` and `motion` have 1 to 300 characters each. A brief
-has 1 to 5 references, each with an `http` or `https` address of up to 300
-characters and a note of up to 200 on what to take from it.
-
-A [design job](design-job.md) can build a design from a brief, when you start
-one. The director takes a brief as a preference when it chooses among the
-available designs, and is told not to open the addresses.
+**Create design** builds a design from such a brief. The director takes it as a
+preference when it chooses among the available designs, and is told not to open
+the addresses.
 
 ## Checks
 
 The researcher returns at most 10 ideas, each with an inspiration and why now
 (1 to 600 characters), 1 to 5 trend names, and exactly one of a design id and a
-brief. A result with an entry that breaks this is refused as a whole and
+new design. It returns at most 10 proposed designs without an idea, each with the
+trends it was seen in. A result with an entry that breaks this is refused as a whole and
 researched once more.
 
 Code then checks the ideas in the order returned, against the trends as the
 analysis leaves them. An idea is left out when:
 
 - a linked trend does not exist, is archived or is not rising or peak;
-- its design is not a usable design: a folder of `DATA_DIR/designs` with
-  `DESIGN.md`, `kit/` and a valid `render.json`;
+- it names a design that is not in the library or is archived;
+- its new design's name is in use, archived entries included, or the limit of
+  waiting proposed designs is reached;
 - it is too close to an earlier idea;
 - the limit is reached.
 
-The other ideas and the trend changes are saved. The log names the reason, never
+A new design is saved only with its idea. A proposed design without an idea is
+left out under the same rules for its trends, name and limit. The other ideas,
+designs and trend changes are saved. The log names the reason, never
 the idea's text.
 
 ## Too close
@@ -96,6 +110,10 @@ researcher also reads its own earlier ideas.
 ideas of the researcher that wait at once. One waits while it is in the inbox, or
 started with its serial still at the vision. The owner's ideas never count.
 Lowering the setting removes nothing; it only stops new ideas.
+
+`MAX_PROPOSED_DESIGNS` (default 20, a whole number above 0) is the most proposed
+designs of the researcher that wait at once: those still `proposed`. Yours never
+count.
 
 ## On the production line
 

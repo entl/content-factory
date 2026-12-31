@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import type { InboxIdea } from "../factory/model";
 import { useServices } from "../live/services";
@@ -6,6 +7,7 @@ import { useSecretEntry, type SecretEntry } from "../owner/useSecretEntry";
 import { Hint } from "../ui/Hint";
 import { Loaded } from "../ui/Loaded";
 import { LocalTime } from "../ui/LocalTime";
+import { Notice } from "../ui/Notice";
 import { Page } from "../ui/Page";
 import { ProgressDetails } from "../ui/ProgressDetails";
 import { Section } from "../ui/Section";
@@ -74,6 +76,14 @@ function Idea({ idea, secret, onStarted }: IdeaProps) {
         Added <LocalTime value={idea.created_at} />
       </Hint>
       <ProgressDetails progress={idea} />
+      {idea.design_needs_image !== null && (
+        <Notice tone="warning">
+          <p>
+            Its design needs an image.{" "}
+            <Link to={`/designs#design-${idea.design_needs_image}`}>Open the design</Link>
+          </p>
+        </Notice>
+      )}
       <IdeaDesign idea={idea} secret={secret} onStarted={onStarted} />
     </li>
   );
