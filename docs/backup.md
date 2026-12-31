@@ -56,8 +56,8 @@ next backup.
 
 ## What is in it
 
-- `memory/`, `designs/`, `design-jobs/`, `serials/`, `policy/`, `voices.json` and
-  `voice/usage.jsonl` (up to its last complete line)
+- `memory/`, `designs/`, `design-jobs/`, `design-pictures/`, `serials/`,
+  `policy/`, `voices.json` and `voice/usage.jsonl` (up to its last complete line)
 - every table of the database, read at one moment before the files
 
 ## What is left out

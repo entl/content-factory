@@ -14,8 +14,9 @@ An idea has at most one job that is unfinished or approved. A rejected one may b
 started again. The job keeps its own copy of the brief.
 
 The design's name, which is its id, is made from the brief's look. When a folder
-of `designs/` or another job has the name, in any letter case, a number is added.
-The name is checked again when the design is published.
+of `designs/`, another job or an entry of the [design library](design-library.md)
+has the name, in any letter case, a number is added. The name is checked again
+when the design is published.
 
 ## Steps
 
@@ -122,6 +123,11 @@ existing folder is never written to. `DESIGN.md` is the text you saw. When a job
 ends, approved or rejected, its working files are deleted and only `material/`
 stays, so that past decisions still show. The folder is backed up like `designs/`
 ([backup.md](backup.md)).
+
+Publishing also passes the 6 stills you approved on to the
+[design library](design-library.md), with the brief's look as the description. A
+file that cannot be copied is tried again, and the job ends only then. Without
+the kept stills the job ends all the same, and the entry has no pictures.
 
 A job is `ready`, `running`, `waiting` (for the plan), `asking` (you), `approved`
 or `rejected`. Its progress is saved after every step, so a restart repeats only

@@ -68,7 +68,7 @@ All values are settings.
 
 ## 4. Storage
 
-Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds ideas, serials, episodes, run status with each finished step's result, the pipeline's position, approvals, escalations, usage, publication records and metrics (see [adr/0006](adr/0006-saver-keeps-the-position-step-runs-decide.md)).
+Markdown and media live in folders under `DATA_DIR`, outside version control. Code reads them only through that setting, so a job worktree can use them too. Postgres holds the design library's entries, ideas, serials, episodes, run status with each finished step's result, the pipeline's position, approvals, escalations, usage, publication records and metrics (see [adr/0006](adr/0006-saver-keeps-the-position-step-runs-decide.md)).
 
 ```
 policy/          content policy
@@ -80,6 +80,7 @@ memory/
   playbook/      writing and retention rules, adapted from ai-videos
 designs/<id>/    DESIGN.md, the kit in kit/ and render.json (how to render)
 design-jobs/<job>/ a design being made, and what you were shown of it
+design-pictures/<id>/ stills and references of the design library
 sfx/             sound library with source, licence and "elevenlabs" label
 voices.json      the voice list: names, ElevenLabs voice IDs, descriptions
 agent-runs.jsonl one line per agent run attempt
@@ -98,7 +99,7 @@ serials/<slug>/
 The format of a trend file is in [trends.md](trends.md).
 
 - The final render and its sources are kept. 7 days after publication, leftover renders, check results and render logs are deleted; anything else stays ([cleanup.md](cleanup.md)).
-- Memory, designs, serial text and the database are backed up daily, while `serve` runs ([backup.md](backup.md)).
+- Memory, designs, their pictures, serial text and the database are backed up daily, while `serve` runs ([backup.md](backup.md)).
 - `voice` still records and counts its usage in `voice/usage.jsonl` (see [voice.md](voice.md)). `content-factory import-voice-usage` copies those requests into the database; running it again adds nothing twice.
 
 ## 5. Production line
@@ -239,6 +240,7 @@ If a serial has a published episode, it is finished, and the director may shorte
 
 ## 7. Designs
 
+- The **design library** lists every design and proposed design with a name, description, pictures and status: proposed, being made, ready or archived. A usable folder in `designs/` makes a design ready unless it is archived ([design-library.md](design-library.md), [adr/0019](adr/0019-library-entries-in-the-database-pictures-apart.md)).
 - v4, v5 and v6 are copied from the earlier ai-videos project into `DATA_DIR/designs` and adapted, because their instructions stop for approval. The original folder is not changed.
 - `content-factory import-design <id>` does the copying: instructions to `designs/<id>/DESIGN.md`, the kit to `designs/<id>/kit/` and the sound library to `sfx/`. It refuses to overwrite a design changed since its import unless forced, and always keeps changed sounds. It does not adapt the instructions.
 - A new design starts from a design brief and runs as a separate job: specification, **owner approval of `DESIGN.md`**, kit, demo stills, comparison with references, **owner approval of the design** ([design-job.md](design-job.md)). It is in `designs/` only once approved.
@@ -282,7 +284,8 @@ The UI reads and writes through the local API ([api.md](api.md)), which refuses 
 - **Board:** serials, episodes, current step, live agent activity, waiting reason
 - **Decisions:** everything open, with preview, comment and buttons
 - **Inbox:** ideas, including the owner's own
-- **Library:** visions, bibles, scripts, videos, designs, sounds
+- **Library:** visions, bibles, scripts, videos, sounds
+- **Designs:** the design library with its pictures, archived designs apart
 - **Memory:** trends, suggestions, lessons. For trends: the active and the archived ones with stage, last-seen date, evidence and the ideas made from each, the state of collection and analysis, and **Run analysis now**. Suggestions and lessons come with feedback
 - **Publishing:** calendar and draft status
 - **Usage:** Claude plan, ElevenLabs credits, disk
