@@ -8,6 +8,7 @@ import { App } from "../src/App";
 import type {
   Board,
   Decision,
+  Design,
   DesignJob,
   Draft,
   Episode,
@@ -52,6 +53,7 @@ export class FakeServer {
   /** Open and answered; the list has the open ones. */
   decisions: Decision[] = [];
   designJobs: DesignJob[] = [];
+  designs: Design[] = [];
   trends: Trends = { active: [], archived: [], unreadable: [] };
   research: ResearchStatus = research();
   drafts: Draft[] = [];
@@ -88,6 +90,7 @@ export class FakeServer {
     if (url === "/api/inbox") return json(this.inbox);
     if (url === "/api/usage") return json(this.usage);
     if (url === "/api/design-jobs") return json(this.designJobs);
+    if (url === "/api/designs") return json(this.designs);
     if (url === "/api/trends") return json(this.trends);
     if (url === "/api/research") return json(this.research);
     if (url === "/api/publications/unconfirmed") return json(this.drafts);
@@ -178,6 +181,15 @@ export function start(path = "/", server = new FakeServer(), retryMs = 10) {
   const stream = () => streams.at(-1)!;
   return { server, streams, stream };
 }
+
+export const design = (changes: Partial<Design> = {}): Design => ({
+  id: "paper-cut",
+  name: "paper-cut",
+  description: null,
+  status: "ready",
+  pictures: [],
+  ...changes,
+});
 
 export const stepRun = (changes: Partial<StepRun> = {}): StepRun => ({
   id: 1,

@@ -4,6 +4,7 @@ import type {
   AnswerResult,
   Board,
   Decision,
+  Design,
   DesignJob,
   Draft,
   IdeaStatus,
@@ -44,6 +45,14 @@ export class HttpApi implements FactoryApi {
 
   usage(): Promise<Usage> {
     return this.#read<Usage>("/api/usage");
+  }
+
+  designs(): Promise<Design[]> {
+    return this.#read<Design[]>("/api/designs");
+  }
+
+  designPictureUrl(designId: string, pictureId: number): string {
+    return `/api/designs/${encodeURIComponent(designId)}/pictures/${pictureId}`;
   }
 
   trends(): Promise<Trends> {
