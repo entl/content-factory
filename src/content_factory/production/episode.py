@@ -115,6 +115,21 @@ class EpisodePaths:
 
 
 @dataclass(frozen=True)
+class DemoPaths(EpisodePaths):
+    """A demo episode, which lies in a folder of its own and not in a serial."""
+
+    folder: Path
+
+    @property
+    def serial(self) -> Path:
+        return self.folder.parent
+
+    @property
+    def episode(self) -> Path:
+        return self.folder
+
+
+@dataclass(frozen=True)
 class Design:
     folder: Path
     render_command: tuple[str, ...]

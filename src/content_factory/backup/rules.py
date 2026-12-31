@@ -7,7 +7,14 @@ from pathlib import PurePath
 
 from content_factory.files import SKIPPED_FOLDERS, is_temporary
 
-TOP_FOLDERS = ("memory", "designs", "design-jobs", "serials", "policy")
+TOP_FOLDERS = (
+    "memory",
+    "designs",
+    "design-jobs",
+    "design-pictures",
+    "serials",
+    "policy",
+)
 TOP_FILES = (("voices.json",), ("voice", "usage.jsonl"))
 # The parts of DATA_DIR in which installed or generated folders are left out.
 _PRODUCING = ("designs", "design-jobs", "serials")

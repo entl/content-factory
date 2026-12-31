@@ -15,8 +15,10 @@ from content_factory.api.command import DEFAULT_PORT, run_serve
 from content_factory.backup.command import list_backups, run_backup, run_restore
 from content_factory.cleanup.command import preview_cleanup
 from content_factory.data_dir import create_layout
+from content_factory.design_library.command import render_design_stills
 from content_factory.errors import (
     BackupError,
+    DesignStillsRunning,
     ServeError,
     StartupRefused,
     StorageError,
@@ -171,6 +173,10 @@ def _analyse_trends(args: argparse.Namespace) -> int:
     return 0
 
 
+def _render_design_stills(args: argparse.Namespace) -> int:
+    return 0 if render_design_stills() else 1
+
+
 def _backup(args: argparse.Namespace) -> int:
     run_backup()
     return 0
@@ -239,6 +245,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--force", action="store_true", help="overwrite a design changed after import"
     )
     importer.set_defaults(run=_import_design)
+    stills = commands.add_parser(
+        "render-design-stills", help="make stills for the ready designs without any"
+    )
+    stills.set_defaults(run=_render_design_stills)
     check = commands.add_parser("check-video", help="check a rendered episode")
     check.add_argument("episode", type=Path, metavar="episode-folder")
     check.set_defaults(run=_check_video)
@@ -312,6 +322,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         AnalysisPending,
         BackupError,
         CheckError,
+        DesignStillsRunning,
         ImportRefused,
         NotReady,
         RunRefused,

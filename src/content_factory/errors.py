@@ -43,3 +43,7 @@ class StartupRefused(Exception):
 
 class BackupError(Exception):
     """A backup or restore failed. The message is one line with no secret."""
+
+
+class DesignStillsRunning(Exception):
+    """Another `render-design-stills` works on the same `DATA_DIR`."""

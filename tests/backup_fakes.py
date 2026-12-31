@@ -26,6 +26,8 @@ INCLUDED = {
     "designs/plain/render.json": b"{}",
     "designs/plain/.import.json": b"{}",
     "designs/out/DESIGN.md": b"a design that is called out",
+    "design-pictures/plain/stills/still-1.jpg": b"a made-up still",
+    "design-pictures/plain/references/one.png": b"a made-up reference",
     "serials/fox/vision.md": b"a fox",
     "serials/fox/assets/fox.png": b"\x89PNG made up",
     "serials/fox/episodes/ep-01/run/state.json": b"{}",
@@ -87,6 +89,11 @@ INSERT INTO episodes (channel_id, serial_id, number, status)
     VALUES ('c', 1, 1, 'approved');
 INSERT INTO step_runs (channel_id, idea_id, step, round, status, result)
     VALUES ('c', 1, 'vision', 1, 'running', '{"a": "\n"}');
+INSERT INTO design_entries (channel_id, design_id, status, brief)
+    VALUES ('c', 'plain', 'proposed', '{"look": "made up"}');
+INSERT INTO design_pictures (channel_id, entry_id, kind, file_name, position,
+        source)
+    VALUES ('c', 1, 'reference', 'one.png', 1, 'https://example.com/a');
 INSERT INTO agent_runs (channel_id, step_run_id, started_at, role, attempt, model,
         duration_seconds, outcome)
     VALUES ('c', 1, now(), 'director', 1, 'm', 1.5, 'success');

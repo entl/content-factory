@@ -3,34 +3,18 @@
 The demo goes the way production renders: through the command of `render.json`.
 """
 
-from dataclasses import dataclass
 from pathlib import Path
 
 from content_factory import ffmpeg
 from content_factory.design_jobs.ports import UnusableKit
 from content_factory.design_jobs.workshop import DiskWorkshop
 from content_factory.files import is_link
-from content_factory.production.episode import Design, EpisodePaths
+from content_factory.production.episode import DemoPaths, Design
 from content_factory.production.ports import Renderer, RenderNotStarted
+from content_factory.stills import extract_stills
 
-STILLS = 6
 _WIDTH, _HEIGHT, _FRAME_RATE = 1080, 1920, 30
 _NAME = "demo"
-
-
-@dataclass(frozen=True)
-class DemoPaths(EpisodePaths):
-    """The demo episode, which lies in the job's folder and not in a serial."""
-
-    folder: Path
-
-    @property
-    def serial(self) -> Path:
-        return self.folder.parent
-
-    @property
-    def episode(self) -> Path:
-        return self.folder
 
 
 class RenderedDemo:
@@ -62,13 +46,7 @@ class RenderedDemo:
             if stream is None:
                 raise UnusableKit("the demo has no picture")
             _check_form(stream)
-            # From the middle of each of equal parts.
-            stills = [
-                ffmpeg.extract_frame(
-                    tools, video, stream, probe.duration * (part + 0.5) / STILLS
-                )
-                for part in range(STILLS)
-            ]
+            stills = extract_stills(tools, video, stream, probe.duration)
         except ffmpeg.MediaError as error:
             raise UnusableKit(f"the demo video cannot be read: {error}") from None
         folder = self._workshop.emptied_stills_folder(job_id)

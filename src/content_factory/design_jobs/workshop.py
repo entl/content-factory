@@ -62,6 +62,11 @@ class DiskWorkshop:
     def stills(self, job_id: int) -> tuple[Path, ...]:
         return tuple(sorted(self.stills_folder(job_id).glob("*.jpg")))
 
+    def shown_stills(self, job_id: int, round_number: int) -> tuple[Path, ...]:
+        self._job_folder(job_id)  # refuses a link
+        folder = self._data_dir / self.material(job_id, round_number)
+        return tuple(sorted(each for each in folder.glob("*.jpg") if not is_link(each)))
+
     def write_design(self, job_id: int, specification: str) -> None:
         write_atomically(self.folder(job_id) / DESIGN_FILE, specification.encode())
 
