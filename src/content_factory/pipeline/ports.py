@@ -47,7 +47,8 @@ class DesignInTheMaking:
     """The design a vision has to be written for, which does not exist yet."""
 
     name: str
-    brief: str  # of its design job, as JSON
+    brief: str  # of its design job or library entry, as JSON
+    untrusted: bool = False  # a researcher's words that nobody has approved
 
 
 RequiredDesign = ApprovedDesign | DesignInTheMaking

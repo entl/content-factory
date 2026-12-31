@@ -6,6 +6,7 @@ import type {
   Decision,
   Design,
   DesignJob,
+  DesignProposal,
   Draft,
   IdeaStatus,
   InboxIdea,
@@ -13,6 +14,7 @@ import type {
   ResearchStatus,
   Trends,
   Verdict,
+  VisionChoice,
 } from "./model";
 import type { Usage } from "./usage";
 
@@ -37,7 +39,32 @@ export type ConfirmOutcome = { kind: "confirmed" } | WriteFailure;
 export type DesignOutcome = { kind: "started" } | WriteFailure;
 export type AnalysisOutcome = { kind: "requested" } | WriteFailure;
 
-export interface FactoryApi {
+export type ChangeOutcome = { kind: "changed" } | WriteFailure;
+
+/** The owner's changes of the design library. None of them rejects. */
+export interface LibraryWrites {
+  proposeDesign(proposal: DesignProposal, secret: string): Promise<ChangeOutcome>;
+  /** A blank description removes it. */
+  renameDesign(
+    designId: string,
+    name: string,
+    description: string,
+    secret: string,
+  ): Promise<ChangeOutcome>;
+  addDesignPicture(designId: string, picture: Blob, secret: string): Promise<ChangeOutcome>;
+  replaceDesignPicture(
+    designId: string,
+    pictureId: number,
+    picture: Blob,
+    secret: string,
+  ): Promise<ChangeOutcome>;
+  archiveDesign(designId: string, secret: string): Promise<ChangeOutcome>;
+  restoreDesign(designId: string, secret: string): Promise<ChangeOutcome>;
+  /** Starts the design job of a proposed design, which uses the Claude plan. */
+  buildDesign(designId: string, secret: string): Promise<ChangeOutcome>;
+}
+
+export interface FactoryApi extends LibraryWrites {
   board(): Promise<Board>;
   inbox(): Promise<InboxIdea[]>;
   usage(): Promise<Usage>;
@@ -58,16 +85,22 @@ export interface FactoryApi {
   /** The open ones. */
   decisions(): Promise<Decision[]>;
   decision(id: number): Promise<Decision>;
+  /** Null unless the decision approves a vision. */
+  decisionDesigns(decisionId: number): Promise<VisionChoice | null>;
   material(decisionId: number): Promise<MaterialListing>;
   /** Where a listed material file is, for an element that loads it itself. */
   materialUrl(decisionId: number, path: string): string;
   materialText(decisionId: number, path: string): Promise<string>;
-  /** `instructions` go with `request_changes` only. Never rejects. */
+  /**
+   * `instructions` go with `request_changes` only, and `design` with `approve`:
+   * another design than the vision's. Never rejects.
+   */
   answer(
     decisionId: number,
     verdict: Verdict,
     instructions: string | null,
     secret: string,
+    design?: string | null,
   ): Promise<AnswerOutcome>;
   unconfirmedDrafts(): Promise<Draft[]>;
   /** Never rejects. */

@@ -316,3 +316,50 @@ describe("the count of open decisions", () => {
     await expect.poll(() => link().textContent).toBe("Decisions");
   });
 });
+
+describe("the design of a vision", () => {
+  const option = (id: string, name: string, built = true, available = true) => ({
+    id,
+    name,
+    built,
+    available,
+  });
+
+  async function choosing() {
+    const server = serverWith();
+    server.choices.set(1, {
+      selected: "v6",
+      suggested: "ink",
+      options: [
+        option("v6", "Lamp"),
+        option("ink", "Ink", false),
+        option("bare", "Bare", false, false),
+      ],
+    });
+    await open(server);
+    const field = await screen.findByRole("combobox", { name: "Design of fox-p: vision" });
+    return { server, field };
+  }
+
+  it("selects the vision's design and marks what the others are", async () => {
+    const { server, field } = await choosing();
+
+    expect(field).toHaveValue("v6");
+    expect(
+      screen.getByRole("option", { name: "Ink (not built, Researcher's suggestion)" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Bare (not built, no picture)" })).toBeDisabled();
+    await userEvent.click(button("Approve"));
+
+    expect(JSON.parse(posts(server)[0]!.body!)).toEqual({ answer: "approve" });
+  });
+
+  it("sends another design with the approval, and says the vision is rewritten", async () => {
+    const { server, field } = await choosing();
+
+    await userEvent.selectOptions(field, "ink");
+    await userEvent.click(button("Rewrite vision for this design"));
+
+    expect(JSON.parse(posts(server)[0]!.body!)).toEqual({ answer: "approve", design: "ink" });
+  });
+});

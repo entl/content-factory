@@ -6,13 +6,16 @@ Reading it writes nothing, so a design placed by hand needs no registration.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from content_factory.design_library.ports import PictureFiles, UsableDesigns
-from content_factory.design_library.rules import shown_status
+from content_factory.design_library.rules import UNBUILT, shown_status
+from content_factory.production.designs import DesignSurvey
 from content_factory.storage.records import (
     DesignEntry,
     DesignEntryStatus,
     DesignPicture,
+    IdeaOrigin,
     NewDesignEntry,
     PictureKind,
 )
@@ -34,6 +37,13 @@ class LibraryDesign:
     description: str | None
     status: DesignEntryStatus
     pictures: tuple[LibraryPicture, ...]
+    brief: Any = None  # as stored, as JSON
+    origin: IdeaOrigin | None = None
+    usable: bool = False  # its folder holds a design episodes can be made in
+
+    @property
+    def is_unbuilt(self) -> bool:
+        return self.status in UNBUILT
 
 
 class DesignLibrary:
@@ -43,6 +53,16 @@ class DesignLibrary:
         self._open_store = open_store
         self._folders = folders
         self._files = files
+
+    def find(self, design_id: str) -> LibraryDesign | None:
+        """The listed design with the id."""
+        return next((d for d in self.designs() if d.design_id == design_id), None)
+
+    def reference_pictures(self, design_id: str) -> tuple[Path, ...]:
+        design = self.find(design_id)
+        if design is None:
+            return ()
+        return tuple(p.path for p in design.pictures if p.kind == "reference")
 
     def designs(self) -> list[LibraryDesign]:
         """The listed ones, by name, ignoring case."""
@@ -73,7 +93,7 @@ class DesignLibrary:
         if status is None:
             return None
         if entry is None:
-            return LibraryDesign(design_id, design_id, None, status, ())
+            return LibraryDesign(design_id, design_id, None, status, (), usable=usable)
         shown = tuple(
             LibraryPicture(
                 each.id,
@@ -86,7 +106,16 @@ class DesignLibrary:
             and self._files.can_show(design_id, each.kind, each.file_name)
         )
         name = entry.name or design_id
-        return LibraryDesign(design_id, name, entry.description, status, shown)
+        return LibraryDesign(
+            design_id,
+            name,
+            entry.description,
+            status,
+            shown,
+            entry.brief,
+            entry.origin,
+            usable,
+        )
 
     def add_published(
         self, design_id: str, description: str, stills: Sequence[Path]
@@ -117,3 +146,21 @@ class DesignLibrary:
         for name, content in zip(names, stills, strict=True):
             self._files.write(design_id, "still", name, content)
         return names
+
+
+class OfferedDesigns:
+    """The usable designs a new vision may name: all but the archived ones."""
+
+    def __init__(self, folders: UsableDesigns, open_store: OpenStore) -> None:
+        self._folders = folders
+        self._open_store = open_store
+
+    def survey(self) -> DesignSurvey:
+        survey = self._folders.survey()
+        with self._open_store() as store:
+            entries = store.design_library.list_all()
+        archived = {each.design_id for each in entries if each.status == "archived"}
+        available = tuple(
+            each for each in survey.available if each.folder.name not in archived
+        )
+        return DesignSurvey(available, survey.problems)

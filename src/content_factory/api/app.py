@@ -21,6 +21,7 @@ from content_factory.api.designs import DesignViews
 from content_factory.api.file_stamps import FileStamps
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.inputs import InvalidInput
+from content_factory.api.library_changes import DesignChanges
 from content_factory.api.material_library import MaterialLibrary
 from content_factory.api.media import MediaLibrary
 from content_factory.api.middleware import AccessControl, NoSniff
@@ -38,16 +39,25 @@ from content_factory.collection.status import CollectionStatus
 from content_factory.decisions import DecisionService
 from content_factory.design_jobs.asking import (
     DesignRequests,
+    LibraryBuilds,
     NotStartable,
     UnknownIdea,
 )
 from content_factory.design_jobs.workshop import DiskWorkshop
+from content_factory.design_library.editor import LibraryEditor
+from content_factory.design_library.errors import (
+    InvalidDesign,
+    RefusedChange,
+    UnknownDesign,
+)
 from content_factory.design_library.library import DesignLibrary
 from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.errors import StorageError
+from content_factory.pipeline.idea_designs import IdeaDesigns
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.ports import Clock, IdeaConflict
+from content_factory.pipeline.vision_choices import VisionChoices
 from content_factory.production.designs import DesignFolders
 from content_factory.publish_confirmation import StorePublishConfirmation
 from content_factory.settings import Secret
@@ -92,12 +102,16 @@ def build_app(
     changes = ChangeFeed(
         Fingerprint(open_store, worker_state, stamps, collection.fingerprint)
     )
-    owner_decisions = OwnerDecisions(open_store, decisions)
     design_jobs = DesignJobViews(open_store, clock)
     idea_files = IdeaFiles(data_dir)
     trends = TrendStore(data_dir)
-    library = DesignLibrary(
-        open_store, DesignFolders(data_dir), DiskPictureFiles(data_dir)
+    folders, pictures = DesignFolders(data_dir), DiskPictureFiles(data_dir)
+    library = DesignLibrary(open_store, folders, pictures)
+    workshop = DiskWorkshop(data_dir)
+    editor = LibraryEditor(open_store, folders, pictures, workshop)
+    idea_designs = IdeaDesigns(idea_files.read, library)
+    owner_decisions = OwnerDecisions(
+        open_store, decisions, VisionChoices(open_store, library, idea_designs)
     )
     endpoints = Endpoints(
         board=BoardReader(
@@ -107,6 +121,7 @@ def build_app(
             RenderFiles(data_dir).unfinished,
             design_jobs,
             trends.listing,
+            idea_designs,
         ),
         decisions=owner_decisions,
         ideas=IdeaPosting(open_store, intake),
@@ -118,15 +133,15 @@ def build_app(
         ),
         changes=changes,
         analyses=AnalysisRequests(open_store, clock, scheduled_analysis),
-        designs=DesignRequests(
-            open_store, idea_files.read, DiskWorkshop(data_dir), clock
-        ),
+        designs=DesignRequests(open_store, idea_files.read, workshop, clock),
         design_jobs=design_jobs,
         trends=TrendViews(open_store, trends.listing, idea_files.read),
         research=ResearchReader(
             open_store, clock, scheduled_analysis, worker_state, collection
         ),
-        library=DesignViews(library),
+        library=DesignViews(library, design_jobs),
+        library_changes=DesignChanges(editor),
+        builds=LibraryBuilds(open_store, library, clock),
     )
     # The interactive docs load scripts from a CDN.
     app = FastAPI(
@@ -171,6 +186,18 @@ def _answer_errors(app: FastAPI) -> None:
     @app.exception_handler(NotStartable)
     def not_startable(request: Request, error: NotStartable) -> JSONResponse:
         return fixed(409, str(error))
+
+    @app.exception_handler(UnknownDesign)
+    def unknown_design(request: Request, error: UnknownDesign) -> JSONResponse:
+        return fixed(404, "not found")
+
+    @app.exception_handler(RefusedChange)
+    def refused_change(request: Request, error: RefusedChange) -> JSONResponse:
+        return fixed(409, str(error))
+
+    @app.exception_handler(InvalidDesign)
+    def invalid_design(request: Request, error: InvalidDesign) -> JSONResponse:
+        return fixed(422, str(error))
 
     @app.exception_handler(StorageError)
     def unavailable(request: Request, error: StorageError) -> JSONResponse:

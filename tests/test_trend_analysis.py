@@ -3,6 +3,7 @@
 import json
 import os
 import threading
+from collections.abc import Mapping
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -24,7 +25,9 @@ from content_factory.analysis.command import idea_keeper
 from content_factory.analysis.ports import Brief, Research, Researcher, ResultCheck
 from content_factory.analysis.researcher import RoleResearcher
 from content_factory.analysis.service import TrendAnalysis
+from content_factory.analysis.thumbnails import Thumbnails
 from content_factory.api.usage_files import UsageFiles
+from content_factory.collection.ports import SourceError
 from content_factory.collection.rules import collection_name
 from content_factory.collection.store import DiskCollectionStore
 from content_factory.locking import file_lock
@@ -81,6 +84,7 @@ def found(
         "updates": updates or [],
         "additions": additions or [],
         "ideas": ideas or [],
+        "designs": [],
     }
 
 
@@ -103,12 +107,29 @@ class FakeResearcher:
         return Research(given, {})
 
 
+class ThumbnailHost:
+    """Fake of the thumbnail host: it has the pictures it is given."""
+
+    def __init__(self) -> None:
+        self.pictures: dict[str, bytes] = {}  # by video id
+        self.asked: list[str] = []
+
+    def get(self, path: str, headers: Mapping[str, str] | None = None) -> bytes:
+        self.asked.append(path)
+        try:
+            return self.pictures[path.split("/")[2]]
+        except KeyError:
+            raise SourceError("there is no such thumbnail") from None
+
+
 class Analyses:
     def __init__(self, database: Secret, folder: Path) -> None:
         self.factory = Factory(database, folder)
         self.data_dir = self.factory.data_dir
         self.clock = self.factory.clock
         self.trends = TrendStore(self.data_dir)
+        self.max_proposed = 20
+        self.thumbnail_host = ThumbnailHost()
         self.max_waiting = 5
 
     def analysis(self, researcher: Researcher, scheduled: bool = True) -> TrendAnalysis:
@@ -116,7 +137,13 @@ class Analyses:
             open_store=self.factory.open_store,
             trends=self.trends,
             researcher=researcher,
-            ideas=idea_keeper(self.data_dir, self.factory.open_store, self.max_waiting),
+            ideas=idea_keeper(
+                self.data_dir,
+                self.factory.open_store,
+                self.max_waiting,
+                self.max_proposed,
+                Thumbnails(self.thumbnail_host),
+            ),
             clock=self.clock,
             scheduled=scheduled,
             plan_wait=timedelta(minutes=30),
@@ -133,6 +160,7 @@ class Analyses:
             trends=self.trends,
             clock=self.clock,
             max_turns=MAX_TURNS,
+            thumbnails=Thumbnails(self.thumbnail_host),
         )
 
     def request(self, scheduled: bool = True) -> None:

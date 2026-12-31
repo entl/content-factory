@@ -1,22 +1,35 @@
 # The design job
 
-A design job turns the design brief of an idea ([ideas.md](ideas.md#design-brief))
-into a design in `DATA_DIR/designs` that you have approved. A serial that starts
-from the idea meanwhile [waits for it](#a-serial-that-waits).
+A design job turns a design brief into a design in `DATA_DIR/designs` that you
+have approved. The brief is that of a proposed design of the
+[library](design-library.md), or of an idea saved with one
+([ideas.md](ideas.md#design-brief)). A serial that refers to it
+[waits for it](#a-serial-that-waits).
 
 ## Start one
 
-In the Inbox, press **Create design** beside an idea that has a usable brief, or
-send `POST /api/inbox/{slug}/design` ([api.md](api.md#endpoints)). Nothing else
-starts a job. It only saves the request; the pipeline worker does the work.
+It starts in one of three ways, each an act of yours, and only saves the request;
+the pipeline worker does the work. A job uses the Claude plan.
 
-An idea has at most one job that is unfinished or approved. A rejected one may be
-started again. The job keeps its own copy of the brief.
+- **Build** beside a proposed design on the Designs tab
+  (`POST /api/designs/{id}/build`).
+- Approving the vision of a serial whose design is a proposed one with no
+  unfinished job ([adr/0020](adr/0020-approving-a-vision-may-start-a-design-job.md)).
+- **Create design** beside an idea in the Inbox that has a brief
+  (`POST /api/inbox/{slug}/design`).
 
-The design's name, which is its id, is made from the brief's look. When a folder
-of `designs/`, another job or an entry of the [design library](design-library.md)
-has the name, in any letter case, a number is added. The name is checked again
-when the design is published.
+A proposed design has at most one unfinished job, shared by all ideas and serials
+that refer to it. It needs a picture. Its job takes the entry's id as the
+design's name, and its reference pictures are given to the specifier and the
+comparer. Approval makes the same entry ready, with the 6 stills added and the
+references kept. When you reject it the entry is archived; restore it to build it
+again.
+
+An idea's job: an idea has at most one job that is unfinished or approved. A
+rejected one may be started again. The design's name is made from the brief's
+look. When a folder of `designs/`, another job or a library entry has the name, in
+any letter case, a number is added. The name is checked again when the design is
+published. The job keeps its own copy of the brief.
 
 ## Steps
 
@@ -71,7 +84,15 @@ kit was built with yet; accepting the text keeps them all.
 ## A serial that waits
 
 A serial that starts while its idea's job is unfinished or approved is tied to
-that job. A job rejected before then is ignored.
+that job. A job rejected before then is ignored. A serial of a researcher's idea
+that refers to a proposed design is tied to that design.
+
+- While a referred proposed design has no picture, the idea stays in the Inbox,
+  marked "Its design needs an image", and other ideas go first.
+- When the design was archived or rejected before the vision was written, the
+  director chooses among the ready ones.
+- Approving the vision of an unbuilt design starts its build, unless one is open.
+  The question says so, in the UI and in Telegram.
 
 - The director writes the vision for that design and is offered no other. While
   the design is being made, it gets the design's name and the job's brief, and
@@ -92,6 +113,19 @@ that job. A job rejected before then is ignored.
 A design step still gives way to every other step, so a serial can wait long
 while another one is produced. To end a wait, reject the job at one of its
 questions.
+
+### Choosing another design
+
+When you approve a vision in the UI you can pick another design: a ready one, or
+a proposed one, marked "not built". One without a picture cannot be picked, and
+archived ones are not listed. The design the researcher suggested is marked when
+the vision is for another. With the vision's own design, approving works as
+above. With another, the director rewrites the vision for that design only and
+you are asked again; nothing is built before the second approval. A job of the
+design you left goes on, and the serial no longer waits for it. A design that
+became unavailable meanwhile is refused with the reason. Telegram names the
+design and offers no choice
+([adr/0021](adr/0021-a-decision-can-carry-a-chosen-option.md)).
 
 ## When it runs
 

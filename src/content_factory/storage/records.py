@@ -149,6 +149,7 @@ class Answer:
     answer: Verdict
     answered_via: AnswerChannel
     instructions: str | None = None
+    choice: str | None = None  # of a design, when approving a vision
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -162,6 +163,7 @@ class Decision(NewDecision):
     answered_via: AnswerChannel | None
     answered_at: datetime | None
     asked_at: datetime | None  # when every notifier was last told
+    choice: str | None
 
 
 @dataclass(frozen=True)
@@ -268,6 +270,7 @@ class Analysis:
     decision_id: int | None
     answered_at: datetime | None
     failure_reason: str | None
+    designs: Any  # the proposed designs it saves, as JSON
 
 
 DesignTieState = Literal["tied", "waiting", "ended"]
@@ -275,10 +278,15 @@ DesignTieState = Literal["tied", "waiting", "ended"]
 
 @dataclass(frozen=True, kw_only=True)
 class NewDesignTie:
-    """A serial and the design job of its idea."""
+    """A serial and the design its vision is written for.
+
+    It has the design job of its idea, or a design of the library, which gets a
+    job only once the vision is approved.
+    """
 
     serial_id: int
-    design_job_id: int
+    design_job_id: int | None = None
+    design_id: str | None = None  # of the library
     channel_id: str = DEFAULT_CHANNEL
 
 
@@ -346,7 +354,10 @@ DesignQuestion = Literal["approval", "rounds", "failure"]
 
 @dataclass(frozen=True, kw_only=True)
 class NewDesignJob:
-    idea_slug: str
+    """For the brief of an idea, or for a proposed design of the library."""
+
+    idea_slug: str | None = None
+    design_id: str | None = None
     name: str  # of the design; its id once published
     brief: Any  # the job's own copy of the idea's design brief, as JSON
     requested_at: datetime

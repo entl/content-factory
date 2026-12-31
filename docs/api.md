@@ -120,18 +120,28 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/decisions/{id}/material` | The files of a decision's [material](#material) |
 | `GET /api/decisions/{id}/material/{path}` | One of them; byte ranges work |
 | `GET /api/publications/unconfirmed` | The sent drafts not yet confirmed as published |
-| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin` (`owner` or `researcher`), `design_brief` (whether it has a usable one), `design_job` (the newest one, or null) and `trends` ([see below](#trends-and-research)) |
+| `GET /api/inbox` | The ideas not yet started, oldest first, each with its `origin` (`owner` or `researcher`), `design_brief` (whether it has a usable one), `design_job` (the newest one, or null), `design_needs_image` (the proposed design without a picture that holds it, or null) and `trends` ([see below](#trends-and-research)) |
 | `GET /api/trends` | The [trends](trends.md) and the ideas made from them ([see below](#trends-and-research)) |
 | `GET /api/research` | Where the [trend analysis](trend-analysis.md) and the [collection](collection.md) stand ([see below](#trends-and-research)) |
-| `GET /api/design-jobs` | Every [design job](design-job.md), the unfinished ones first, oldest first, then the approved and rejected ones, newest first: `id`, `name`, `idea_slug`, `status`, `step`, `round`, `waiting_for` (`production`, `plan`, `owner` or null), `waits_until` and `decision_id` |
+| `GET /api/design-jobs` | Every [design job](design-job.md), the unfinished ones first, oldest first, then the approved and rejected ones, newest first: `id`, `name`, `idea_slug`, `design_id` (of the library; one of the two is null), `status`, `step`, `round`, `waiting_for` (`production`, `plan`, `owner` or null), `waits_until` and `decision_id` |
 | `GET /api/designs` | The [design library](design-library.md), by display name ignoring case ([see below](#designs)) |
 | `GET /api/designs/{id}/pictures/{picture id}` | One picture of a listed entry |
+| `GET /api/decisions/{id}/designs` | For a vision's approval `selected`, `suggested` (by the researcher, or null) and `options` with `id`, `name`, `built` and `available`; else null |
 | `GET /api/usage` | This UTC month's [use](#usage) of Claude and ElevenLabs, and the disk space |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
 | `POST /api/inbox` | Adds an idea |
 | `POST /api/inbox/{slug}/design` | Starts a [design job](design-job.md): 202 with the job; 200 with the one that is unfinished or approved; 404 for an unknown idea; 409 when the idea has left the inbox or has no usable brief |
 | `POST /api/decisions/{id}/answer` | Answers a decision |
+| `POST /api/designs` | [Proposes a design](design-library.md#your-changes): `name`, `description`, `look`, `colours`, `lettering`, `motion` and `links`; 201 with its `id` |
+| `POST /api/designs/{id}` | Sets `name` and `description` |
+| `POST /api/designs/{id}/pictures` | Adds a picture; the request's body is the file |
+| `POST /api/designs/{id}/pictures/{picture id}` | Replaces it with the body |
+| `POST /api/designs/{id}/archive`, `.../restore` | Archives or restores |
+| `POST /api/designs/{id}/build` | Starts a [design job](design-job.md): 202 with the job; 200 with the unfinished one |
+
+A change of the library is 404 for an unknown design or picture, 409 when it is
+refused, such as a name in use, and 422 for what is no usable picture.
 | `POST /api/publications/{id}/confirm` | Confirms that a draft was published |
 | `POST /api/trends/analysis` | Requests a [trend analysis](trend-analysis.md): 202, or 409 while one is requested, running or waiting |
 
@@ -250,7 +260,10 @@ POST /api/decisions/12/answer
 ```
 
 `answer` is `approve`, `reject` or `request_changes`. `instructions`, at most
-4000 characters, goes with `request_changes` and only with it. The answer holds
+4000 characters, goes with `request_changes` and only with it. `design`, with
+`approve` of a vision only, names another design to
+[rewrite it for](design-job.md#choosing-another-design); one that cannot be chosen
+any more is 409. The answer holds
 the `decision` as stored and `recorded`. The first answer wins, from here or from
 Telegram: `recorded` is false when it was decided before, and `decision` shows the
 answer that counts.
@@ -282,8 +295,9 @@ refused too:
 
 Each entry of the [library](design-library.md) has `id`, `name` (the id without a
 display name), `description` or null, `status` (`proposed`, `being_made`,
-`ready` or `archived`) and `pictures`, each with `id`, `kind` (`still` or
-`reference`) and `source` (a reference's address, or null).
+`ready` or `archived`), `links` (the addresses of its brief), `job` (the newest
+design job that builds it, or null) and `pictures`, each with `id`, `kind`
+(`still` or `reference`) and `source` (a reference's address, or null).
 
 A picture is found by its entry and its id, never by a path from the request.
 Served are PNG, JPEG and WebP files, with the headers of [material](#material).
@@ -327,12 +341,14 @@ disk space.
 `serve` gives the built app on the API's own address: the Board at `/` (every
 serial with its episodes), the Inbox at `/inbox` (the ideas not yet started, and
 a form to add one; the researcher's are marked; an idea with a design brief has a
-button that starts a design job, and every design job is listed; a researcher's
+button that starts a design job, one held back because its design needs an image
+links to it, and every design job is listed; a researcher's
 idea links to its trends), Decisions at `/decisions`, Memory at `/memory`
 ([see below](#the-memory-page)), Designs at `/designs` (the
 [design library](design-library.md): name, description, status, our stills and
 apart from them the references with a link to each source; "Image missing" for an
-entry without a picture; archived ones under "Archived") and Usage at `/usage` (Claude runs
+entry without a picture; archived ones under "Archived"; you edit, upload,
+archive, restore, propose and build there) and Usage at `/usage` (Claude runs
 and plan waits, ElevenLabs credits and disk space of this UTC month). All update
 themselves over the event stream, Usage also reads again every minute, and the
 navigation shows how many decisions are open.
@@ -341,7 +357,8 @@ The UI is built from shadcn/ui components and follows the system's light or dark
 setting. It has no switch of its own. The Content-Security-Policy below rules out
 components that inject styles.
 
-Decisions lists each open decision with its material and takes the answer. Text
+Decisions lists each open decision with its material and takes the answer; a
+vision's approval has a list of designs to choose from. Text
 is shown as written, without Markdown. A decision answered there or in Telegram
 stays on the page as decided until you leave it. Material is read when a decision
 first appears; reload the page to see files that changed since. Below are the
@@ -372,7 +389,7 @@ build made while it runs is picked up.
 - The app's page is sent with `Cache-Control: no-cache`. Everything outside `/api`
   has a Content-Security-Policy that allows only the own origin and no framing.
 
-To add an idea, answer or confirm, type the owner secret into the page. It is
+To add an idea, answer, confirm or change the design library, type the owner secret into the page. It is
 kept in the tab's `sessionStorage`: it survives a reload, goes when the tab
 closes, and is sent only in the `Authorization` header of writes. A wrong one is
 forgotten and asked for again; "Replace secret" changes it.

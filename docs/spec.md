@@ -27,6 +27,7 @@ All values are settings.
 | TikTok drafts | About 5 pending per 24 hours, `MAX_UNPUBLISHED_DRAFTS` | Do not send more while that many drafts of the last 24 hours are unpublished |
 | Trend data | Free sources only | Weak TikTok-specific signals at first |
 | Waiting researcher ideas | `MAX_WAITING_RESEARCHER_IDEAS`, default 5 | The researcher's further ideas are left out ([ideas.md](ideas.md#the-limit)) |
+| Waiting proposed designs of the researcher | `MAX_PROPOSED_DESIGNS`, default 20 | Its further ones are left out ([ideas.md](ideas.md#the-limit)) |
 | Design rounds | `DESIGN_MAX_ROUNDS`, default 3 | Escalate ([design-job.md](design-job.md)) |
 
 ## 3. Architecture
@@ -125,7 +126,7 @@ A finished step is never run again. One step runs at a time, except SFX with ani
 
 ### Idea
 
-Holds the inspiration, why it is timely, links to trends and a reference to a design or design brief. It contains no plot details. Personally identifying details are changed before it is saved.
+Holds the inspiration, why it is timely, links to trends and a reference to a design of the library, ready or proposed. It contains no plot details. Personally identifying details are changed before it is saved.
 
 An idea is a text file `DATA_DIR/memory/ideas/<slug>.md`; the slug is lowercase letters, digits and hyphens, starting with a letter or digit, and names the serial. A file placed there by hand enters the inbox on the next pipeline run, oldest first. It must be a regular file with non-blank UTF-8 text; any other file is skipped with a warning. An idea file is never changed. A changed file with a known name is not a new idea: to try again, use a new name.
 
@@ -218,7 +219,7 @@ The owner always approves visions, new designs (their text before anything is bu
 | Question | Approve | Request changes | Reject |
 |---|---|---|---|
 | Failed safety check | Go on to the vision | Check again with the instructions | Drop the idea |
-| Vision approval | Start production | New vision with the instructions, then ask again | Drop the serial |
+| Vision approval | Start production; with another design chosen, rewrite the vision for it | New vision with the instructions, then ask again | Drop the serial |
 | Script rounds used up, or the director's doubt about a script | Accept the script as it is | New set of 3 rounds with the instructions | Drop this and later episodes |
 | Second take still not good | Accept the take | One more take with the instructions | Drop this and later episodes |
 | Fix rounds used up with a finished video, or the director's doubt about a video | Accept the video as it is | New set of 2 fix rounds: redo SFX, animation and post-production with the instructions | Drop this and later episodes |
@@ -245,7 +246,10 @@ If a serial has a published episode, it is finished, and the director may shorte
 - `content-factory import-design <id>` does the copying: instructions to `designs/<id>/DESIGN.md`, the kit to `designs/<id>/kit/` and the sound library to `sfx/`. It refuses to overwrite a design changed since its import unless forced, and always keeps changed sounds. It does not adapt the instructions.
 - A new design starts from a design brief and runs as a separate job: specification, **owner approval of `DESIGN.md`**, kit, demo stills, comparison with references, **owner approval of the design** ([design-job.md](design-job.md)). It is in `designs/` only once approved.
 - No role with a shell reads a `DESIGN.md` the owner has not approved: it is written under the influence of web pages. A changed text is approved again. After the approval it can still mislead such a role ([adr/0017](adr/0017-unapproved-designs-live-apart-and-web-and-shell-stay-split.md)).
-- A serial whose idea has a design job when it starts is tied to that job, and its vision is written for that design only, also before the design exists.
+- The owner edits, uploads pictures for, archives, restores, proposes and builds designs in the UI. The researcher extends the library with proposed designs.
+- A serial whose idea has a design job or refers to a proposed design when it starts is tied to it, and its vision is written for that design only, also before the design exists. An idea whose proposed design has no picture waits in the inbox.
+- Approving such a vision starts the design job when none is open ([adr/0020](adr/0020-approving-a-vision-may-start-a-design-job.md)).
+- At the approval of any vision the owner may choose another design; the vision is then rewritten and asked about again ([adr/0021](adr/0021-a-decision-can-carry-a-chosen-option.md)).
 - Once you approve the vision, production waits until the design is approved and then starts by itself. No script or later step runs before that. Telegram tells you once that the wait started.
 - If the job ends without a design, you are asked once, after the vision's approval: go on with an available design or drop the serial. The serial never moves to another design without your answer ([adr/0018](adr/0018-a-serial-waits-for-the-design-job-it-is-tied-to.md)).
 

@@ -7,8 +7,11 @@ from typing import Any
 
 from content_factory.analysis.errors import RefusedResult
 from content_factory.analysis.proposals import (
+    DESIGN_SCHEMA,
     IDEA_SCHEMA,
+    DesignProposal,
     IdeaProposal,
+    design_proposals,
     idea_proposals,
 )
 from content_factory.production.schema import object_schema
@@ -51,6 +54,7 @@ RESULT_SCHEMA = object_schema(
     updates={"type": "array", "items": _entry(archive={"type": "boolean"})},
     additions={"type": "array", "items": _entry()},
     ideas={"type": "array", "items": IDEA_SCHEMA},
+    designs={"type": "array", "items": DESIGN_SCHEMA},
 )
 
 
@@ -68,6 +72,7 @@ class Findings:
     updates: tuple[Update, ...]
     additions: tuple[Trend, ...]
     ideas: tuple[IdeaProposal, ...]
+    designs: tuple[DesignProposal, ...]
 
 
 def findings(result: Mapping[str, Any], today: date) -> Findings:
@@ -79,9 +84,10 @@ def findings(result: Mapping[str, Any], today: date) -> Findings:
         raise RefusedResult(f"more than {MAX_ADDITIONS} additions")
     updates = tuple(_update(entry, today) for entry in result["updates"])
     additions = tuple(_addition(entry, today) for entry in result["additions"])
-    # A result saved before there were ideas has none.
+    # A result saved before there were ideas or proposed designs has none.
     ideas = idea_proposals(result.get("ideas", []))
-    return Findings(updates, additions, ideas)
+    designs = design_proposals(result.get("designs", []))
+    return Findings(updates, additions, ideas, designs)
 
 
 def _update(entry: Mapping[str, Any], today: date) -> Update:

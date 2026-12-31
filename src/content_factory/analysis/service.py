@@ -12,7 +12,7 @@ from typing import Any
 from content_factory.analysis import escalation, rules
 from content_factory.analysis.errors import RefusedResult
 from content_factory.analysis.idea_keeper import IdeaKeeper
-from content_factory.analysis.idea_rules import KeptIdea
+from content_factory.analysis.idea_rules import Kept, KeptDesign, KeptIdea
 from content_factory.analysis.ports import (
     Brief,
     Research,
@@ -165,10 +165,10 @@ class TrendAnalysis:
         """Save the accepted result; what was cut off is finished, never remade."""
         try:
             with self._trends.changing() as write:
-                writes, ideas = self._kept_changes(analysis)
+                writes, kept = self._kept_changes(analysis)
                 write(writes)
             # After every trend file, and before the analysis counts as done.
-            self._ideas.save(ideas)
+            self._ideas.save(kept)
         except TrendsBusy:
             _log.warning("the trends are busy: the analysis is saved later")
         except OSError as error:
@@ -183,36 +183,43 @@ class TrendAnalysis:
             with self._open_store() as store:
                 store.analyses.succeed(analysis.id, self._clock())
             _log.info(
-                "the trend analysis saved %d trends and %d ideas",
+                "the trend analysis saved %d trends, %d ideas and %d designs",
                 len(writes),
-                len(ideas),
+                len(kept.ideas),
+                len(kept.designs),
             )
 
-    def _kept_changes(
-        self, analysis: Analysis
-    ) -> tuple[tuple[TrendWrite, ...], tuple[KeptIdea, ...]]:
+    def _kept_changes(self, analysis: Analysis) -> tuple[tuple[TrendWrite, ...], Kept]:
         """Stored before the first write: afterwards the result no longer fits,
         and the ideas would be checked against themselves.
         """
         if analysis.changes is not None:
-            # One cut off before there were ideas has none stored.
+            # One cut off before there were ideas or designs has none stored.
             return (
                 tuple(TrendWrite.from_json(each) for each in analysis.changes),
-                tuple(KeptIdea.from_json(each) for each in analysis.ideas or ()),
+                Kept(
+                    tuple(KeptIdea.from_json(each) for each in analysis.ideas or ()),
+                    tuple(
+                        KeptDesign.from_json(each) for each in analysis.designs or ()
+                    ),
+                ),
             )
         writes = self._writes(analysis.result)
-        ideas = self._ideas.choose(
+        found = findings(analysis.result, self._clock().date())
+        kept = self._ideas.choose(
             analysis.id,
-            findings(analysis.result, self._clock().date()).ideas,
+            found.ideas,
+            found.designs,
             rules.linkable_trends(self._trends.listing(), writes),
         )
         with self._open_store() as store:
             store.analyses.keep_changes(
                 analysis.id,
                 [write.to_json() for write in writes],
-                [idea.to_json() for idea in ideas],
+                [idea.to_json() for idea in kept.ideas],
+                [design.to_json() for design in kept.designs],
             )
-        return writes, ideas
+        return writes, kept
 
     def _wait(self, analysis: Analysis, resets_at: datetime | None) -> None:
         now = self._clock()

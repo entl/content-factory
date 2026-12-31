@@ -280,8 +280,11 @@ class AnalysisRepository(Protocol):
         analysis_id: int,
         changes: Sequence[Mapping[str, object]],
         ideas: Sequence[Mapping[str, object]],
+        designs: Sequence[Mapping[str, object]],
     ) -> None:
-        """The trend writes and the ideas to save, fixed before the first write."""
+        """The trend writes, ideas and proposed designs to save, fixed before the
+        first write.
+        """
         ...
 
     def kept_idea_slugs(self) -> set[str]:
@@ -327,13 +330,19 @@ class AnalysisRepository(Protocol):
 
 class DesignJobRepository(Protocol):
     def request(self, job: NewDesignJob) -> DesignJob | None:
-        """None, and nothing saved, when the idea has one that is not rejected."""
+        """None, and nothing saved, when the idea has one that is not rejected, or
+        the library design has an unfinished one.
+        """
         ...
 
     def get(self, job_id: int) -> DesignJob | None: ...
 
     def latest(self, idea_slug: str) -> DesignJob | None:
         """The idea's newest job: the only one that may not be rejected."""
+        ...
+
+    def open_for_design(self, design_id: str) -> DesignJob | None:
+        """The unfinished job of a design of the library."""
         ...
 
     def list_all(self) -> list[DesignJob]:
@@ -359,7 +368,7 @@ class DesignTieRepository(Protocol):
         ...
 
     def save(self, tie: DesignTie) -> None:
-        """Keep the tie's new state and question."""
+        """Keep the tie's new state, design and question."""
         ...
 
     def list_waiting(self) -> list[WaitingSerial]:
@@ -380,6 +389,19 @@ class DesignLibraryRepository(Protocol):
         """Add or change the entry; `description` is kept only when it has none."""
         ...
 
+    def lock(self) -> None:
+        """Make other callers of this wait until the transaction ends.
+
+        Names, statuses and design jobs of the library are changed under it.
+        """
+        ...
+
+    def get(self, design_id: str) -> DesignEntry | None: ...
+
+    def save(self, entry: DesignEntry) -> None:
+        """Keep the entry's name, description and status."""
+        ...
+
     def list_all(self) -> list[DesignEntry]: ...
 
     def add_picture(self, picture: NewDesignPicture) -> DesignPicture: ...
@@ -387,6 +409,8 @@ class DesignLibraryRepository(Protocol):
     def replace_stills(self, entry: DesignEntry, file_names: Sequence[str]) -> None:
         """The entry's stills are these, in this order."""
         ...
+
+    def remove_picture(self, picture_id: int) -> None: ...
 
     def list_pictures(self) -> list[DesignPicture]:
         """Each entry's in their order."""

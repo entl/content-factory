@@ -49,7 +49,7 @@ class Desk:
             NewDecision(
                 kind="approval" if asking.question is Question.VISION else "escalation",
                 subject=f"{subject}: {asking.step.replace('_', ' ')}",
-                reason=answers.explain(position),
+                reason=answers.explain(position, self._note(serial, asking.question)),
                 material=_material(idea, position),
                 serial_id=None if serial is None else serial.id,
                 episode_id=None if episode is None else episode.id,
@@ -57,6 +57,11 @@ class Desk:
             )
         )
         return replace(position, next=Node.ANSWER)
+
+    def _note(self, serial: Serial | None, question: Question) -> str:
+        if question is not Question.VISION or serial is None:
+            return ""
+        return self._design_wait.vision_note(serial)
 
     def answered(self, position: Position) -> Decision | None:
         """The answered decision of the position's question, or None while open."""
@@ -79,6 +84,8 @@ class Desk:
             # Once production has started, the approval was carried out before.
             starting = answered.effect is Effect.START_PRODUCTION
             if starting and serial is not None and serial.status == "vision":
+                if decision.choice not in (None, serial.design_id):
+                    return self._rewrite_for(position, serial, decision.choice)
                 try:
                     held = self._design_wait.hold(position, serial)
                     if held is not None:
@@ -89,6 +96,18 @@ class Desk:
                     return again.position
             _carry_out(store, idea, serial, position, answered, self._clock())
         return answered.position
+
+    def _rewrite_for(
+        self, position: Position, serial: Serial, design_id: str
+    ) -> Position:
+        """The owner approved with another design: the vision is written again."""
+        self._design_wait.choose(serial, design_id)
+        return answers.apply(
+            position,
+            "request_changes",
+            f"Rewrite the vision for the design {design_id} only. Change what that "
+            "design touches and keep everything else.",
+        ).position
 
     def _keep_bible(self, serial: Serial, episodes: int) -> None:
         assert serial.design_id is not None

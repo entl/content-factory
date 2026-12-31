@@ -8,6 +8,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from content_factory.analysis.proposals import DesignBrief, design_brief
 from content_factory.design_jobs import questions, rules
@@ -153,7 +154,11 @@ class DesignLine:
 
     def _specify(self, job: DesignJob) -> None:
         request = SpecificationRequest(
-            _brief_of(job), job.specification, job.comparison, job.instructions
+            _brief_of(job),
+            job.specification,
+            job.comparison,
+            job.instructions,
+            self._pictures_of(job),
         )
         # Not written into the job's folder, where the kit builder works.
         specification = self._team.specify(request)
@@ -193,6 +198,7 @@ class DesignLine:
                 job.specification,
                 self._workshop.stills(job.id),
                 job.instructions,
+                self._pictures_of(job),
             )
         )
         self._save(rules.compared(job, comparison))
@@ -211,16 +217,17 @@ class DesignLine:
         with self._open_store() as store:
             _ask(store, job, "approval", question)
 
+    def _pictures_of(self, job: DesignJob) -> tuple[Path, ...]:
+        """The reference pictures of the library design the job builds."""
+        if job.design_id is None:
+            return ()
+        return self._shelf.reference_pictures(job.design_id)
+
     def _publish(self, job: DesignJob) -> None:
+        # A design of the library keeps its id; a taken name fails the move.
         if not self._workshop.is_published(job.id, job.name):
-            others = [
-                each.name
-                for each in self._jobs()
-                if each.id != job.id and each.status != "rejected"
-            ]
-            with self._open_store() as store:
-                others += [each.design_id for each in store.design_library.list_all()]
-            job = replace(job, name=self._workshop.free_name(job.name, others))
+            if job.design_id is None:
+                job = self._renamed(job)
             # Before the move: a restart must know where to look for it.
             self._save(job)
             self._workshop.publish(job.id, job.name, job.specification)
@@ -237,6 +244,17 @@ class DesignLine:
             _log.warning("design job %d is finished later: %s", job.id, error.strerror)
             return
         self._save(rules.published(job, self._clock()))
+
+    def _renamed(self, job: DesignJob) -> DesignJob:
+        """With a name that nothing took since the job started."""
+        others = [
+            each.name
+            for each in self._jobs()
+            if each.id != job.id and each.status != "rejected"
+        ]
+        with self._open_store() as store:
+            others += [each.design_id for each in store.design_library.list_all()]
+        return replace(job, name=self._workshop.free_name(job.name, others))
 
     def _apply_answer(self, job: DesignJob) -> None:
         assert job.decision_id is not None
@@ -267,6 +285,15 @@ class DesignLine:
                 _ask(store, job, "rounds", questions.rounds_used(job, material))
             else:
                 store.design_jobs.save(job)
+                if job.status == "rejected" and job.design_id is not None:
+                    _archive(store, job.design_id)
+
+
+def _archive(store: Store, design_id: str) -> None:
+    """A rejected proposal is archived; it can be restored and built again."""
+    entry = store.design_library.get(design_id)
+    if entry is not None:
+        store.design_library.save(replace(entry, status="archived"))
 
 
 def _ask(
@@ -281,4 +308,4 @@ def _ask(
 
 
 def _brief_of(job: DesignJob) -> DesignBrief:
-    return design_brief(job.brief)
+    return design_brief(job.brief, min_references=0)

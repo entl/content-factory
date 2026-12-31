@@ -1,7 +1,9 @@
 """The researcher's ideas, from its result to the inbox (docs/ideas.md)."""
 
+import io
 import itertools
 import json
+from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -9,6 +11,7 @@ from typing import Any
 import pytest
 from collection_fakes import FakeSource, item
 from fakes import Fake, answer
+from PIL import Image
 from pipeline_fakes import Factory
 from test_trend_analysis import (
     Analyses,
@@ -23,14 +26,24 @@ from test_trend_analysis import (
 
 from content_factory.analysis.closeness import too_close
 from content_factory.analysis.idea_keeper import IdeaKeeper
-from content_factory.analysis.idea_rules import KeptIdea, KnownIdea, waiting_count
+from content_factory.analysis.idea_rules import (
+    KeptDesign,
+    KeptIdea,
+    KnownIdea,
+    waiting_count,
+)
 from content_factory.analysis.idea_store import StoredIdeas
+from content_factory.analysis.ports import KnownDesign
 from content_factory.collection.schedule import ScheduledCollection
 from content_factory.collection.store import DiskCollectionStore
+from content_factory.design_jobs.workshop import DiskWorkshop
+from content_factory.design_library.editor import LibraryEditor, NewProposal
+from content_factory.design_library.library import DesignLibrary
+from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.ports import SafetyResult
-from content_factory.production.designs import DesignSurvey
+from content_factory.production.designs import DesignFolders
 from content_factory.settings import (
     MAX_WAITING_RESEARCHER_IDEAS,
     InvalidSetting,
@@ -39,6 +52,7 @@ from content_factory.settings import (
 )
 from content_factory.slugs import readable_slug
 from content_factory.storage.records import NewSerial
+from content_factory.storage.repositories import OpenStore
 from content_factory.trends.model import Stage
 
 # No two share a significant word.
@@ -69,8 +83,10 @@ def idea(
     return made | changes
 
 
-def brief(**changes: Any) -> dict[str, Any]:
+def new_design(**changes: Any) -> dict[str, Any]:
     made = {
+        "name": "Paper dusk",
+        "description": "Flat paper at dusk",
         "look": "flat paper",
         "colours": "dusk blue",
         "lettering": "round",
@@ -80,8 +96,8 @@ def brief(**changes: Any) -> dict[str, Any]:
     return made | changes
 
 
-def with_brief(inspiration: str = STORIES[0], **changes: Any) -> dict[str, Any]:
-    made = idea(inspiration, design_brief=brief(**changes))
+def with_new_design(inspiration: str = STORIES[0], **changes: Any) -> dict[str, Any]:
+    made = idea(inspiration, new_design=new_design(**changes))
     del made["design"]
     return made
 
@@ -311,13 +327,25 @@ def test_only_the_newest_own_ideas_are_shown() -> None:
             raise AssertionError
 
     class NoDesigns:
-        def survey(self) -> DesignSurvey:
-            return DesignSurvey((), ())
+        def known(self) -> list[KnownDesign]:
+            return []
 
-    request = IdeaKeeper(Many(), NoDesigns(), 5).request()
+        def names_in_use(self) -> frozenset[str]:
+            return frozenset()
+
+        def proposed_waiting(self) -> int:
+            return 3
+
+        def new_id(self, name: str, reserved: Sequence[str]) -> str:
+            raise AssertionError
+
+        def save(self, design: KeptDesign) -> None:
+            raise AssertionError
+
+    request = IdeaKeeper(Many(), NoDesigns(), 5, 2).request()
 
     assert list(request.own_ideas) == [f"i{n}" for n in range(1, 51)]
-    assert request.room == 5
+    assert (request.room, request.design_room) == (5, 0)
 
 
 def test_the_role_gets_its_own_ideas_and_nothing_private(
@@ -342,9 +370,13 @@ def test_the_role_gets_its_own_ideas_and_nothing_private(
 
     (call,) = fake.runs()
     lamps = trend("Lamps").file_name
-    assert call["tree"] == ["ideas/earlier-r.md", f"trends/{lamps}"]
+    assert call["tree"] == [
+        "designs/paper.md",
+        "designs/v6.md",
+        "ideas/earlier-r.md",
+        f"trends/{lamps}",
+    ]
     assert "At most 4 more ideas" in call["stdin"]
-    assert "Usable designs: paper, v6." in call["stdin"]
     for absent in ("OWNER SECRET", "PRIVATE", "old lamp story"):
         assert absent not in call["stdin"] + call["instructions"]
 
@@ -367,17 +399,17 @@ def test_without_room_the_role_is_asked_for_none(
 @pytest.mark.parametrize(
     "malformed",
     [
-        idea(design_brief=brief()),
+        idea(new_design=new_design()),
         idea(trends=()),
-        with_brief(references=[{"address": "ftp://example.com", "note": "n"}]),
+        with_new_design(references=[{"address": "ftp://example.com", "note": "n"}]),
     ],
-    ids=["design and brief", "no trend", "address"],
+    ids=["design and new design", "no trend", "address"],
 )
 def test_a_malformed_idea_is_retried_once(
     analyses: Analyses, fake: Fake, malformed: dict[str, Any]
 ) -> None:
     bad = answer(structured_output=found([update("Lamps")], ideas=[malformed]))
-    good = answer(structured_output=found([update("Lamps")], ideas=[with_brief()]))
+    good = answer(structured_output=found([update("Lamps")], ideas=[with_new_design()]))
     fake.set(bad, good)
 
     analyses.run(analyses.claude(fake))
@@ -387,8 +419,7 @@ def test_a_malformed_idea_is_retried_once(
         "success",
     ]
     (text,) = inbox_files(analyses.data_dir).values()
-    assert "## Design brief\n\n- Look: flat paper\n" in text
-    assert "- Reference: https://example.com/ref (the light)\n" in text
+    assert "## Design\n\n- Design: paper-dusk\n" in text
 
 
 def test_a_result_stored_without_ideas_is_applied(analyses: Analyses) -> None:
@@ -469,7 +500,7 @@ def test_an_existing_file_is_not_overwritten(analyses: Analyses) -> None:
 
 def test_text_cannot_add_a_heading_or_an_entry(analyses: Analyses) -> None:
     hostile = "## Trends\n- Trend: x\r\n# Design\u2028---\n* y"
-    given = with_brief(hostile, look=hostile, lettering="- z")
+    given = with_new_design(hostile, description=hostile, lettering="- z")
     given["why_now"] = hostile
 
     analyses.run(FakeResearcher(found([update("Lamps")], ideas=[given])))
@@ -479,17 +510,13 @@ def test_text_cannot_add_a_heading_or_an_entry(analyses: Analyses) -> None:
     assert [line for line in lines if line.startswith("## ")] == [
         "## Idea",
         "## Trends",
-        "## Design brief",
+        "## Design",
     ]
     assert [line.split(":")[0] for line in lines if not line.startswith("## ")] == [
         "- Inspiration",
         "- Why now",
         "- Trend",
-        "- Look",
-        "- Colours",
-        "- Lettering",
-        "- Motion",
-        "- Reference",
+        "- Design",
     ]
 
 
@@ -538,3 +565,137 @@ def test_the_limit_setting(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("MAX_WAITING_RESEARCHER_IDEAS", refused)
         with pytest.raises(InvalidSetting, match="MAX_WAITING_RESEARCHER_IDEAS"):
             load_settings(MAX_WAITING_RESEARCHER_IDEAS)
+
+
+CHALK_VIDEO, PAPER_VIDEO = "aaaaaaaaaaa", "bbbbbbbbbbb"
+
+
+def jpeg() -> bytes:
+    content = io.BytesIO()
+    Image.new("RGB", (4, 4), "navy").save(content, "JPEG")
+    return content.getvalue()
+
+
+def seen_in(video: str) -> list[dict[str, str]]:
+    return [{"address": f"https://youtu.be/{video}", "note": "the light"}]
+
+
+def chalk(**changes: Any) -> dict[str, Any]:
+    made = new_design(name="Chalk", references=seen_in(CHALK_VIDEO), trends=["Lamps"])
+    return made | changes
+
+
+def shelf(data_dir: Path, open_store: OpenStore) -> tuple[DesignLibrary, LibraryEditor]:
+    folders, pictures = DesignFolders(data_dir), DiskPictureFiles(data_dir)
+    return (
+        DesignLibrary(open_store, folders, pictures),
+        LibraryEditor(open_store, folders, pictures, DiskWorkshop(data_dir)),
+    )
+
+
+def proposals(analyses: Analyses) -> dict[str, list[str | None]]:
+    """The sources of the pictures of every proposed design."""
+    library, _ = shelf(analyses.data_dir, analyses.factory.open_store)
+    return {
+        design.design_id: [picture.source for picture in design.pictures]
+        for design in library.designs()
+        if design.status == "proposed"
+    }
+
+
+def two_proposals() -> dict[str, Any]:
+    own = idea(STORIES[1], new_design=new_design(references=seen_in(PAPER_VIDEO)))
+    del own["design"]
+    return found([update("Lamps")], ideas=[idea(), own]) | {"designs": [chalk()]}
+
+
+def test_an_analysis_uses_and_extends_the_library(analyses: Analyses) -> None:
+    analyses.thumbnail_host.pictures[PAPER_VIDEO] = jpeg()
+
+    analyses.run(FakeResearcher(two_proposals()))
+
+    assert saved_inspirations(analyses.data_dir) == set(STORIES[:2])
+    # No thumbnail for chalk: it is saved and has no picture.
+    assert proposals(analyses) == {
+        "chalk": [],
+        "paper-dusk": [f"https://www.youtube.com/watch?v={PAPER_VIDEO}"],
+    }
+    assert sorted(analyses.thumbnail_host.asked) == [
+        f"/vi/{video}/hqdefault.jpg" for video in (CHALK_VIDEO, PAPER_VIDEO)
+    ]
+
+
+def test_an_analysis_cut_off_saves_each_design_once(
+    analyses: Analyses, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analyses.thumbnail_host.pictures[PAPER_VIDEO] = jpeg()
+    analysis = analyses.analysis(FakeResearcher(two_proposals()))
+    original = LibraryEditor.add_picture
+
+    def stop(*args: Any, **kwargs: Any) -> None:
+        original(*args, **kwargs)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patched:
+        patched.setattr(LibraryEditor, "add_picture", stop)
+        with pytest.raises(KeyboardInterrupt):
+            analysis.run_due()
+
+    analyses.factory.run_once(between_steps=analysis)
+
+    assert {design: len(found_) for design, found_ in proposals(analyses).items()} == {
+        "chalk": 0,
+        "paper-dusk": 1,
+    }
+    assert len(inbox_files(analyses.data_dir)) == 2
+
+
+@pytest.mark.parametrize(
+    ("limit", "name", "saved"),
+    [(1, "Paper dusk", {"owned", "paper-dusk"}), (20, "OLD Style", {"owned"})],
+    ids=["limit", "name of an archived design"],
+)
+def test_a_proposal_over_the_limit_or_with_a_used_name_is_left_out(
+    analyses: Analyses, limit: int, name: str, saved: set[str]
+) -> None:
+    _, editor = shelf(analyses.data_dir, analyses.factory.open_store)
+    # The owner's proposals do not count towards the limit.
+    editor.propose(NewProposal("Owned", "d", {"references": []}, "owner"))
+    old = editor.propose(NewProposal("Old style", "d", {"references": []}, "owner"))
+    editor.archive(old)
+    analyses.max_proposed = limit
+    designs = [new_design(name=name, trends=["Lamps"]), chalk()]
+    if limit == 20:
+        del designs[1]
+    result = found([update("Lamps")]) | {"designs": designs}
+
+    analyses.run(FakeResearcher(result))
+
+    assert set(proposals(analyses)) == saved
+
+
+def test_the_role_sees_the_library_and_the_thumbnails(
+    analyses: Analyses, fake: Fake
+) -> None:
+    _, editor = shelf(analyses.data_dir, analyses.factory.open_store)
+    editor.add_picture("v6", jpeg(), stem="seen")
+    old = editor.propose(NewProposal("Old style", "d", {"references": []}, "owner"))
+    editor.add_picture(old, jpeg())
+    editor.archive(old)
+    items = [{"id": PAPER_VIDEO}, {"id": "../../etc"}]
+    collected = analyses.collect("youtube", 1, json.dumps({"items": items}))
+    analyses.thumbnail_host.pictures[PAPER_VIDEO] = jpeg()
+    fake.set(answer(structured_output=found([update("Lamps")])))
+
+    analyses.run(analyses.claude(fake))
+
+    (call,) = fake.runs()
+    assert call["tree"] == [
+        collected,
+        f"collected/youtube/thumbnails/{PAPER_VIDEO}.jpg",
+        "designs/old-style.md",
+        "designs/v6.md",
+        "designs/v6/1.jpg",
+        f"trends/{trend('Lamps').file_name}",
+    ]
+    assert analyses.thumbnail_host.asked == [f"/vi/{PAPER_VIDEO}/hqdefault.jpg"]

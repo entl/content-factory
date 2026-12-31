@@ -1,5 +1,6 @@
 """The picture files in `DATA_DIR/design-pictures`."""
 
+import contextlib
 import errno
 from pathlib import Path
 
@@ -30,6 +31,12 @@ class DiskPictureFiles:
         except Obstructed:
             return False
         return path.is_file()
+
+    def delete(self, design_id: str, kind: PictureKind, file_name: str) -> None:
+        """Best effort: a file that stays is shown by nothing."""
+        if self.can_show(design_id, kind, file_name):
+            with contextlib.suppress(OSError):
+                self.path(design_id, kind, file_name).unlink()
 
     def write(
         self, design_id: str, kind: PictureKind, file_name: str, content: bytes

@@ -1,5 +1,6 @@
 """The design library (docs/design-library.md), with made-up designs and media."""
 
+import io
 import shutil
 import subprocess
 import threading
@@ -9,10 +10,11 @@ from typing import Any
 
 import psycopg
 import pytest
+from PIL import Image
 from pipeline_fakes import Factory
 from shared_media import SharedMedia
 from starlette.testclient import TestClient
-from test_api_app import web
+from test_api_app import OWNER, web
 from test_api_media import link_folder, put
 from test_api_reads_and_writes import Api
 from test_design_job import (
@@ -26,7 +28,9 @@ from test_design_job import (
 )
 
 from content_factory.cli import main
-from content_factory.design_library.library import DesignLibrary
+from content_factory.design_jobs.asking import LibraryBuilds
+from content_factory.design_library.editor import LibraryEditor
+from content_factory.design_library.library import DesignLibrary, OfferedDesigns
 from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.design_library.sources import DemoStills, EpisodeStills
 from content_factory.design_library.stills_maker import StillsMaker
@@ -185,6 +189,8 @@ def test_a_hand_placed_design_is_listed_as_ready(
             "description": None,
             "status": "ready",
             "pictures": [],
+            "links": [],
+            "job": None,
         }
     ]
     with shelf.factory.open_store() as store:
@@ -251,7 +257,6 @@ def test_a_picture_without_its_file_is_not_reported(shelf: Shelf) -> None:
         "UPDATE design_entries SET origin = 'stranger'",
         "UPDATE design_entries SET brief = NULL",
         "UPDATE design_pictures SET kind = 'photo'",
-        "UPDATE design_pictures SET source = NULL",
         "UPDATE design_pictures SET kind = 'still'",
     ],
 )
@@ -645,3 +650,155 @@ def test_only_a_listed_own_file_is_served(
         ("paper", climbing.id),
     ):
         assert status(design_id, picture_id) == 404, (design_id, picture_id)
+
+
+# The owner's changes
+
+
+def png(colour: str = "navy") -> bytes:
+    content = io.BytesIO()
+    Image.new("RGB", (4, 4), colour).save(content, "PNG")
+    return content.getvalue()
+
+
+PROPOSAL = {
+    "name": "Paper dusk",
+    "description": "Flat paper at dusk",
+    "look": "flat paper",
+    "colours": "dusk blue",
+    "lettering": "round",
+    "motion": "slow",
+    "links": ["https://example.com/ref", " "],
+}
+
+
+def change(client: TestClient, path: str, **sent: Any) -> int:
+    return client.post(f"/api/designs{path}", headers=OWNER, **sent).status_code
+
+
+def listed(client: TestClient) -> dict[str, dict[str, Any]]:
+    return {each["id"]: each for each in client.get("/api/designs").json()}
+
+
+def test_the_owner_proposes_names_and_pictures_a_design(
+    shelf: Shelf, client: TestClient
+) -> None:
+    shelf.folder("paper")
+    assert client.post("/api/designs", json=PROPOSAL).status_code == 401
+
+    assert change(client, "", json=PROPOSAL) == 201
+
+    proposed = listed(client)["paper-dusk"]
+    assert (proposed["status"], proposed["pictures"]) == ("proposed", [])
+    assert proposed["links"] == ["https://example.com/ref"]
+    taken = {"name": "PAPER DUSK", "description": "d"}
+    assert change(client, "/paper", json=taken) == 409
+    assert change(client, "", json=PROPOSAL | {"name": "Paper"}) == 409
+    renamed = {"name": "Old paper", "description": " "}
+    assert change(client, "/paper", json=renamed) == 200
+    assert listed(client)["paper"]["name"] == "Old paper"
+
+    assert change(client, "/paper-dusk/pictures", content=b"<svg/>") == 422
+    assert change(client, "/paper-dusk/pictures", content=png()[:30]) == 422
+    assert change(client, "/nothing/pictures", content=png()) == 404
+    assert change(client, "/paper-dusk/pictures", content=png()) == 201
+    (old,) = listed(client)["paper-dusk"]["pictures"]
+    path = f"/paper-dusk/pictures/{old['id']}"
+    assert change(client, path, content=png("red")) == 200
+    (new,) = listed(client)["paper-dusk"]["pictures"]
+    assert new["id"] != old["id"]
+    shown = client.get(f"/api/designs/paper-dusk/pictures/{new['id']}")
+    assert shown.content == png("red")
+
+
+def test_an_archived_design_is_offered_to_nobody_new(
+    shelf: Shelf, client: TestClient
+) -> None:
+    shelf.folder("paper")
+    shelf.folder("chalk")
+    offered = OfferedDesigns(DesignFolders(shelf.data_dir), shelf.factory.open_store)
+
+    assert change(client, "/paper/archive") == 200
+
+    assert listed(client)["paper"]["status"] == "archived"
+    assert [each.folder.name for each in offered.survey().available] == ["chalk"]
+    # Its folder stays, so a serial that uses it goes on.
+    assert len(DesignFolders(shelf.data_dir).survey().available) == 2
+    assert change(client, "/paper/restore") == 200
+    assert listed(client)["paper"]["status"] == "ready"
+
+
+def test_a_design_a_serial_waits_for_is_not_archived(
+    shelf: Shelf, client: TestClient
+) -> None:
+    brief = {"references": [], **dict.fromkeys(("look", "colours"), "c")}
+    brief |= {"lettering": "l", "motion": "m"}
+    shelf.stored("paper", "proposed", name="Paper", brief=brief)
+    assert change(client, "/paper/build") == 409  # it has no picture
+    assert change(client, "/paper/pictures", content=png()) == 201
+    assert change(client, "/paper/build") == 202
+
+    response = client.post("/api/designs/paper/archive", headers=OWNER)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "the design is being made"}
+
+
+# Building a proposed design
+
+
+def built(designs: Designs) -> None:
+    """The proposed design `paper` with a picture, and its build asked for twice."""
+    library = library_of(designs)
+    brief = dict.fromkeys(("look", "colours", "lettering", "motion"), "made up")
+    with designs.factory.open_store() as store:
+        store.design_library.add(
+            NewDesignEntry(
+                design_id="paper",
+                status="proposed",
+                name="Paper",
+                brief=brief | {"references": []},
+            )
+        )
+    builds = LibraryBuilds(designs.factory.open_store, library, designs.clock)
+    editor = LibraryEditor(
+        designs.factory.open_store,
+        DesignFolders(designs.data_dir),
+        DiskPictureFiles(designs.data_dir),
+        designs.workshop,
+    )
+    editor.add_picture("paper", png(), source="https://example.com/a")
+    job, made = builds.start("paper")
+    assert made
+    assert builds.start("paper") == (job, False)
+
+
+def job_status(designs: Designs) -> str:
+    with designs.factory.open_store() as store:
+        (job,) = store.design_jobs.list_all()
+    return job.status
+
+
+def test_an_approved_build_is_ready_under_the_same_entry(designs: Designs) -> None:
+    built(designs)
+
+    designs.work()
+    while job_status(designs) == "asking":
+        designs.answer()
+
+    (design,) = library_of(designs).designs()
+    assert (design.design_id, design.name, design.status) == ("paper", "Paper", "ready")
+    kinds = [picture.kind for picture in design.pictures]
+    assert (kinds.count("still"), kinds.count("reference")) == (6, 1)
+
+
+def test_a_rejected_build_archives_the_proposal(designs: Designs) -> None:
+    built(designs)
+
+    designs.work()
+    designs.answer("reject")
+
+    (design,) = library_of(designs).designs()
+    assert design.status == "archived"
+    with designs.factory.open_store() as store:
+        assert store.design_jobs.open_for_design("paper") is None

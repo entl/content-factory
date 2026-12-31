@@ -159,7 +159,8 @@ class EpisodeDetail(EpisodeEntry):
 class DesignJobView:
     id: int
     name: str
-    idea_slug: str
+    idea_slug: str | None  # None: the job is for a design of the library
+    design_id: str | None  # of the library
     status: DesignStatus
     step: DesignStep
     round: int  # within the set that DESIGN_MAX_ROUNDS limits
@@ -184,6 +185,8 @@ class DesignView:
     description: str | None
     status: DesignEntryStatus
     pictures: list[DesignPictureView]
+    links: list[str]  # of its brief
+    job: DesignJobView | None  # the newest one that builds it
 
 
 TrendState = Literal["active", "archived", "not_found"]
@@ -207,6 +210,7 @@ class InboxIdea(Progress):
     design_brief: bool  # whether its text has a usable one
     design_job: DesignJobView | None  # the newest one
     trends: list[IdeaTrendView]  # none for an owner's idea
+    design_needs_image: str | None  # the proposed design that holds it back
 
 
 @dataclass(frozen=True)

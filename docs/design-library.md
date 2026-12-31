@@ -1,17 +1,16 @@
 # The design library
 
 The library lists every design and every proposed design, with a name, a
-description and pictures. The **Designs** tab of the web UI shows it
-([api.md](api.md#designs)). It is read only: no action of yours changes an entry
-yet, and nothing creates a proposed, being-made or archived one.
+description and pictures. The **Designs** tab of the web UI shows it and is where
+you change it ([api.md](api.md#designs)).
 
 ## Entries
 
 An entry is stored in the database. It has the design id, which never changes,
 and optionally a display name (the id without one), a description, a
 [design brief](ideas.md#design-brief) and an origin, `researcher` or `owner`. A
-proposed entry has a brief. The brief and the origin are stored only; the API
-does not show them.
+proposed entry has a brief. Of the brief the API shows the addresses of its
+references; the rest and the origin are stored only.
 
 A design placed by hand or imported needs no entry: every usable folder in
 `DATA_DIR/designs` ([measure-episode.md](measure-episode.md#renderjson)) is
@@ -28,10 +27,36 @@ The status shown is the first of these that holds:
 A folder placed by hand appears when the page is next read. The live updates
 follow the database, not the folders.
 
+## Your changes
+
+Each takes the owner secret.
+
+- **Name and description** of any entry. The id never changes. A name that
+  another entry has, archived ones included, is refused in any letter case. A
+  blank description removes it.
+- **Pictures**: add a reference picture or replace any picture by uploading one.
+  Only a whole PNG, JPEG or WebP image is taken, judged by its content, of at
+  most 8 MB and 40 million pixels. A design has at most 12 reference pictures.
+- **Archive and restore**. An archived design is offered to neither the
+  researcher, apart from its name and description, nor the director for a new
+  vision. Its folder stays, so serials that use it go on. A design cannot be
+  archived while it is being made or a serial waits for it. A restored one is
+  ready, or proposed when it has a brief and no usable folder.
+- **Propose a design**: a name, a description, look, colours, lettering, motion
+  and up to 5 links. Pictures are added afterwards.
+- **Build** a proposed design ([design-job.md](design-job.md#start-one)). One
+  without a picture cannot be built.
+
+## Proposals of the researcher
+
+The [trend analysis](trend-analysis.md) adds proposed designs, with the
+thumbnails of their reference videos as reference pictures. When none could be
+fetched the entry has no picture and shows "Image missing".
+
 ## Pictures
 
 Two kinds, shown apart: our own **stills** and **references**, each with the
-address it comes from.
+address it comes from, or none when you uploaded it.
 
 ```
 DATA_DIR/design-pictures/<id>/

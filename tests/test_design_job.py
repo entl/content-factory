@@ -19,8 +19,8 @@ from test_api_app import web
 from test_api_reads_and_writes import Api
 
 from content_factory.agent_run import run_role
-from content_factory.analysis.idea_document import idea_document, read_brief
-from content_factory.analysis.proposals import DesignBrief, IdeaProposal, Reference
+from content_factory.analysis.idea_document import read_brief
+from content_factory.analysis.proposals import DesignBrief, Reference
 from content_factory.api.material_library import MaterialLibrary
 from content_factory.backup.data_folder import DataFolder
 from content_factory.design_jobs.asking import DesignRequests, NotStartable
@@ -78,8 +78,19 @@ DESIGN = "".join(
 
 
 def idea_text(brief: DesignBrief = BRIEF) -> str:
-    proposal = IdeaProposal("A lamp", "Now", ("Lamps",), brief)
-    return idea_document(proposal, ["Lamps"])
+    """An idea as the researcher saved it before the design library."""
+    lines = [
+        f"Look: {brief.look}",
+        f"Colours: {brief.colours}",
+        f"Lettering: {brief.lettering}",
+        f"Motion: {brief.motion}",
+        *(f"Reference: {each.address} ({each.note})" for each in brief.references),
+    ]
+    entries = "".join(f"- {line}\n" for line in lines)
+    return (
+        "## Idea\n\n- Inspiration: A lamp\n- Why now: Now\n\n"
+        f"## Trends\n\n- Trend: Lamps\n\n## Design brief\n\n{entries}"
+    )
 
 
 class FakeTeam:

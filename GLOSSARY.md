@@ -75,13 +75,13 @@ _Avoid_: Style, look, theme
 All Designs and Proposed designs, each with a name, a description and pictures. See [docs/design-library.md](docs/design-library.md).
 
 **Proposed design**:
-A named look in the Design library that is not built yet, so no Episode can be made in it. The Researcher or the Owner adds it, several Ideas may refer to it, and a Design job turns it into a Design.
+A named look in the Design library that is not built yet, so no Episode can be made in it. The Researcher or the Owner adds it, several Ideas may refer to it, and a Design job, started by the Owner or by approving a Vision written for it, turns it into a Design.
 
 **Design brief**:
 A description, with references, of a Design that does not exist yet. Its format is in [docs/ideas.md](docs/ideas.md#design-brief).
 
 **Design job**:
-The work from a Design brief to an approved Design, started by the owner. A Serial started from its Idea meanwhile has a Design wait. See [docs/design-job.md](docs/design-job.md).
+The work from a Design brief to an approved Design, started by an act of the owner. A Serial that refers to it meanwhile has a Design wait. See [docs/design-job.md](docs/design-job.md).
 _Avoid_: Design task, design run
 
 **Design wait**:

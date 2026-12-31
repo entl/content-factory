@@ -33,7 +33,7 @@ def document(*trends: str) -> str:
     proposal = IdeaProposal(
         inspiration="A lamp", why_now="It is dark", trends=trends, design="v6"
     )
-    return idea_document(proposal, trends)
+    return idea_document(proposal, trends, "v6")
 
 
 @pytest.fixture

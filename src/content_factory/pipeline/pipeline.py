@@ -10,12 +10,17 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langsmith.run_helpers import tracing_context
 
 from content_factory.decisions import DecisionService
+from content_factory.design_jobs.asking import LibraryBuilds
+from content_factory.design_library.library import DesignLibrary
+from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.locking import Locked, file_lock
 from content_factory.pipeline import graph
 from content_factory.pipeline.bible import Bibles
 from content_factory.pipeline.design_wait import DesignWait
 from content_factory.pipeline.desk import Desk
 from content_factory.pipeline.executor import StepExecutor
+from content_factory.pipeline.idea_designs import IdeaDesigns
+from content_factory.pipeline.idea_files import IdeaFiles
 from content_factory.pipeline.intake import IdeaIntake
 from content_factory.pipeline.journal import Journal
 from content_factory.pipeline.ports import (
@@ -31,6 +36,7 @@ from content_factory.pipeline.publishing_calendar import PublishingCalendar
 from content_factory.pipeline.publishing_gate import PublishingGate
 from content_factory.pipeline.scheduler import Scheduler
 from content_factory.pipeline.steps import step_handlers
+from content_factory.production.designs import DesignFolders
 from content_factory.production.exclusive import ExclusiveRenderer
 from content_factory.serials import Serials
 from content_factory.storage.repositories import OpenStore
@@ -73,7 +79,13 @@ class Pipeline:
         self._serials = Serials(open_store)
         self._journal = Journal(open_store)
         bibles = Bibles(data_dir)
-        self._design_wait = DesignWait(open_store, bibles)
+        library = DesignLibrary(
+            open_store, DesignFolders(data_dir), DiskPictureFiles(data_dir)
+        )
+        self._idea_designs = IdeaDesigns(IdeaFiles(data_dir).read, library)
+        self._design_wait = DesignWait(
+            open_store, bibles, library, LibraryBuilds(open_store, library, clock)
+        )
         self._desk = Desk(open_store, decisions, bibles, clock, self._design_wait)
         self._gate = PublishingGate(open_store, self._serials, calendar)
         self._executor = StepExecutor(
@@ -84,6 +96,8 @@ class Pipeline:
             handlers=step_handlers(roles, _one_render_at_a_time(services), clock),
             clock=clock,
             plan_wait=plan_wait,
+            design_wait=self._design_wait,
+            idea_designs=self._idea_designs,
         )
 
     def submit(self, slug: str, text: str) -> None:
@@ -117,6 +131,7 @@ class Pipeline:
                 journal=self._journal,
                 desk=self._desk,
                 design_wait=self._design_wait,
+                idea_designs=self._idea_designs,
                 clock=self._clock,
                 gate=self._gate,
                 between_steps=self._between_steps,

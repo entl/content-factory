@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/factory/model";
-import { design, FakeServer, json, start } from "./fakes";
+import { design, designJob, FakeServer, json, start } from "./fakes";
 
 const stills = (from: number) => [
   { id: from, kind: "still" as const, source: null },
@@ -103,5 +103,100 @@ describe("the designs page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText("There are no designs yet.")).toBeVisible();
+  });
+});
+
+describe("changing the library", () => {
+  const SECRET = "s".repeat(32);
+  const posts = (server: FakeServer) => server.sent.filter(({ method }) => method === "POST");
+
+  async function open(...designs: Design[]) {
+    sessionStorage.setItem("content-factory.owner-secret", SECRET);
+    const server = new FakeServer();
+    server.designs = designs;
+    start("/designs", server);
+    await screen.findByRole("heading", { name: designs[0]!.name });
+    return server;
+  }
+
+  it("builds a proposed design that has a picture, and says what it uses", async () => {
+    const server = await open(
+      design({ id: "ink", name: "Ink", status: "proposed", pictures: stills(1) }),
+      design({ id: "bare", name: "Bare", status: "proposed" }),
+    );
+
+    expect(card("Bare").queryByRole("button", { name: "Build: Bare" })).not.toBeInTheDocument();
+    expect(card("Bare").getByText(/cannot be built without a picture/)).toBeVisible();
+    expect(card("Ink").getByText("Building uses the Claude plan.")).toBeVisible();
+    await userEvent.click(card("Ink").getByRole("button", { name: "Build: Ink" }));
+
+    expect(posts(server).map(({ url }) => url)).toEqual(["/api/designs/ink/build"]);
+  });
+
+  it("links the open question of a design that is being made", async () => {
+    await open(
+      design({
+        name: "Ink",
+        status: "being_made",
+        job: designJob({ waiting_for: "owner", decision_id: 4 }),
+      }),
+    );
+
+    expect(card("Ink").getByRole("link", { name: "open the decision" })).toHaveAttribute(
+      "href",
+      "/decisions#decision-4",
+    );
+  });
+
+  it("renames, adds a picture, archives and restores", async () => {
+    const server = await open(
+      design({ id: "lamp", name: "Lamp", pictures: stills(1) }),
+      design({ id: "chalk", name: "Chalk", status: "archived" }),
+    );
+    const picture = new File(["x"], "a.png", { type: "image/png" });
+
+    await userEvent.click(card("Lamp").getByRole("button", { name: "Edit: Lamp" }));
+    await userEvent.type(card("Lamp").getByLabelText("Description"), "Warm");
+    await userEvent.click(card("Lamp").getByRole("button", { name: "Save" }));
+    await userEvent.upload(card("Lamp").getByLabelText("Add a picture"), picture);
+    await userEvent.upload(card("Lamp").getByLabelText("Replace Lamp: still 1"), picture);
+    await userEvent.click(card("Lamp").getByRole("button", { name: "Archive: Lamp" }));
+    await userEvent.click(card("Chalk").getByRole("button", { name: "Restore: Chalk" }));
+
+    expect(posts(server).map(({ url }) => url)).toEqual([
+      "/api/designs/lamp",
+      "/api/designs/lamp/pictures",
+      "/api/designs/lamp/pictures/1",
+      "/api/designs/lamp/archive",
+      "/api/designs/chalk/restore",
+    ]);
+    expect(JSON.parse(posts(server)[0]!.body!)).toEqual({ name: "Lamp", description: "Warm" });
+    expect(posts(server)[1]!.body).toBeInstanceOf(File);
+  });
+
+  it("proposes a design and shows why a change was refused", async () => {
+    const server = await open(design({ id: "lamp", name: "Lamp" }));
+    server.next("POST /api/designs/lamp/archive", () =>
+      Promise.resolve(json({ detail: "a serial waits for the design" }, 409)),
+    );
+
+    await userEvent.click(card("Lamp").getByRole("button", { name: "Archive: Lamp" }));
+    expect(card("Lamp").getByRole("status")).toHaveTextContent("a serial waits for the design");
+
+    await userEvent.click(screen.getByRole("button", { name: "Propose a design" }));
+    for (const label of ["Name", "Description", "Look", "Colours", "Lettering", "Motion"]) {
+      await userEvent.type(screen.getByRole("textbox", { name: label }), label);
+    }
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Links, one on each line" }),
+      "https://example.com/a{Enter}{Enter}",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add proposed design" }));
+
+    expect(JSON.parse(posts(server).at(-1)!.body!)).toMatchObject({
+      name: "Name",
+      motion: "Motion",
+      links: ["https://example.com/a"],
+    });
   });
 });

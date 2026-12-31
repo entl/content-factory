@@ -1,4 +1,7 @@
-"""The text of a researcher's idea file (docs/ideas.md)."""
+"""The text of a researcher's idea file (docs/ideas.md).
+
+Ideas saved before the design library hold a brief instead of a design's id.
+"""
 
 from collections.abc import Sequence
 
@@ -15,7 +18,7 @@ _TREND_LABEL = "Trend"
 _BRIEF_PARTS = ("Look", "Colours", "Lettering", "Motion")
 
 
-def idea_document(proposal: IdeaProposal, trends: Sequence[str]) -> str:
+def idea_document(proposal: IdeaProposal, trends: Sequence[str], design_id: str) -> str:
     """Every value is one line behind its label, so none can start a line and
     pose as a heading or an entry.
     """
@@ -26,24 +29,11 @@ def idea_document(proposal: IdeaProposal, trends: Sequence[str]) -> str:
         ],
         _TRENDS_HEADING: [f"{_TREND_LABEL}: {name}" for name in trends],
     }
-    if isinstance(proposal.design, DesignBrief):
-        sections[_BRIEF_HEADING] = _brief(proposal.design)
-    else:
-        sections["Design"] = [f"Design: {proposal.design}"]
+    sections["Design"] = [f"Design: {design_id}"]
     return "\n".join(
         f"## {heading}\n\n" + "".join(f"- {entry}\n" for entry in entries)
         for heading, entries in sections.items()
     )
-
-
-def _brief(brief: DesignBrief) -> list[str]:
-    return [
-        f"Look: {brief.look}",
-        f"Colours: {brief.colours}",
-        f"Lettering: {brief.lettering}",
-        f"Motion: {brief.motion}",
-        *(f"Reference: {each.address} ({each.note})" for each in brief.references),
-    ]
 
 
 def read_trends(text: str) -> list[str]:
@@ -53,6 +43,12 @@ def read_trends(text: str) -> list[str]:
         for label, value in _entries(text, _TRENDS_HEADING)
         if label == _TREND_LABEL
     ]
+
+
+def read_design_reference(text: str) -> str | None:
+    """The id of the design an idea's file names, or None."""
+    named = [value for label, value in _entries(text, "Design") if label == "Design"]
+    return named[0] if len(named) == 1 else None
 
 
 def read_brief(text: str) -> DesignBrief | None:

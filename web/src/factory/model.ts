@@ -123,7 +123,8 @@ export type DesignStep =
 export interface DesignJob {
   id: number;
   name: string;
-  idea_slug: string;
+  idea_slug: string | null; // null: the job is for a design of the library
+  design_id: string | null; // of the library
   status: DesignStatus;
   step: DesignStep;
   round: number;
@@ -139,6 +140,8 @@ export interface InboxIdea extends Progress {
   created_at: string;
   design_brief: boolean;
   design_job: DesignJob | null;
+  /** The proposed design that holds it back until it has a picture. */
+  design_needs_image: string | null;
   trends: IdeaTrend[];
 }
 
@@ -241,4 +244,34 @@ export interface Design {
   description: string | null;
   status: DesignEntryStatus;
   pictures: DesignPicture[];
+  /** The addresses of its brief. */
+  links: string[];
+  /** The newest one that builds it. */
+  job: DesignJob | null;
+}
+
+/** A design the owner describes to have it proposed. */
+export interface DesignProposal {
+  name: string;
+  description: string;
+  look: string;
+  colours: string;
+  lettering: string;
+  motion: string;
+  links: string[];
+}
+
+/** A design that may be chosen when approving a vision. */
+export interface DesignOption {
+  id: string;
+  name: string;
+  built: boolean;
+  /** False: it has no picture to build it from. */
+  available: boolean;
+}
+
+export interface VisionChoice {
+  selected: string; // the design the vision is written for
+  suggested: string | null; // by the researcher
+  options: DesignOption[];
 }

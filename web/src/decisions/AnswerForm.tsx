@@ -10,6 +10,7 @@ import { failureMessage } from "../owner/failureMessage";
 import { SECRET_NEEDED, type SecretEntry } from "../owner/useSecretEntry";
 import { Hint } from "../ui/Hint";
 import { Notice } from "../ui/Notice";
+import { DesignChoice } from "./DesignChoice";
 
 const MAX_COMMENT = 4000; // as the API has it
 
@@ -31,6 +32,7 @@ export function AnswerForm({ decision, secret, onAnswered }: Props) {
   const [blank, setBlank] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [design, setDesign] = useState<string | null>(null);
   // State changes too late to stop a second click in the same moment.
   const inFlight = useRef(false);
   const commentField = useRef<HTMLTextAreaElement>(null);
@@ -58,7 +60,8 @@ export function AnswerForm({ decision, secret, onAnswered }: Props) {
     }
     inFlight.current = true;
     setSending(true);
-    const outcome = await api.answer(id, verdict, instructions, taken);
+    const chosen = verdict === "approve" ? design : null;
+    const outcome = await api.answer(id, verdict, instructions, taken, chosen);
     inFlight.current = false;
     setSending(false);
     secret.judge(outcome);
@@ -107,8 +110,11 @@ export function AnswerForm({ decision, secret, onAnswered }: Props) {
           <p>Say what to change.</p>
         </Notice>
       )}
+      {decision.kind === "approval" && (
+        <DesignChoice decisionId={id} subject={subject} design={design} onChoose={setDesign} />
+      )}
       <div className="flex flex-wrap gap-2">
-        {button("approve", "Approve")}
+        {button("approve", design === null ? "Approve" : "Rewrite vision for this design")}
         {button("request_changes", "Request changes")}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

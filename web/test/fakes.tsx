@@ -20,6 +20,7 @@ import type {
   StepRun,
   Trend,
   Trends,
+  VisionChoice,
 } from "../src/factory/model";
 import type { EventStream } from "../src/factory/ports";
 import type { AgentRun, RunRecords, Usage } from "../src/factory/usage";
@@ -57,6 +58,7 @@ export class FakeServer {
   trends: Trends = { active: [], archived: [], unreadable: [] };
   research: ResearchStatus = research();
   drafts: Draft[] = [];
+  readonly choices = new Map<number, VisionChoice>(); // by the decision
   readonly materials = new Map<number, MaterialListing>();
   text = "content";
   readonly sent: Sent[] = [];
@@ -96,6 +98,7 @@ export class FakeServer {
     if (url === "/api/publications/unconfirmed") return json(this.drafts);
     if (url === "/api/decisions") return json(this.decisions.filter((each) => !each.answer));
     const [, id, rest] = /^\/api\/decisions\/(\d+)(\/.*)?$/.exec(url) ?? [];
+    if (rest === "/designs") return json(this.choices.get(Number(id)) ?? null);
     if (rest === "/material") return json(this.materials.get(Number(id)) ?? NO_MATERIAL);
     if (rest) return new Response(this.text);
     const found = this.decisions.find((each) => each.id === Number(id));
@@ -124,6 +127,7 @@ export class FakeServer {
   }
 
   #write(url: string, init: RequestInit | undefined): Response {
+    if (url.startsWith("/api/designs")) return json({ id: "paper-cut" });
     if (url === "/api/inbox") return json({ slug: "a-p", status: "inbox" }, 201);
     if (url === "/api/trends/analysis") return this.#requestAnalysis();
     if (url.endsWith("/design")) return this.#startDesign(url.split("/")[3]!);
@@ -188,6 +192,8 @@ export const design = (changes: Partial<Design> = {}): Design => ({
   description: null,
   status: "ready",
   pictures: [],
+  links: [],
+  job: null,
   ...changes,
 });
 
@@ -233,6 +239,7 @@ export const idea = (changes: Partial<InboxIdea> = {}): InboxIdea => ({
   waiting: null,
   design_brief: false,
   design_job: null,
+  design_needs_image: null,
   trends: [],
   ...changes,
 });
@@ -241,6 +248,7 @@ export const designJob = (changes: Partial<DesignJob> = {}): DesignJob => ({
   id: 1,
   name: "paper-cut",
   idea_slug: "fox-p",
+  design_id: null,
   status: "ready",
   step: "specification",
   round: 1,
