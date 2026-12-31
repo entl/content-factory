@@ -13,7 +13,9 @@ from content_factory.storage.records import (
     AnswerResult,
     BotChat,
     Decision,
+    DesignEntry,
     DesignJob,
+    DesignPicture,
     DesignTie,
     DraftAttempt,
     DraftAttemptState,
@@ -23,7 +25,9 @@ from content_factory.storage.records import (
     IdeaStatus,
     NewAgentRun,
     NewDecision,
+    NewDesignEntry,
     NewDesignJob,
+    NewDesignPicture,
     NewDesignTie,
     NewDraftAttempt,
     NewEpisode,
@@ -363,6 +367,32 @@ class DesignTieRepository(Protocol):
         ...
 
 
+class DesignLibraryRepository(Protocol):
+    """An entry's design id is set when it is added and never changes."""
+
+    def add(self, entry: NewDesignEntry) -> DesignEntry: ...
+
+    def ensure(self, entry: NewDesignEntry) -> DesignEntry:
+        """The stored entry of the design, which is added when there is none."""
+        ...
+
+    def mark_ready(self, design_id: str, description: str) -> DesignEntry:
+        """Add or change the entry; `description` is kept only when it has none."""
+        ...
+
+    def list_all(self) -> list[DesignEntry]: ...
+
+    def add_picture(self, picture: NewDesignPicture) -> DesignPicture: ...
+
+    def replace_stills(self, entry: DesignEntry, file_names: Sequence[str]) -> None:
+        """The entry's stills are these, in this order."""
+        ...
+
+    def list_pictures(self) -> list[DesignPicture]:
+        """Each entry's in their order."""
+        ...
+
+
 class Store(Protocol):
     @property
     def serials(self) -> SerialRepository: ...
@@ -402,6 +432,9 @@ class Store(Protocol):
 
     @property
     def design_ties(self) -> DesignTieRepository: ...
+
+    @property
+    def design_library(self) -> DesignLibraryRepository: ...
 
     @property
     def changes(self) -> ChangeRepository: ...

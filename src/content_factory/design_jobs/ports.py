@@ -1,6 +1,6 @@
 """What a design job needs from outside."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -62,6 +62,16 @@ class DemoStudio(Protocol):
         ...
 
 
+class DesignShelf(Protocol):
+    """Where a published design is made known."""
+
+    def add_published(
+        self, design_id: str, description: str, stills: Sequence[Path]
+    ) -> None:
+        """Raises `OSError`; adding it again is safe."""
+        ...
+
+
 class DesignNames(Protocol):
     def free_name(self, wanted: str, reserved: Iterable[str]) -> str:
         """`wanted`, numbered when a design or a reserved name has it."""
@@ -82,6 +92,10 @@ class Workshop(DesignNames, Protocol):
         ...
 
     def stills(self, job_id: int) -> tuple[Path, ...]: ...
+
+    def shown_stills(self, job_id: int, round_number: int) -> tuple[Path, ...]:
+        """The stills of what the owner was shown in the round; may be none."""
+        ...
 
     def material(self, job_id: int, round_number: int) -> str:
         """Where the round's material is, relative to DATA_DIR."""

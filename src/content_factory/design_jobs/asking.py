@@ -53,6 +53,7 @@ class DesignRequests:
                 for job in store.design_jobs.list_all()
                 if job.status != "rejected"
             ]
+            others += [each.design_id for each in store.design_library.list_all()]
         if existing is not None and existing.status != "rejected":
             return existing, False
         if idea is None:

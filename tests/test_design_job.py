@@ -39,6 +39,8 @@ from content_factory.design_jobs.service import DesignLine
 from content_factory.design_jobs.studio import RenderedDemo
 from content_factory.design_jobs.team import DATA_LINE, RoleDesignTeam
 from content_factory.design_jobs.workshop import DiskWorkshop
+from content_factory.design_library.library import DesignLibrary
+from content_factory.design_library.picture_folder import DiskPictureFiles
 from content_factory.locking import file_lock
 from content_factory.pipeline.director import RoleDirector
 from content_factory.pipeline.ports import VisionBrief
@@ -153,6 +155,11 @@ class Designs:
             team=self.team,
             studio=self.studio,
             workshop=self.workshop,
+            shelf=DesignLibrary(
+                self.factory.open_store,
+                DesignFolders(self.data_dir),
+                DiskPictureFiles(self.data_dir),
+            ),
             clock=self.clock,
             max_rounds=self.max_rounds,
             plan_wait=timedelta(minutes=30),

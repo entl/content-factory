@@ -22,7 +22,14 @@ from content_factory.collection.status import CollectionStatus
 from content_factory.collection.store import DiskCollectionStore
 from content_factory.errors import StorageError
 from content_factory.settings import Secret
-from content_factory.storage.records import Answer, NewDecision, NewStepRun, NewUsage
+from content_factory.storage.records import (
+    Answer,
+    NewDecision,
+    NewDesignEntry,
+    NewDesignPicture,
+    NewStepRun,
+    NewUsage,
+)
 
 INTERVAL = 0.02
 QUIET = 0.5
@@ -169,3 +176,39 @@ def test_server_sent_events() -> None:
         return sent + [each async for each in body]
 
     assert asyncio.run(scenario()) == [b"event: changed\ndata: \n\n", b": quiet\n\n"]
+
+
+def test_fingerprint_follows_the_design_library(
+    database: Secret, tmp_path: Path
+) -> None:
+    factory = Factory(database, tmp_path)
+    read = Fingerprint(factory.open_store, lambda: WorkerState.RUNNING, lambda: "")
+    seen = [read()]
+
+    def changed() -> None:
+        current = read()
+        assert current not in seen
+        seen.append(current)
+
+    with factory.open_store() as store:
+        entry = store.design_library.add(
+            NewDesignEntry(design_id="paper", status="ready")
+        )
+    changed()
+    with factory.open_store() as store:
+        store.design_library.mark_ready("paper", "Paper")
+    changed()
+    with factory.open_store() as store:
+        store.design_library.add_picture(
+            NewDesignPicture(
+                entry_id=entry.id,
+                kind="reference",
+                file_name="a.png",
+                position=1,
+                source="https://example.com/a",
+            )
+        )
+    changed()
+    with factory.open_store() as store:
+        store.design_library.replace_stills(entry, ["still-1.jpg"])
+    changed()

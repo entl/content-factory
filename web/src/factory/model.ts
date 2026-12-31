@@ -222,3 +222,23 @@ export interface ResearchStatus {
   analysis: Analysis;
   sources: SourceStatus[];
 }
+
+export type DesignEntryStatus = "proposed" | "being_made" | "ready" | "archived";
+export type PictureKind = "still" | "reference";
+
+export interface DesignPicture {
+  id: number;
+  kind: PictureKind;
+  /** The address of a reference. */
+  source: string | null;
+}
+
+/** A design of the library. */
+export interface Design {
+  id: string;
+  /** The id when it has no display name. */
+  name: string;
+  description: string | null;
+  status: DesignEntryStatus;
+  pictures: DesignPicture[];
+}

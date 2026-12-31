@@ -10,12 +10,14 @@ from content_factory.storage.records import (
     AnalysisOrigin,
     AnalysisStatus,
     Decision,
+    DesignEntryStatus,
     DesignStatus,
     DesignStep,
     DraftAttemptState,
     EpisodeStatus,
     IdeaOrigin,
     IdeaStatus,
+    PictureKind,
     Publication,
     SerialStatus,
     Step,
@@ -164,6 +166,24 @@ class DesignJobView:
     waiting_for: Literal["production", "plan", "owner"] | None  # None: nothing
     waits_until: datetime | None  # when the plan wait ends
     decision_id: int | None
+
+
+@dataclass(frozen=True)
+class DesignPictureView:
+    id: int
+    kind: PictureKind
+    source: str | None  # the address of a reference
+
+
+@dataclass(frozen=True)
+class DesignView:
+    """A design of the library."""
+
+    id: str
+    name: str  # the id when it has no display name
+    description: str | None
+    status: DesignEntryStatus
+    pictures: list[DesignPictureView]
 
 
 TrendState = Literal["active", "archived", "not_found"]

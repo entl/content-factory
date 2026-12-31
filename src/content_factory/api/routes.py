@@ -11,6 +11,7 @@ from content_factory.api.board import BoardReader
 from content_factory.api.changes import ChangeFeed, server_sent_events
 from content_factory.api.decisions import OwnerDecisions
 from content_factory.api.design_jobs import DesignJobViews
+from content_factory.api.designs import DesignViews
 from content_factory.api.ideas import IdeaPosting
 from content_factory.api.material_library import MaterialLibrary, MaterialListing
 from content_factory.api.media import MediaFile, MediaLibrary
@@ -22,6 +23,7 @@ from content_factory.api.usage_views import Usage
 from content_factory.api.views import (
     Board,
     DesignJobView,
+    DesignView,
     EpisodeDetail,
     InboxIdea,
     ResearchStatus,
@@ -50,6 +52,7 @@ class Endpoints:
     design_jobs: DesignJobViews
     trends: TrendViews
     research: ResearchReader
+    library: DesignViews
 
 
 class NewIdeaBody(BaseModel):
@@ -61,8 +64,8 @@ class AnswerBody(BaseModel):
     instructions: str | None = None
 
 
-# A material file is only data: opened by itself it may load and run nothing.
-_MATERIAL_HEADERS = {
+# A stored file is only data: opened by itself it may load and run nothing.
+_DATA_HEADERS = {
     "Cache-Control": "no-cache",
     "Content-Security-Policy": "default-src 'none'; sandbox",
 }
@@ -181,7 +184,20 @@ def _material(api: APIRouter, endpoints: Endpoints) -> None:
     def file(decision_id: int, path: str) -> FileResponse:
         served = _found(endpoints.material.find(decision_id, path))
         return FileResponse(
-            served.path, media_type=served.content_type, headers=_MATERIAL_HEADERS
+            served.path, media_type=served.content_type, headers=_DATA_HEADERS
+        )
+
+
+def _library(api: APIRouter, endpoints: Endpoints) -> None:
+    @api.get("/designs")
+    def designs() -> list[DesignView]:
+        return endpoints.library.every()
+
+    @api.get("/designs/{design_id}/pictures/{picture_id}")
+    def picture(design_id: str, picture_id: str) -> FileResponse:
+        served = _found(endpoints.library.picture(design_id, picture_id))
+        return FileResponse(
+            served.path, media_type=served.content_type, headers=_DATA_HEADERS
         )
 
 
@@ -209,6 +225,14 @@ def _events(api: APIRouter, endpoints: Endpoints) -> None:
 
 def api_router(endpoints: Endpoints) -> APIRouter:
     api = APIRouter(prefix="/api")
-    for add in (_reads, _writes, _media, _material, _publications, _events):
+    for add in (
+        _reads,
+        _writes,
+        _media,
+        _material,
+        _library,
+        _publications,
+        _events,
+    ):
         add(api, endpoints)
     return api

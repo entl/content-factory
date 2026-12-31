@@ -124,6 +124,8 @@ Under `/api`, all answers except media files and events are JSON.
 | `GET /api/trends` | The [trends](trends.md) and the ideas made from them ([see below](#trends-and-research)) |
 | `GET /api/research` | Where the [trend analysis](trend-analysis.md) and the [collection](collection.md) stand ([see below](#trends-and-research)) |
 | `GET /api/design-jobs` | Every [design job](design-job.md), the unfinished ones first, oldest first, then the approved and rejected ones, newest first: `id`, `name`, `idea_slug`, `status`, `step`, `round`, `waiting_for` (`production`, `plan`, `owner` or null), `waits_until` and `decision_id` |
+| `GET /api/designs` | The [design library](design-library.md), by display name ignoring case ([see below](#designs)) |
+| `GET /api/designs/{id}/pictures/{picture id}` | One picture of a listed entry |
 | `GET /api/usage` | This UTC month's [use](#usage) of Claude and ElevenLabs, and the disk space |
 | `GET /api/events` | Live updates |
 | `GET /api/openapi.json` | The exact form of every request and answer |
@@ -276,6 +278,19 @@ refused too:
 - Files are sent with `Cache-Control: no-cache` and
   `Content-Security-Policy: default-src 'none'; sandbox`.
 
+### Designs
+
+Each entry of the [library](design-library.md) has `id`, `name` (the id without a
+display name), `description` or null, `status` (`proposed`, `being_made`,
+`ready` or `archived`) and `pictures`, each with `id`, `kind` (`still` or
+`reference`) and `source` (a reference's address, or null).
+
+A picture is found by its entry and its id, never by a path from the request.
+Served are PNG, JPEG and WebP files, with the headers of [material](#material).
+It is 404 for an unknown entry or picture, a picture of another entry, an entry
+that is not listed, a missing file, a file reached through a link, a file name
+that is not plain and any other type.
+
 ### Confirming a draft
 
 ```
@@ -314,7 +329,10 @@ serial with its episodes), the Inbox at `/inbox` (the ideas not yet started, and
 a form to add one; the researcher's are marked; an idea with a design brief has a
 button that starts a design job, and every design job is listed; a researcher's
 idea links to its trends), Decisions at `/decisions`, Memory at `/memory`
-([see below](#the-memory-page)) and Usage at `/usage` (Claude runs
+([see below](#the-memory-page)), Designs at `/designs` (the
+[design library](design-library.md): name, description, status, our stills and
+apart from them the references with a link to each source; "Image missing" for an
+entry without a picture; archived ones under "Archived") and Usage at `/usage` (Claude runs
 and plan waits, ElevenLabs credits and disk space of this UTC month). All update
 themselves over the event stream, Usage also reads again every minute, and the
 navigation shows how many decisions are open.

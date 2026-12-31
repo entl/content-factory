@@ -4,6 +4,7 @@ import type {
   AnswerResult,
   Board,
   Decision,
+  Design,
   DesignJob,
   Draft,
   IdeaStatus,
@@ -40,6 +41,10 @@ export interface FactoryApi {
   board(): Promise<Board>;
   inbox(): Promise<InboxIdea[]>;
   usage(): Promise<Usage>;
+  /** The design library, by display name. */
+  designs(): Promise<Design[]>;
+  /** Where a picture is, for an element that loads it itself. */
+  designPictureUrl(designId: string, pictureId: number): string;
   trends(): Promise<Trends>;
   research(): Promise<ResearchStatus>;
   /** Never rejects. */

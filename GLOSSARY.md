@@ -71,6 +71,12 @@ _Avoid_: Subtitle, caption line
 A reusable, story-independent visual language, made of a specification and the kit that draws it.
 _Avoid_: Style, look, theme
 
+**Design library**:
+All Designs and Proposed designs, each with a name, a description and pictures. See [docs/design-library.md](docs/design-library.md).
+
+**Proposed design**:
+A named look in the Design library that is not built yet, so no Episode can be made in it. The Researcher or the Owner adds it, several Ideas may refer to it, and a Design job turns it into a Design.
+
 **Design brief**:
 A description, with references, of a Design that does not exist yet. Its format is in [docs/ideas.md](docs/ideas.md#design-brief).
 

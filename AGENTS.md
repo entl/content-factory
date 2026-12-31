@@ -74,6 +74,13 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   `asking.py` takes the owner's request and `ports.py` is what they need from
   outside. `team.py` is the three roles, `workshop.py` the folders and the move
   into `designs/`, `studio.py` the demo and its stills; `command.py` wires it.
+- `src/content_factory/design_library/`: the design library, described in
+  [docs/design-library.md](docs/design-library.md). `rules.py` is pure;
+  `library.py` joins the stored entries with the usable design folders,
+  `stills_maker.py` runs `render-design-stills` and `ports.py` is what they need
+  from outside. `picture_folder.py` and `sources.py` touch disk; `command.py`
+  wires the command. `stills.py` in the package root takes the stills from a
+  video, for it and for the design job.
 - `src/content_factory/trends/`: the trends in shared memory, described in
   [docs/trends.md](docs/trends.md). `model.py`, `identity.py`, `document.py`
   (the file format), `merge.py` and `batch.py` are pure; `store.py` touches disk;
@@ -145,7 +152,7 @@ built with Node and npm. The product is specified in `docs/spec.md`; terms are i
   `adapters/` (HTTP and the tab's storage), `live/` (the event stream and
   reading again), `ui/` (shared parts of this app), `components/ui/` (shadcn/ui
   components), `lib/utils.ts` (their class helper), `owner/` (asking for the
-  owner secret), `board/`, `inbox/`, `decisions/`, `memory/`, `usage/`,
+  owner secret), `board/`, `inbox/`, `decisions/`, `memory/`, `designs/`, `usage/`,
   `routes.tsx` (the
   one list of pages) and `styles/theme.css` (the theme: colours of both schemes,
   radius and focus ring). `@/` means `web/src/`. `dev/` is the dev server's
@@ -369,6 +376,7 @@ setting) marks itself `@pytest.mark.own_database` and gets a new one.
 | Check an agent run (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run content-factory check-agent` |
 | Check what a web role can reach (uses a little of the owner's Claude plan; needs Claude Code signed in) | `uv run python scripts/check_web_role.py` |
 | Voice track of an episode ([docs/voice.md](docs/voice.md); spends ElevenLabs credits) | `uv run content-factory voice <serial> <episode>` |
+| Make stills for ready designs without any ([docs/design-library.md](docs/design-library.md); renders, uses no paid service) | `uv run content-factory render-design-stills` |
 | Check a rendered episode | `uv run content-factory check-video <episode folder>` |
 | Make and measure one episode (uses the Claude plan and, after a typed `yes`, ElevenLabs credits) | `uv run content-factory measure-episode "<idea>"` |
 | Bring the database up to date | `uv run content-factory migrate` |

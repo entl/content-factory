@@ -26,6 +26,8 @@ TABLES = {
     "trend_analyses",
     "design_jobs",
     "design_ties",
+    "design_entries",
+    "design_pictures",
 }
 # Created by the pipeline's checkpoint saver, not by a numbered file.
 SAVER_TABLES = {

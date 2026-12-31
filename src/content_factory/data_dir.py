@@ -15,6 +15,7 @@ FOLDERS = (
     "memory/playbook",
     "designs",
     "design-jobs",
+    "design-pictures",
     "sfx",
     "serials",
     "voice",

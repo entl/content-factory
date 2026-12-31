@@ -14,6 +14,7 @@ from content_factory.design_jobs import questions, rules
 from content_factory.design_jobs.ports import (
     ComparisonRequest,
     DemoStudio,
+    DesignShelf,
     DesignTeam,
     KitRequest,
     SpecificationRequest,
@@ -44,6 +45,7 @@ class DesignLine:
         team: DesignTeam,
         studio: DemoStudio,
         workshop: Workshop,
+        shelf: DesignShelf,
         clock: Clock,
         max_rounds: int,
         plan_wait: timedelta,
@@ -54,6 +56,7 @@ class DesignLine:
         self._team = team
         self._studio = studio
         self._workshop = workshop
+        self._shelf = shelf
         self._clock = clock
         self._max_rounds = max_rounds
         self._plan_wait = plan_wait
@@ -215,16 +218,23 @@ class DesignLine:
                 for each in self._jobs()
                 if each.id != job.id and each.status != "rejected"
             ]
+            with self._open_store() as store:
+                others += [each.design_id for each in store.design_library.list_all()]
             job = replace(job, name=self._workshop.free_name(job.name, others))
             # Before the move: a restart must know where to look for it.
             self._save(job)
             self._workshop.publish(job.id, job.name, job.specification)
         try:
+            self._shelf.add_published(
+                job.name,
+                _brief_of(job).look,
+                self._workshop.shown_stills(job.id, job.round),
+            )
             self._workshop.clear(job.id)
         except OSError as error:
             # The design is published, so there is nothing to ask: the next pass
-            # deletes the rest.
-            _log.warning("design job %d is cleared later: %s", job.id, error.strerror)
+            # does the rest.
+            _log.warning("design job %d is finished later: %s", job.id, error.strerror)
             return
         self._save(rules.published(job, self._clock()))
 

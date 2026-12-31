@@ -4,6 +4,7 @@ import type {
   AnswerChannel,
   Decision,
   DecisionKind,
+  DesignEntryStatus,
   DesignStep,
   EpisodeStatus,
   SerialStatus,
@@ -71,6 +72,13 @@ export const DESIGN_STEP_LABELS: Record<DesignStep, string> = {
   comparison: "Comparison",
   approval: "Approval",
   publishing: "Publishing the design",
+};
+
+export const DESIGN_ENTRY_STATUS_LABELS: Record<DesignEntryStatus, string> = {
+  proposed: "Proposed",
+  being_made: "Being made",
+  ready: "Ready",
+  archived: "Archived",
 };
 
 export function stepRunLabel(run: StepRun): string {

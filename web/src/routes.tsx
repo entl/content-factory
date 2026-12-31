@@ -1,8 +1,9 @@
-import { Brain, ChartColumn, Columns3, Gavel, Inbox } from "lucide-react";
+import { Brain, ChartColumn, Columns3, Gavel, Inbox, Palette } from "lucide-react";
 import type { ComponentType } from "react";
 import { BoardPage } from "./board/BoardPage";
 import { DecisionsPage } from "./decisions/DecisionsPage";
 import { OpenCount } from "./decisions/OpenCount";
+import { DesignsPage } from "./designs/DesignsPage";
 import { InboxPage } from "./inbox/InboxPage";
 import { MemoryPage } from "./memory/MemoryPage";
 import type { NavEntry } from "./ui/Layout";
@@ -19,5 +20,6 @@ export const ROUTES: AppRoute[] = [
   { path: "/inbox", title: "Inbox", Icon: Inbox, Page: InboxPage },
   { path: "/decisions", title: "Decisions", Icon: Gavel, Badge: OpenCount, Page: DecisionsPage },
   { path: "/memory", title: "Memory", Icon: Brain, Page: MemoryPage },
+  { path: "/designs", title: "Designs", Icon: Palette, Page: DesignsPage },
   { path: "/usage", title: "Usage", Icon: ChartColumn, Page: UsagePage },
 ];
