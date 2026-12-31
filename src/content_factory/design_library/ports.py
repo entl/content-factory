@@ -22,7 +22,7 @@ class PictureFiles(Protocol):
     def write(
         self, design_id: str, kind: PictureKind, file_name: str, content: bytes
     ) -> None:
-        """Never leaves the file half-written."""
+        """Never leaves the file half-written. Raises `OSError`."""
         ...
 
 

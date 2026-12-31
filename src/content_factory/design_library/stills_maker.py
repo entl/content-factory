@@ -4,7 +4,6 @@ from collections.abc import Callable, Sequence
 
 from content_factory.design_library.library import DesignLibrary, LibraryDesign
 from content_factory.design_library.ports import NoStills, StillSource, UsableDesigns
-from content_factory.files import Obstructed
 from content_factory.production.episode import Design
 
 
@@ -37,7 +36,7 @@ class StillsMaker:
             stills = self._first_stills(design)
             if stills is not None:
                 self._library.save_stills(design_id, stills)
-        except (NoStills, Obstructed, OSError) as error:
+        except (NoStills, OSError) as error:
             # The reason may hold the end of a render's log, which has many lines.
             self._report(f"{design_id}: failed: {' '.join(str(error).split())}")
             return False

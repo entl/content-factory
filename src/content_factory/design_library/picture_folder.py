@@ -1,5 +1,6 @@
 """The picture files in `DATA_DIR/design-pictures`."""
 
+import errno
 from pathlib import Path
 
 from content_factory.files import Obstructed, check_destination, write_atomically
@@ -33,9 +34,13 @@ class DiskPictureFiles:
     def write(
         self, design_id: str, kind: PictureKind, file_name: str, content: bytes
     ) -> None:
-        """Creates missing folders. Raises `Obstructed` rather than follow a link."""
+        """Creates missing folders. Raises `OSError` rather than follow a link."""
         path = self.path(design_id, kind, file_name)
-        check_destination(self._data_dir, path)
+        try:
+            check_destination(self._data_dir, path)
+        except Obstructed as error:
+            # A failed file operation to the callers, which try it again later.
+            raise OSError(errno.EEXIST, str(error)) from None
         write_atomically(path, content)
 
 

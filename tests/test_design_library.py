@@ -362,6 +362,26 @@ def test_an_interrupted_publishing_is_finished_later(
     assert_published_once(designs)
 
 
+def test_a_blocked_picture_folder_delays_the_end_of_the_job(
+    designs: Designs, caplog: pytest.LogCaptureFixture
+) -> None:
+    designs.start()
+    designs.approve_text()
+    blocker = designs.data_dir / "design-pictures" / NAME
+    put(blocker)
+
+    designs.answer()
+
+    assert designs.job().status != "approved"
+    assert designs.factory.open_decisions() == []
+    assert "a file is where a folder must go" in caplog.text
+    blocker.unlink()
+
+    designs.work()
+
+    assert_published_once(designs)
+
+
 def test_a_job_without_its_kept_stills_still_ends(
     designs: Designs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
