@@ -300,6 +300,43 @@ class WaitingSerial:
     job_status: "DesignStatus"
 
 
+DesignEntryStatus = Literal["proposed", "being_made", "ready", "archived"]
+PictureKind = Literal["still", "reference"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewDesignEntry:
+    """What is stored about a design of the library."""
+
+    design_id: str
+    status: DesignEntryStatus
+    name: str | None = None  # for display
+    description: str | None = None
+    brief: Any = None  # a design brief as JSON; a proposed entry needs one
+    origin: IdeaOrigin | None = None
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class DesignEntry(NewDesignEntry):
+    id: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewDesignPicture:
+    entry_id: int
+    kind: PictureKind
+    file_name: str
+    position: int  # among the entry's pictures of its kind
+    source: str | None = None  # of a reference
+    channel_id: str = DEFAULT_CHANNEL
+
+
+@dataclass(frozen=True, kw_only=True)
+class DesignPicture(NewDesignPicture):
+    id: int
+
+
 DesignStep = Literal[
     "specification", "review", "kit", "demo", "comparison", "approval", "publishing"
 ]

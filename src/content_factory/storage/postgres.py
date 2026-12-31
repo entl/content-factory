@@ -29,7 +29,9 @@ from content_factory.storage.records import (
     AnswerResult,
     BotChat,
     Decision,
+    DesignEntry,
     DesignJob,
+    DesignPicture,
     DesignTie,
     DraftAttempt,
     DraftAttemptState,
@@ -39,7 +41,9 @@ from content_factory.storage.records import (
     IdeaStatus,
     NewAgentRun,
     NewDecision,
+    NewDesignEntry,
     NewDesignJob,
+    NewDesignPicture,
     NewDesignTie,
     NewDraftAttempt,
     NewEpisode,
@@ -1015,6 +1019,90 @@ class _DesignTies(_Table):
         )
 
 
+class _DesignLibrary(_Table):
+    def add(self, entry: NewDesignEntry) -> DesignEntry:
+        return self._one(
+            DesignEntry,
+            "INSERT INTO design_entries (channel_id, design_id, name, description, "
+            "status, brief, origin) VALUES (%(channel_id)s, %(design_id)s, "
+            "%(name)s, %(description)s, %(status)s, %(brief)s, %(origin)s) "
+            "RETURNING *",
+            _entry_values(entry),
+        )
+
+    def ensure(self, entry: NewDesignEntry) -> DesignEntry:
+        self._run(
+            "INSERT INTO design_entries (channel_id, design_id, name, description, "
+            "status, brief, origin) VALUES (%(channel_id)s, %(design_id)s, "
+            "%(name)s, %(description)s, %(status)s, %(brief)s, %(origin)s) "
+            "ON CONFLICT (channel_id, design_id) DO NOTHING",
+            _entry_values(entry),
+        )
+        return self._one(
+            DesignEntry,
+            "SELECT * FROM design_entries "
+            "WHERE channel_id = %(channel_id)s AND design_id = %(design_id)s",
+            vars(entry),
+        )
+
+    def mark_ready(self, design_id: str, description: str) -> DesignEntry:
+        return self._one(
+            DesignEntry,
+            "INSERT INTO design_entries (channel_id, design_id, description, status) "
+            "VALUES (%(channel_id)s, %(design_id)s, %(description)s, 'ready') "
+            "ON CONFLICT (channel_id, design_id) DO UPDATE SET status = 'ready', "
+            "description = coalesce(design_entries.description, "
+            "excluded.description) RETURNING *",
+            {
+                "channel_id": DEFAULT_CHANNEL,
+                "design_id": design_id,
+                "description": description,
+            },
+        )
+
+    def list_all(self) -> list[DesignEntry]:
+        return self._fetch(DesignEntry, "SELECT * FROM design_entries ORDER BY id", {})
+
+    def add_picture(self, picture: NewDesignPicture) -> DesignPicture:
+        return self._one(
+            DesignPicture,
+            "INSERT INTO design_pictures (channel_id, entry_id, kind, file_name, "
+            "position, source) VALUES (%(channel_id)s, %(entry_id)s, %(kind)s, "
+            "%(file_name)s, %(position)s, %(source)s) RETURNING *",
+            vars(picture),
+        )
+
+    def replace_stills(self, entry: DesignEntry, file_names: Sequence[str]) -> None:
+        self._run(
+            "DELETE FROM design_pictures "
+            "WHERE entry_id = %(entry_id)s AND kind = 'still'",
+            {"entry_id": entry.id},
+        )
+        for position, file_name in enumerate(file_names, start=1):
+            self.add_picture(
+                NewDesignPicture(
+                    entry_id=entry.id,
+                    kind="still",
+                    file_name=file_name,
+                    position=position,
+                    channel_id=entry.channel_id,
+                )
+            )
+
+    def list_pictures(self) -> list[DesignPicture]:
+        return self._fetch(
+            DesignPicture,
+            "SELECT * FROM design_pictures ORDER BY entry_id, kind, position, id",
+            {},
+        )
+
+
+def _entry_values(entry: NewDesignEntry) -> dict[str, object]:
+    # None stays SQL NULL: as JSON it would be a brief.
+    brief = None if entry.brief is None else Jsonb(entry.brief)
+    return {**vars(entry), "brief": brief}
+
+
 @dataclass(frozen=True)
 class _Fingerprint:
     value: str
@@ -1038,6 +1126,8 @@ class _Changes(_Table):
             "UNION ALL SELECT 'draft_attempts', id, xmin::text FROM draft_attempts "
             "UNION ALL SELECT 'design_jobs', id, xmin::text FROM design_jobs "
             "UNION ALL SELECT 'design_ties', id, xmin::text FROM design_ties "
+            "UNION ALL SELECT 'design_entries', id, xmin::text FROM design_entries "
+            "UNION ALL SELECT 'design_pictures', id, xmin::text FROM design_pictures "
             "UNION ALL SELECT 'trend_analyses', id, xmin::text FROM trend_analyses "
             # So that an empty database has a value too.
             "UNION ALL SELECT '', 0, '') AS rows",
@@ -1060,6 +1150,7 @@ class _PostgresStore:
         self.analyses = _Analyses(connection)
         self.design_jobs = _DesignJobs(connection)
         self.design_ties = _DesignTies(connection)
+        self.design_library = _DesignLibrary(connection)
         self.changes = _Changes(connection)
 
 
